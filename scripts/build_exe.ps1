@@ -37,10 +37,11 @@ VSVersionInfo(
         StringTable(
           u'040904B0',
           [
-            StringStruct(u'CompanyName', u'VAM Assistant Contributors'),
+            StringStruct(u'CompanyName', u'Saimairu'),
             StringStruct(u'FileDescription', u'VAM Assistant'),
             StringStruct(u'FileVersion', u'$verStr'),
             StringStruct(u'InternalName', u'VAM-Assistant'),
+            StringStruct(u'LegalCopyright', u'Copyright (c) 2026 Saimairu'),
             StringStruct(u'OriginalFilename', u'$exeName.exe'),
             StringStruct(u'ProductName', u'VAM Assistant'),
             StringStruct(u'ProductVersion', u'$Version')

@@ -116,4 +116,4 @@ python tests\test_smoke.py
 
 ## License
 
-[MIT](LICENSE)
+Created by **Saimairu** · [MIT](LICENSE)

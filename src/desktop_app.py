@@ -200,7 +200,7 @@ def main() -> None:
         pystray.MenuItem("Quit VAM Assistant", on_quit),
     )
 
-    tray = pystray.Icon("VAMAssistant", _load_tray_image(), "VAM Assistant", menu)
+    tray = pystray.Icon("VAMAssistant", _load_tray_image(), "VAM Assistant — by Saimairu", menu)
     tray.run()
 
 

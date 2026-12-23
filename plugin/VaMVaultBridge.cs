@@ -1,3 +1,4 @@
+// VAM Assistant — VaMVaultBridge Session Plugin by Saimairu
 using System;
 using System.Collections;
 using MVR.FileManagementSecure;
