@@ -12,5 +12,8 @@
   "auto_offload_on_vam_exit": false,
   "tutorial_seen": false,
   "vamhub_consent": false,
-  "last_seen_version": ""
+  "last_seen_version": "",
+  "launch_bat": "",
+  "launch_preset": "Plugins_default.vap",
+  "auto_inject_bridge": true
 }

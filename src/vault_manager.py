@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import sqlite3
+import subprocess
 import sys
 import threading
 import time
@@ -29,10 +30,26 @@ else:
 CONFIG_DEFAULT_PATH = os.path.join(BUNDLE_DIR, "config.json")
 CONFIG_LOCAL_PATH = os.path.join(APP_DIR, "config.local.json")
 
-APP_VERSION = "v1.1.1"
+APP_VERSION = "v1.2.0"
 GITHUB_REPO = "Saimairu818/VAM-Assistant"
 GITHUB_RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases"
 CHANGELOG: list[dict[str, Any]] = [
+    {
+        "version": "v1.2.0",
+        "date": "2026-12-24",
+        "zh": [
+            "新增「🎮 啟動 VaM」面板：動態掃描遊戲目錄內的 .bat 啟動檔（含自訂啟動檔），一鍵啟動 VaM 並自動載入 VaMVaultBridge.cs",
+            "新增「Session Preset 與插件設定編輯器」：動態掃描 Custom\\PluginPresets\\*.vap，支援新增／排序／停用插件、自動備份與重編 plugin#N 索引",
+            "內建靜態 .cs / .cslist 參數解析：以類 VaM 遊戲內控制項（開關、滑桿、HSV 調色盤、下拉選單）視覺化編輯插件設定",
+            "強化首次設定與互動導覽（13 步），清楚提示在遊戲內 Session Plugins 加入 VaMVaultBridge.cs 或直接透過 VAMA 啟動自動載入",
+        ],
+        "en": [
+            "Added Launch VaM panel: dynamically scans root .bat launchers (including custom scripts) and auto-injects VaMVaultBridge.cs on launch",
+            "Added Session Plugin Preset editor: dynamically scans Custom\\PluginPresets\\*.vap with add/reorder/toggle, automatic backups, and safe plugin#N re-indexing",
+            "Added static .cs / .cslist schema scanner: edit plugin settings with VaM-style toggles, sliders, HSV color pickers, and dropdowns",
+            "Enhanced onboarding and 13-step interactive tour with clear Session Plugins setup guidance",
+        ],
+    },
     {
         "version": "v1.1.1",
         "date": "2026-12-23",
@@ -141,6 +158,721 @@ def check_for_updates(force: bool = False) -> dict[str, Any]:
         }
 
 
+# =============================================================================
+# VaM Launcher, Session Plugin Presets & Static .cs Schema Scanner (v1.2.0)
+# =============================================================================
+
+BRIDGE_REL_PATH = "Custom/Scripts/VaMVaultBridge/VaMVaultBridge.cs"
+_PLUGIN_SCHEMA_CACHE: dict[tuple[str, str], dict[str, Any]] = {}
+_AVAILABLE_PLUGINS_CACHE: dict[str, Any] = {"ts": 0.0, "active_dir": "", "items": []}
+
+
+def is_vam_running() -> bool:
+    try:
+        out = subprocess.check_output(
+            ["tasklist", "/FI", "IMAGENAME eq VaM.exe", "/NH"],
+            creationflags=0x08000000,
+            stderr=subprocess.DEVNULL,
+        ).decode("utf-8", errors="ignore")
+        return "vam.exe" in out.lower()
+    except Exception:
+        return False
+
+
+def _read_vam_enable_plugins() -> bool:
+    if not VAM_ROOT:
+        return True
+    prefs_fp = os.path.join(VAM_ROOT, "prefs.json")
+    if not os.path.isfile(prefs_fp):
+        return True
+    try:
+        with open(prefs_fp, "r", encoding="utf-8-sig") as f:
+            prefs = json.load(f)
+        return str(prefs.get("enablePlugins", "true")).lower() == "true"
+    except Exception:
+        return True
+
+
+def _session_presets_dir() -> str:
+    return os.path.join(VAM_ROOT, "Custom", "PluginPresets") if VAM_ROOT else ""
+
+
+def _sanitize_vap_name(name: str) -> str:
+    raw = (name or "").strip().strip('"').strip("'")
+    if not raw or ".." in raw or "/" in raw or "\\" in raw:
+        raise ValueError(f"Invalid preset filename: {name!r}")
+    raw = re.sub(r'[\x00-\x1f<>:"/\\|?*]', "_", raw).strip(" .")
+    if not raw or raw.lower() in ("vap", ".vap"):
+        raise ValueError(f"Invalid preset filename: {name!r}")
+    if (name or "").strip().lower() == ".vap":
+        raise ValueError(f"Invalid preset filename: {name!r}")
+    if not raw.lower().endswith(".vap"):
+        raw = raw + ".vap"
+    stem = raw[:-4].strip(" .")
+    if not stem or ".." in stem:
+        raise ValueError(f"Invalid preset filename: {name!r}")
+    return raw
+
+
+def _backup_vap_file(path: str) -> str:
+    if not path or not os.path.isfile(path) or not DATA_DIR:
+        return ""
+    bdir = os.path.join(DATA_DIR, "backups")
+    os.makedirs(bdir, exist_ok=True)
+    base = os.path.basename(path)
+    ts = time.strftime("%Y%m%d_%H%M%S")
+    dst = os.path.join(bdir, f"{base}.{ts}.bak")
+    shutil.copy2(path, dst)
+    # Keep at most 10 backups per preset name
+    prefix = f"{base}."
+    baks = sorted(
+        [
+            os.path.join(bdir, fn)
+            for fn in os.listdir(bdir)
+            if fn.startswith(prefix) and fn.endswith(".bak")
+        ]
+    )
+    for old in baks[:-10]:
+        try:
+            os.remove(old)
+        except OSError:
+            pass
+    return dst
+
+
+def _default_empty_vap() -> dict[str, Any]:
+    return {
+        "setUnlistedParamsToDefault": "true",
+        "storables": [
+            {"id": "CoreControl", "hidden": "false"},
+            {"id": "PluginManager", "plugins": {}},
+        ],
+    }
+
+
+def _read_vap_json(path: str) -> dict[str, Any]:
+    with open(path, "r", encoding="utf-8-sig") as f:
+        data = json.load(f)
+    if not isinstance(data, dict):
+        return _default_empty_vap()
+    return data
+
+
+def _write_vap_json_atomic(path: str, data: dict[str, Any]) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=3, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def _parse_vap_plugins(vap_data: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    storables = vap_data.get("storables") if isinstance(vap_data, dict) else []
+    if not isinstance(storables, list):
+        storables = []
+
+    pm_plugins: dict[str, str] = {}
+    other_storables: list[dict[str, Any]] = []
+    by_idx: dict[int, list[dict[str, Any]]] = {}
+
+    for st in storables:
+        if not isinstance(st, dict):
+            continue
+        sid = str(st.get("id") or "")
+        if sid == "PluginManager":
+            raw_p = st.get("plugins")
+            if isinstance(raw_p, dict):
+                pm_plugins = {str(k): str(v) for k, v in raw_p.items()}
+            continue
+        m = re.match(r"^plugin#(\d+)_", sid)
+        if m:
+            by_idx.setdefault(int(m.group(1)), []).append(st)
+            continue
+        other_storables.append(st)
+
+    slots: list[tuple[int, str, str]] = []
+    for slot, ppath in pm_plugins.items():
+        m = re.match(r"^plugin#(\d+)$", slot)
+        idx = int(m.group(1)) if m else 9999
+        slots.append((idx, slot, ppath))
+    slots.sort(key=lambda x: (x[0], x[1]))
+
+    plugins_out: list[dict[str, Any]] = []
+    for idx, slot, ppath in slots:
+        p_storables = by_idx.get(idx, [])
+        enabled = True
+        label = ""
+        if p_storables:
+            enabled = str(p_storables[0].get("enabled", "true")).lower() == "true"
+            label = str(p_storables[0].get("pluginLabel") or "")
+        plugins_out.append({
+            "slot": slot,
+            "path": ppath,
+            "enabled": enabled,
+            "pluginLabel": label,
+            "storables": p_storables,
+        })
+    return plugins_out, other_storables
+
+
+def _fallback_storable_class(plugin_path: str) -> str:
+    p = (plugin_path or "").replace("\\", "/")
+    if p.lower().endswith("vamvaultbridge.cs"):
+        return "VaMVaultBridge.VaMVaultBridge"
+    stem = os.path.splitext(os.path.basename(p.split(":/", 1)[-1]))[0]
+    stem = re.sub(r"[^a-zA-Z0-9_]", "_", stem) or "Plugin"
+    return stem
+
+
+def _rebuild_vap_from_plugins(
+    base_vap: dict[str, Any],
+    plugins: list[dict[str, Any]],
+) -> dict[str, Any]:
+    _, other_storables = _parse_vap_plugins(base_vap)
+    has_core = any(str(st.get("id") or "") == "CoreControl" for st in other_storables)
+    if not has_core:
+        other_storables.insert(0, {"id": "CoreControl", "hidden": "false"})
+
+    new_pm_plugins: dict[str, str] = {}
+    new_plugin_storables: list[dict[str, Any]] = []
+
+    for new_idx, p in enumerate(plugins):
+        if not isinstance(p, dict):
+            continue
+        ppath = str(p.get("path") or "").strip().replace("\\", "/")
+        if not ppath:
+            continue
+        slot_key = f"plugin#{new_idx}"
+        new_pm_plugins[slot_key] = ppath
+        enabled_str = "true" if p.get("enabled", True) else "false"
+        label = str(p.get("pluginLabel") or "")
+        raw_storables = p.get("storables")
+        if isinstance(raw_storables, list) and len(raw_storables) > 0:
+            for st_i, st in enumerate(raw_storables):
+                if not isinstance(st, dict):
+                    continue
+                st_copy = json.loads(json.dumps(st))
+                old_id = str(st_copy.get("id") or "")
+                if re.match(r"^plugin#\d+_", old_id):
+                    st_copy["id"] = re.sub(r"^plugin#\d+_", f"plugin#{new_idx}_", old_id, count=1)
+                else:
+                    cls_name = old_id or _fallback_storable_class(ppath)
+                    st_copy["id"] = f"plugin#{new_idx}_{cls_name}"
+                if st_i == 0:
+                    st_copy["enabled"] = enabled_str
+                    st_copy["pluginLabel"] = label
+                new_plugin_storables.append(st_copy)
+        else:
+            cls_name = _fallback_storable_class(ppath)
+            new_plugin_storables.append({
+                "id": f"plugin#{new_idx}_{cls_name}",
+                "enabled": enabled_str,
+                "pluginLabel": label,
+            })
+
+    out_storables = list(other_storables)
+    out_storables.append({"id": "PluginManager", "plugins": new_pm_plugins})
+    out_storables.extend(new_plugin_storables)
+
+    return {
+        "setUnlistedParamsToDefault": str(base_vap.get("setUnlistedParamsToDefault", "true")),
+        "storables": out_storables,
+    }
+
+
+def ensure_bridge_in_vap(vap_data: dict[str, Any]) -> tuple[dict[str, Any], str]:
+    plugins, _ = _parse_vap_plugins(vap_data)
+    for p in plugins:
+        if p["path"].replace("\\", "/").lower().endswith("vamvaultbridge.cs"):
+            if p["enabled"]:
+                return vap_data, "already_present"
+            p["enabled"] = True
+            if p.get("storables"):
+                for st in p["storables"]:
+                    if isinstance(st, dict):
+                        st["enabled"] = "true"
+            return _rebuild_vap_from_plugins(vap_data, plugins), "re_enabled"
+
+    plugins.append({
+        "path": BRIDGE_REL_PATH,
+        "enabled": True,
+        "pluginLabel": "VaMVaultBridge",
+        "storables": [
+            {
+                "id": "plugin#0_VaMVaultBridge.VaMVaultBridge",
+                "enabled": "true",
+                "pluginLabel": "VaMVaultBridge",
+            }
+        ],
+    })
+    return _rebuild_vap_from_plugins(vap_data, plugins), "injected"
+
+
+def _parse_cs_float(raw: str) -> float | None:
+    s = (raw or "").strip().rstrip("fFdD")
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def _parse_cs_schema_text(cs_text: str) -> dict[str, Any]:
+    classes: list[str] = []
+    ns_match = re.search(r"\bnamespace\s+([A-Za-z_][A-Za-z0-9_.]*)", cs_text)
+    ns_prefix = ns_match.group(1) + "." if ns_match else ""
+    for m in re.finditer(r"\bclass\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*[^{]*\bMVRScript\b", cs_text):
+        classes.append(ns_prefix + m.group(1))
+
+    params: dict[str, dict[str, Any]] = {}
+    order: list[str] = []
+
+    def _add(name: str, spec: dict[str, Any]) -> None:
+        if not name or name in params:
+            return
+        params[name] = spec
+        order.append(name)
+
+    # JSONStorableBool("Name", default)
+    for m in re.finditer(
+        r'new\s+JSONStorableBool\s*\(\s*"([^"]+)"\s*,\s*(true|false)\b',
+        cs_text,
+    ):
+        _add(m.group(1), {"type": "bool", "default": m.group(2)})
+
+    # JSONStorableFloat("Name", default, [callback,] min, max...)
+    for m in re.finditer(
+        r'new\s+JSONStorableFloat\s*\(\s*"([^"]+)"\s*,\s*([-+]?\d*\.?\d+[fFdD]?)\s*,\s*(?:[^,]+,\s*)?([-+]?\d*\.?\d+[fFdD]?)\s*,\s*([-+]?\d*\.?\d+[fFdD]?)\s*[,)]',
+        cs_text,
+    ):
+        d_val = _parse_cs_float(m.group(2))
+        mn_val = _parse_cs_float(m.group(3))
+        mx_val = _parse_cs_float(m.group(4))
+        if d_val is not None and mn_val is not None and mx_val is not None and mx_val > mn_val:
+            _add(
+                m.group(1),
+                {"type": "float", "default": d_val, "min": mn_val, "max": mx_val},
+            )
+
+    # JSONStorableColor("Name", ...)
+    for m in re.finditer(r'new\s+JSONStorableColor\s*\(\s*"([^"]+)"', cs_text):
+        _add(m.group(1), {"type": "color"})
+
+    # JSONStorableStringChooser("Name", choices, default, "label"...)
+    for m in re.finditer(
+        r'new\s+JSONStorableStringChooser\s*\(\s*"([^"]+)"\s*,\s*(new\s+List<string>\s*\{[^}]*\}|[^,]+?)\s*,\s*(?:"([^"]*)"|null)\s*,\s*"([^"]*)"',
+        cs_text,
+    ):
+        name = m.group(1)
+        default_val = m.group(3) if m.group(3) is not None else ""
+        label = m.group(4) or name
+        choices_expr = m.group(2).strip()
+        choices: list[str] = []
+        if "{" in choices_expr and "}" in choices_expr:
+            choices = re.findall(r'"([^"]*)"', choices_expr)
+        _add(name, {"type": "chooser", "default": default_val, "label": label, "choices": choices})
+
+    # JSONStorableString("Name", "default")
+    for m in re.finditer(r'new\s+JSONStorableString\s*\(\s*"([^"]+)"\s*,\s*"([^"]*)"', cs_text):
+        _add(m.group(1), {"type": "string", "default": m.group(2)})
+
+    return {"storable_classes": classes, "params": params, "param_order": order}
+
+
+def _merge_schema(dst: dict[str, Any], src: dict[str, Any]) -> None:
+    for c in src.get("storable_classes") or []:
+        if c not in dst["storable_classes"]:
+            dst["storable_classes"].append(c)
+    for k in src.get("param_order") or []:
+        if k not in dst["params"]:
+            dst["params"][k] = src["params"][k]
+            dst["param_order"].append(k)
+
+
+def _resolve_active_var_path(pkg_uid: str) -> str:
+    if not ACTIVE_DIR or not pkg_uid:
+        return ""
+    exact = os.path.join(ACTIVE_DIR, pkg_uid + ".var")
+    if os.path.isfile(exact):
+        return exact
+    if pkg_uid.lower().endswith(".latest"):
+        prefix = pkg_uid[:-7].lower() + "."
+        best_ver = -1
+        best_fp = ""
+        try:
+            for fn in os.listdir(ACTIVE_DIR):
+                if not fn.lower().endswith(".var"):
+                    continue
+                if fn.lower().startswith(prefix):
+                    _, _, _, ver, _ = parse_var_filename(fn)
+                    if ver > best_ver:
+                        best_ver = ver
+                        best_fp = os.path.join(ACTIVE_DIR, fn)
+        except OSError:
+            pass
+        return best_fp
+    return ""
+
+
+def inspect_plugin_schema(plugin_path: str) -> dict[str, Any]:
+    clean = (plugin_path or "").strip().replace("\\", "/")
+    if not clean:
+        return {"ok": True, "path": "", "in_active": False, "storable_classes": [], "params": {}, "param_order": []}
+    cache_key = (clean, ACTIVE_DIR)
+    if cache_key in _PLUGIN_SCHEMA_CACHE:
+        return _PLUGIN_SCHEMA_CACHE[cache_key]
+
+    merged: dict[str, Any] = {
+        "ok": True,
+        "path": clean,
+        "in_active": False,
+        "storable_classes": [],
+        "params": {},
+        "param_order": [],
+    }
+
+    try:
+        if ":/" in clean:
+            pkg_uid, inner = clean.split(":/", 1)
+            inner = inner.lstrip("/")
+            var_fp = _resolve_active_var_path(pkg_uid)
+            if var_fp and os.path.isfile(var_fp):
+                merged["in_active"] = True
+                with zipfile.ZipFile(var_fp, "r") as zf:
+                    names = {n.replace("\\", "/").lower(): n for n in zf.namelist()}
+                    if inner.lower().endswith(".cslist"):
+                        actual_list = names.get(inner.lower())
+                        if actual_list:
+                            base_dir = os.path.dirname(actual_list.replace("\\", "/"))
+                            list_txt = zf.read(actual_list).decode("utf-8", errors="replace")
+                            for ln in list_txt.splitlines():
+                                rel_cs = ln.strip().replace("\\", "/")
+                                if not rel_cs or rel_cs.startswith("#") or not rel_cs.lower().endswith(".cs"):
+                                    continue
+                                cand = f"{base_dir}/{rel_cs}" if base_dir else rel_cs
+                                cand = re.sub(r"/+", "/", cand)
+                                actual_cs = names.get(cand.lower())
+                                if actual_cs:
+                                    _merge_schema(merged, _parse_cs_schema_text(zf.read(actual_cs).decode("utf-8", errors="replace")))
+                    elif inner.lower().endswith(".cs"):
+                        actual_cs = names.get(inner.lower())
+                        if actual_cs:
+                            _merge_schema(merged, _parse_cs_schema_text(zf.read(actual_cs).decode("utf-8", errors="replace")))
+        elif VAM_ROOT:
+            fp = os.path.join(VAM_ROOT, clean.replace("/", os.sep))
+            if os.path.isfile(fp):
+                merged["in_active"] = True
+                if clean.lower().endswith(".cslist"):
+                    base_dir = os.path.dirname(fp)
+                    list_txt = open(fp, "r", encoding="utf-8", errors="replace").read()
+                    for ln in list_txt.splitlines():
+                        rel_cs = ln.strip().replace("\\", "/")
+                        if not rel_cs or rel_cs.startswith("#") or not rel_cs.lower().endswith(".cs"):
+                            continue
+                        cs_fp = os.path.join(base_dir, rel_cs.replace("/", os.sep))
+                        if os.path.isfile(cs_fp):
+                            _merge_schema(merged, _parse_cs_schema_text(open(cs_fp, "r", encoding="utf-8", errors="replace").read()))
+                elif clean.lower().endswith(".cs"):
+                    _merge_schema(merged, _parse_cs_schema_text(open(fp, "r", encoding="utf-8", errors="replace").read()))
+    except Exception:
+        pass
+
+    _PLUGIN_SCHEMA_CACHE[cache_key] = merged
+    return merged
+
+
+def list_vam_launchers() -> dict[str, Any]:
+    if not is_configured():
+        return {"ok": False, "error": "Please configure a valid VaM folder first."}
+    launchers: list[dict[str, Any]] = []
+    try:
+        for fn in os.listdir(VAM_ROOT):
+            if not fn.lower().endswith(".bat"):
+                continue
+            fp = os.path.join(VAM_ROOT, fn)
+            if not os.path.isfile(fp):
+                continue
+            cmd_line = ""
+            try:
+                with open(fp, "r", encoding="utf-8", errors="replace") as f:
+                    for ln in f:
+                        s = ln.strip()
+                        if s and not s.startswith("@echo") and not s.lower().startswith("rem "):
+                            cmd_line = s[:180]
+                            break
+            except OSError:
+                pass
+            launchers.append({
+                "name": fn,
+                "is_benchmark": "benchmark" in fn.lower(),
+                "command": cmd_line,
+                "mtime": os.path.getmtime(fp),
+            })
+    except OSError:
+        pass
+
+    launchers.sort(
+        key=lambda x: (
+            1 if x["is_benchmark"] else 0,
+            0 if x["name"].lower().startswith("vam (") else 1,
+            x["name"].lower(),
+        )
+    )
+    return {
+        "ok": True,
+        "launchers": launchers,
+        "selected_bat": str(CONFIG.get("launch_bat") or ""),
+        "selected_preset": str(CONFIG.get("launch_preset") or "Plugins_default.vap"),
+        "auto_inject_bridge": bool(CONFIG.get("auto_inject_bridge", True)),
+        "enable_plugins": _read_vam_enable_plugins(),
+        "vam_running": is_vam_running(),
+    }
+
+
+def list_session_presets() -> dict[str, Any]:
+    if not is_configured():
+        return {"ok": False, "error": "Please configure a valid VaM folder first."}
+    pdir = _session_presets_dir()
+    presets: list[dict[str, Any]] = []
+    has_default = False
+    if os.path.isdir(pdir):
+        for fn in sorted(os.listdir(pdir), key=lambda s: (0 if s.lower() == "plugins_default.vap" else 1, s.lower())):
+            if not fn.lower().endswith(".vap"):
+                continue
+            fp = os.path.join(pdir, fn)
+            if not os.path.isfile(fp):
+                continue
+            is_def = fn.lower() == "plugins_default.vap"
+            if is_def:
+                has_default = True
+            plugin_count = 0
+            has_bridge = False
+            bridge_enabled = False
+            try:
+                plugins, _ = _parse_vap_plugins(_read_vap_json(fp))
+                plugin_count = len(plugins)
+                for p in plugins:
+                    if p["path"].replace("\\", "/").lower().endswith("vamvaultbridge.cs"):
+                        has_bridge = True
+                        bridge_enabled = bool(p["enabled"])
+                        break
+            except Exception:
+                pass
+            st = os.stat(fp)
+            presets.append({
+                "name": fn,
+                "is_default": is_def,
+                "plugin_count": plugin_count,
+                "has_bridge": has_bridge,
+                "bridge_enabled": bridge_enabled,
+                "size_bytes": st.st_size,
+                "mtime": st.st_mtime,
+            })
+    return {
+        "ok": True,
+        "presets_dir": pdir,
+        "has_default": has_default,
+        "presets": presets,
+    }
+
+
+def get_session_preset(name: str = "Plugins_default.vap") -> dict[str, Any]:
+    if not is_configured():
+        return {"ok": False, "error": "Please configure a valid VaM folder first."}
+    clean_name = _sanitize_vap_name(name or "Plugins_default.vap")
+    fp = os.path.join(_session_presets_dir(), clean_name)
+    exists = os.path.isfile(fp)
+    vap_data = _read_vap_json(fp) if exists else _default_empty_vap()
+    plugins, _ = _parse_vap_plugins(vap_data)
+    for p in plugins:
+        p["schema"] = inspect_plugin_schema(p["path"])
+    return {
+        "ok": True,
+        "name": clean_name,
+        "exists": exists,
+        "is_default": clean_name.lower() == "plugins_default.vap",
+        "plugins": plugins,
+    }
+
+
+def save_session_preset(
+    name: str,
+    plugins: list[dict[str, Any]],
+    set_as_default: bool = False,
+) -> dict[str, Any]:
+    if not is_configured():
+        return {"ok": False, "error": "Please configure a valid VaM folder first."}
+    clean_name = _sanitize_vap_name(name)
+    pdir = _session_presets_dir()
+    os.makedirs(pdir, exist_ok=True)
+    fp = os.path.join(pdir, clean_name)
+    base_vap = _read_vap_json(fp) if os.path.isfile(fp) else _default_empty_vap()
+    if os.path.isfile(fp):
+        _backup_vap_file(fp)
+    rebuilt = _rebuild_vap_from_plugins(base_vap, plugins)
+    _write_vap_json_atomic(fp, rebuilt)
+
+    if set_as_default and clean_name.lower() != "plugins_default.vap":
+        def_fp = os.path.join(pdir, "Plugins_default.vap")
+        if os.path.isfile(def_fp):
+            _backup_vap_file(def_fp)
+        _write_vap_json_atomic(def_fp, rebuilt)
+
+    parsed_plugins, _ = _parse_vap_plugins(rebuilt)
+    return {
+        "ok": True,
+        "name": clean_name,
+        "plugin_count": len(parsed_plugins),
+        "set_as_default": bool(set_as_default),
+    }
+
+
+def delete_session_preset(name: str) -> dict[str, Any]:
+    if not is_configured():
+        return {"ok": False, "error": "Please configure a valid VaM folder first."}
+    clean_name = _sanitize_vap_name(name)
+    fp = os.path.join(_session_presets_dir(), clean_name)
+    if not os.path.isfile(fp):
+        return {"ok": False, "error": f"Preset not found: {clean_name}"}
+    _backup_vap_file(fp)
+    _send_to_recycle_bin(fp)
+    jpg_fp = os.path.splitext(fp)[0] + ".jpg"
+    if os.path.isfile(jpg_fp):
+        _send_to_recycle_bin(jpg_fp)
+    return {"ok": True, "deleted": clean_name}
+
+
+def list_available_plugins(q: str = "", refresh: bool = False) -> dict[str, Any]:
+    if not is_configured():
+        return {"ok": False, "error": "Please configure a valid VaM folder first."}
+    now = time.time()
+    if (
+        refresh
+        or _AVAILABLE_PLUGINS_CACHE["active_dir"] != ACTIVE_DIR
+        or (now - _AVAILABLE_PLUGINS_CACHE["ts"]) > 60
+    ):
+        items: list[dict[str, str]] = []
+        # 1. Loose scripts in Custom/Scripts
+        cs_root = os.path.join(VAM_ROOT, "Custom", "Scripts")
+        if os.path.isdir(cs_root):
+            for dp, _, fns in os.walk(cs_root):
+                cslists = [f for f in fns if f.lower().endswith(".cslist")]
+                picks = cslists if cslists else [f for f in fns if f.lower().endswith(".cs")]
+                for fn in sorted(picks):
+                    fp = os.path.join(dp, fn)
+                    rel = os.path.relpath(fp, VAM_ROOT).replace("\\", "/")
+                    items.append({"path": rel, "label": fn, "source": "local"})
+
+        # 2. Active .var packages in AddonPackages (excluding _VaultMounted)
+        if os.path.isdir(ACTIVE_DIR):
+            for fn in sorted(os.listdir(ACTIVE_DIR)):
+                if not fn.lower().endswith(".var"):
+                    continue
+                fp = os.path.join(ACTIVE_DIR, fn)
+                if not os.path.isfile(fp):
+                    continue
+                pkg_uid = fn[:-4]
+                try:
+                    with zipfile.ZipFile(fp, "r") as zf:
+                        names = [n.replace("\\", "/") for n in zf.namelist()]
+                    cslists = [n for n in names if n.lower().endswith(".cslist")]
+                    cs_files = [n for n in names if n.lower().endswith(".cs")]
+                    if cslists:
+                        for n in sorted(cslists):
+                            items.append({
+                                "path": f"{pkg_uid}:/{n}",
+                                "label": f"{pkg_uid} — {os.path.basename(n)}",
+                                "source": "var",
+                            })
+                    elif cs_files:
+                        top_cs = [n for n in cs_files if "/src/" not in n.lower()] or cs_files
+                        for n in sorted(top_cs[:5]):
+                            items.append({
+                                "path": f"{pkg_uid}:/{n}",
+                                "label": f"{pkg_uid} — {os.path.basename(n)}",
+                                "source": "var",
+                            })
+                except Exception:
+                    continue
+
+        items.sort(key=lambda x: (0 if "vamvaultbridge" in x["path"].lower() else (1 if x["source"] == "local" else 2), x["label"].lower()))
+        _AVAILABLE_PLUGINS_CACHE["ts"] = now
+        _AVAILABLE_PLUGINS_CACHE["active_dir"] = ACTIVE_DIR
+        _AVAILABLE_PLUGINS_CACHE["items"] = items
+
+    needle = (q or "").strip().lower()
+    all_items = _AVAILABLE_PLUGINS_CACHE["items"]
+    if needle:
+        filtered = [it for it in all_items if needle in it["path"].lower() or needle in it["label"].lower()]
+    else:
+        filtered = list(all_items)
+    return {"ok": True, "total": len(all_items), "items": filtered[:120]}
+
+
+def launch_vam(
+    bat_name: str,
+    preset_name: str = "Plugins_default.vap",
+    auto_inject_bridge: bool = True,
+) -> dict[str, Any]:
+    if not is_configured():
+        return {"ok": False, "error": "Please configure a valid VaM folder first."}
+    clean_bat = os.path.basename((bat_name or "").strip())
+    if not clean_bat or not clean_bat.lower().endswith(".bat") or clean_bat != (bat_name or "").strip():
+        return {"ok": False, "error": f"Invalid launcher file: {bat_name!r}"}
+    bat_fp = os.path.abspath(os.path.join(VAM_ROOT, clean_bat))
+    if os.path.commonpath([os.path.abspath(VAM_ROOT), bat_fp]) != os.path.abspath(VAM_ROOT) or not os.path.isfile(bat_fp):
+        return {"ok": False, "error": f"Launcher not found: {clean_bat}"}
+
+    if is_vam_running():
+        return {"ok": False, "already_running": True, "error": "VaM.exe is already running."}
+
+    clean_preset = _sanitize_vap_name(preset_name or "Plugins_default.vap")
+    bridge_status = "skipped"
+
+    if auto_inject_bridge:
+        plugin_dst = os.path.join(VAM_ROOT, "Custom", "Scripts", "VaMVaultBridge", "VaMVaultBridge.cs")
+        if not os.path.isfile(plugin_dst):
+            integrate_vam()
+
+    pdir = _session_presets_dir()
+    os.makedirs(pdir, exist_ok=True)
+    src_fp = os.path.join(pdir, clean_preset)
+    def_fp = os.path.join(pdir, "Plugins_default.vap")
+
+    if os.path.isfile(src_fp):
+        vap_data = _read_vap_json(src_fp)
+    elif os.path.isfile(def_fp):
+        vap_data = _read_vap_json(def_fp)
+    else:
+        vap_data = _default_empty_vap()
+
+    if auto_inject_bridge:
+        vap_data, bridge_status = ensure_bridge_in_vap(vap_data)
+
+    if auto_inject_bridge or clean_preset.lower() != "plugins_default.vap" or not os.path.isfile(def_fp):
+        if os.path.isfile(def_fp):
+            _backup_vap_file(def_fp)
+        _write_vap_json_atomic(def_fp, vap_data)
+
+    configure_vam_root(
+        launch_bat=clean_bat,
+        launch_preset=clean_preset,
+        auto_inject_bridge=bool(auto_inject_bridge),
+    )
+
+    subprocess.Popen(
+        ["cmd.exe", "/c", clean_bat],
+        cwd=VAM_ROOT,
+        creationflags=0x08000000,
+    )
+    return {
+        "ok": True,
+        "bat": clean_bat,
+        "preset": clean_preset,
+        "bridge_status": bridge_status,
+        "enable_plugins": _read_vam_enable_plugins(),
+    }
+
+
 def _load_config() -> dict[str, Any]:
     merged: dict[str, Any] = {
         "vam_root": "",
@@ -157,6 +889,9 @@ def _load_config() -> dict[str, Any]:
         "tutorial_seen": False,
         "vamhub_consent": False,
         "last_seen_version": "",
+        "launch_bat": "",
+        "launch_preset": "Plugins_default.vap",
+        "auto_inject_bridge": True,
     }
     for path in (CONFIG_DEFAULT_PATH, CONFIG_LOCAL_PATH):
         try:
@@ -336,6 +1071,9 @@ def get_config_status() -> dict[str, Any]:
         "last_seen_version": str(CONFIG.get("last_seen_version") or ""),
         "github_releases_url": GITHUB_RELEASES_URL,
         "changelog": CHANGELOG,
+        "launch_bat": str(CONFIG.get("launch_bat") or ""),
+        "launch_preset": str(CONFIG.get("launch_preset") or "Plugins_default.vap"),
+        "auto_inject_bridge": bool(CONFIG.get("auto_inject_bridge", True)),
     }
 
 
@@ -351,6 +1089,9 @@ def configure_vam_root(
     inbox_dir: str | None = None,
     vamhub_consent: bool | None = None,
     last_seen_version: str | None = None,
+    launch_bat: str | None = None,
+    launch_preset: str | None = None,
+    auto_inject_bridge: bool | None = None,
 ) -> dict[str, Any]:
     cur = _load_config()
     if vam_root is not None:
@@ -394,6 +1135,12 @@ def configure_vam_root(
         cur["vamhub_consent"] = bool(vamhub_consent)
     if last_seen_version is not None:
         cur["last_seen_version"] = str(last_seen_version).strip()
+    if launch_bat is not None:
+        cur["launch_bat"] = str(launch_bat).strip()
+    if launch_preset is not None:
+        cur["launch_preset"] = str(launch_preset).strip() or "Plugins_default.vap"
+    if auto_inject_bridge is not None:
+        cur["auto_inject_bridge"] = bool(auto_inject_bridge)
 
     with open(CONFIG_LOCAL_PATH, "w", encoding="utf-8") as f:
         json.dump(cur, f, indent=2, ensure_ascii=False)

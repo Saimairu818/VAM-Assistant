@@ -237,6 +237,33 @@ class VaultHandler(BaseHTTPRequestHandler):
             self._send_json(vm.check_for_updates(force=force))
             return
 
+        if path == "/api/launchers":
+            self._send_json(vm.list_vam_launchers())
+            return
+
+        if path == "/api/session_presets":
+            self._send_json(vm.list_session_presets())
+            return
+
+        if path == "/api/session_preset":
+            name = (qs.get("name", ["Plugins_default.vap"])[0] or "Plugins_default.vap").strip()
+            try:
+                self._send_json(vm.get_session_preset(name))
+            except Exception as e:
+                self._send_json({"ok": False, "error": str(e)}, 400)
+            return
+
+        if path == "/api/available_plugins":
+            q = (qs.get("q", [""])[0] or "").strip()
+            refresh = qs.get("refresh", ["0"])[0] == "1"
+            self._send_json(vm.list_available_plugins(q=q, refresh=refresh))
+            return
+
+        if path == "/api/plugin_schema":
+            ppath = (qs.get("path", [""])[0] or "").strip()
+            self._send_json(vm.inspect_plugin_schema(ppath))
+            return
+
         if path == "/api/package_deps":
             uid = (qs.get("uid", [""])[0] or "").strip()
             if not uid:
@@ -646,6 +673,9 @@ class VaultHandler(BaseHTTPRequestHandler):
                     inbox_dir=body.get("inbox_dir"),
                     vamhub_consent=body.get("vamhub_consent"),
                     last_seen_version=body.get("last_seen_version"),
+                    launch_bat=body.get("launch_bat"),
+                    launch_preset=body.get("launch_preset"),
+                    auto_inject_bridge=body.get("auto_inject_bridge"),
                 )
                 has_vam_root = bool((body.get("vam_root") or "").strip())
                 scan_started = _start_background_scan() if (has_vam_root and cfg.get("is_configured")) else False
@@ -744,6 +774,43 @@ class VaultHandler(BaseHTTPRequestHandler):
 
             if path == "/api/download_cancel":
                 self._send_json(vm.cancel_hub_download())
+                return
+
+            if path == "/api/launch_vam":
+                res = vm.launch_vam(
+                    bat_name=(body.get("bat_name") or "").strip(),
+                    preset_name=(body.get("preset_name") or "Plugins_default.vap").strip(),
+                    auto_inject_bridge=bool(body.get("auto_inject_bridge", True)),
+                )
+                self._send_json(res)
+                return
+
+            if path == "/api/save_session_preset":
+                plugins = body.get("plugins")
+                if not isinstance(plugins, list):
+                    self._send_json({"ok": False, "error": "plugins must be a list"}, 400)
+                    return
+                res = vm.save_session_preset(
+                    name=(body.get("name") or "").strip(),
+                    plugins=plugins,
+                    set_as_default=bool(body.get("set_as_default", False)),
+                )
+                self._send_json(res)
+                return
+
+            if path == "/api/delete_session_preset":
+                res = vm.delete_session_preset((body.get("name") or "").strip())
+                self._send_json(res)
+                return
+
+            if path == "/api/open_plugin_data":
+                if not vm.is_configured():
+                    self._send_json({"ok": False, "error": "Please configure a valid VaM folder first."}, 400)
+                    return
+                pd = os.path.join(vm.VAM_ROOT, "Saves", "PluginData")
+                os.makedirs(pd, exist_ok=True)
+                os.startfile(pd)
+                self._send_json({"ok": True, "path": pd})
                 return
 
             if path == "/api/open_inbox":

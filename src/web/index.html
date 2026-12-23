@@ -907,6 +907,132 @@
     .app-footer a:hover {
       text-decoration: underline;
     }
+    .sp-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      background: rgba(148, 163, 184, 0.05);
+    }
+    .sp-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .sp-title-wrap {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+    .sp-slot {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(79, 140, 255, 0.16);
+      border: 1px solid rgba(79, 140, 255, 0.4);
+      color: #93c5fd;
+      white-space: nowrap;
+    }
+    .sp-path {
+      font-size: 12.5px;
+      word-break: break-all;
+      font-weight: 600;
+    }
+    .sp-drawer {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .sp-storable {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-top: 8px;
+      background: rgba(0, 0, 0, 0.14);
+    }
+    .sp-storable-id {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 6px;
+      word-break: break-all;
+    }
+    .sp-param-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 5px 0;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.16);
+    }
+    .sp-param-row:last-child {
+      border-bottom: none;
+    }
+    .sp-param-name {
+      font-size: 12px;
+      min-width: 170px;
+      word-break: break-word;
+    }
+    .sp-param-ctrl {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      flex: 1;
+      justify-content: flex-end;
+      min-width: 200px;
+    }
+    .sp-slider {
+      flex: 1;
+      min-width: 120px;
+      max-width: 240px;
+      cursor: pointer;
+    }
+    .sp-num-input {
+      width: 82px;
+      padding: 4px 6px;
+      font-size: 12px;
+    }
+    .sp-text-input {
+      flex: 1;
+      min-width: 180px;
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+    .sp-json-area {
+      width: 100%;
+      min-height: 54px;
+      font-family: Consolas, monospace;
+      font-size: 11.5px;
+      padding: 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      resize: vertical;
+    }
+    .sp-missing-badge {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.18);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: var(--warn);
+    }
+    .sp-ok-badge {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(49, 196, 141, 0.16);
+      border: 1px solid rgba(49, 196, 141, 0.45);
+      color: var(--ok);
+    }
   </style>
 </head>
 <body>
@@ -916,7 +1042,7 @@
         <div class="app-brand">
           <img class="app-logo" src="/assets/icon.png" alt="VAM Assistant" />
           <h1>VAM Assistant</h1>
-          <button type="button" class="app-author-tag" id="btnAppVersion" title="Changelog / Check for Updates">v1.1.1 · by Saimairu</button>
+          <button type="button" class="app-author-tag" id="btnAppVersion" title="Changelog / Check for Updates">v1.2.0 · by Saimairu</button>
         </div>
         <span class="stat-pill" id="statActive">常駐：<strong>-</strong></span>
         <span class="stat-pill" id="statVault">已歸檔：<strong>-</strong></span>
@@ -924,6 +1050,7 @@
         <span class="stat-pill bridge-off" id="statBridge">橋接：<strong>檢查中…</strong></span>
       </div>
       <div class="actions">
+        <button class="primary" id="btnLaunchPanel">🎮 啟動 VaM</button>
         <button id="btnInboxPanel">📥 檢查新 Mod</button>
         <button id="btnLibDepsPanel">🔍 全庫依賴</button>
         <button id="btnMaintPanel">🧰 維護／管理</button>
@@ -1062,6 +1189,68 @@
             <button id="btnOnboardSceneVault"></button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <div id="launchPanel" class="panel">
+      <div class="panel-head">
+        <span id="txtLaunchPanelTitle">🎮 啟動 VaM 與 Session Plugins</span>
+        <div>
+          <span id="launchVamStatus" class="stat-pill" style="margin-right:6px;">-</span>
+          <button id="btnCloseLaunchPanel">✕</button>
+        </div>
+      </div>
+
+      <div id="launchEnablePluginsWarn" class="inbox-box" style="display:none;border-color:var(--warn);color:var(--warn);margin-top:0;margin-bottom:10px;"></div>
+
+      <div class="inbox-box" style="margin-top:0;">
+        <div style="font-weight:700;margin-bottom:8px;" id="txtLaunchBoxTitle">🚀 選擇啟動檔（.bat）並啟動遊戲</div>
+        <div class="filters" style="margin-bottom:8px;">
+          <span id="lblLaunchBat" style="font-size:12.5px;">啟動檔：</span>
+          <select id="launchBatSelect" style="min-width:220px;"></select>
+          <button id="btnRefreshLaunchers">🔄 重新掃描</button>
+          <label class="toggle"><input type="checkbox" id="chkShowBenchBats" /> <span id="lblShowBenchBats">顯示 Benchmark</span></label>
+        </div>
+        <div class="filters">
+          <span id="lblLaunchPreset" style="font-size:12.5px;">啟動套用 Preset：</span>
+          <select id="launchPresetSelect" style="min-width:220px;"></select>
+          <label class="toggle"><input type="checkbox" id="chkAutoInjectBridge" checked /> <span id="lblAutoInjectBridge">啟動時自動載入 VaMVaultBridge.cs</span></label>
+          <button class="primary" id="btnLaunchVamNow">▶ 啟動 VaM</button>
+        </div>
+        <div id="launchBatCmdHint" style="margin-top:6px;font-size:11.5px;color:var(--muted);word-break:break-all;"></div>
+      </div>
+
+      <div class="inbox-box">
+        <div class="panel-head" style="margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+          <span style="font-weight:700;" id="txtPresetEditorTitle">🧩 Session Plugin Preset 與設定編輯器</span>
+          <div class="actions">
+            <button id="btnOpenPluginData">📂 打開 PluginData</button>
+            <button class="primary" id="btnSavePreset">💾 儲存 Preset</button>
+          </div>
+        </div>
+
+        <div class="filters" style="margin-bottom:8px;">
+          <select id="presetEditSelect" style="min-width:210px;"></select>
+          <button id="btnNewPreset">➕ 新增 Preset</button>
+          <button id="btnSetDefaultPreset">⭐ 設為預設</button>
+          <button class="danger" id="btnDeletePreset">🗑 刪除</button>
+        </div>
+
+        <div id="newPresetRow" class="filters" style="display:none;margin-bottom:8px;padding:8px;border:1px solid var(--border);border-radius:8px;">
+          <input type="text" id="newPresetNameInput" placeholder="Plugins_VR.vap" style="flex:1;min-width:200px;" />
+          <button class="primary" id="btnCreatePresetOk">✅ 建立</button>
+          <button id="btnCreatePresetCancel">取消</button>
+        </div>
+
+        <div class="filters" style="margin-bottom:10px;padding-top:8px;border-top:1px solid var(--border);">
+          <input type="search" id="pluginSearchInput" placeholder="搜尋已安裝插件（.cs / .cslist）…" style="flex:1;min-width:180px;" />
+          <select id="pluginPickerSelect" style="flex:1.5;min-width:240px;"></select>
+          <button id="btnAddSessionPlugin">➕ 加入插件</button>
+          <button id="btnQuickAddBridge">🔌 加入 Bridge</button>
+        </div>
+
+        <div id="presetEditorMeta" style="font-size:12px;color:var(--muted);margin-bottom:8px;"></div>
+        <div id="sessionPluginList"></div>
       </div>
     </div>
 
@@ -1289,7 +1478,7 @@
       <span id="pageInfo" style="font-size:13px;color:var(--muted);">1 / 1</span>
       <button id="nextPage">下一頁 →</button>
     </div>
-    <footer class="app-footer">VAM Assistant <span id="appFooterVer">v1.1.1</span> · Created by <strong>Saimairu</strong> · <a href="https://github.com/Saimairu818/VAM-Assistant" target="_blank" rel="noopener">GitHub</a></footer>
+    <footer class="app-footer">VAM Assistant <span id="appFooterVer">v1.2.0</span> · Created by <strong>Saimairu</strong> · <a href="https://github.com/Saimairu818/VAM-Assistant" target="_blank" rel="noopener">GitHub</a></footer>
   </main>
 
   <div id="depsModalBg" class="modal-bg">
@@ -1534,7 +1723,7 @@
         obSceneHint: '請再點擊一次確認將 {n} 個 Scene 移入 AddonPackages_Vault。',
         obSceneEst: '預計歸檔：{n} 個場景（{gb} GB）',
         obIntegTitle: '🔌 整合 VaM 插件與書籤',
-        obIntegDesc: '部署 VaMVaultBridge 插件，並將 VAM Assistant 加入 VaM 內建瀏覽器書籤與白名單。',
+        obIntegDesc: '部署 VaMVaultBridge 插件並加入瀏覽器書籤與白名單。整合後可直接使用頂部「🎮 啟動 VaM」自動載入 Bridge 腳本，或手動於 VaM 內開啟 Main Menu → Session Plugins → Add Plugin 選擇 Custom\\Scripts\\VaMVaultBridge\\VaMVaultBridge.cs → Save As Default。',
         obIntegBtn: '🔌 一鍵整合 VaM',
         obIntegDoneBtn: '✅ 已完成整合',
         obIntegStatusDone: '插件：已安裝 ✓ · 書籤：已加入 ✓',
@@ -1570,7 +1759,9 @@
         tourFinish: '✅ 完成導覽',
         tourStepFmt: '步驟 {i} / {n}',
         tourWelcomeTitle: '🎉 歡迎使用 VAM Assistant！',
-        tourWelcomeBody: '接下來將逐一高亮並解說每個按鈕的用途。<br/><br/>首次使用前，請記得在 VaM 開啟：<strong>Main Menu → Session Plugins → Add Plugin</strong> → 選擇 <code>Custom\\Scripts\\VaMVaultBridge\\VaMVaultBridge.cs</code> → 點擊 <strong>Save As Default</strong>。之後也可於 VaM 內建瀏覽器點擊 <strong>VAM Assistant</strong> 書籤（<code>{url}</code>）開啟本介面。',
+        tourWelcomeBody: '接下來將逐一高亮並解說每個按鈕的用途。<br/><br/><strong>重要提醒：</strong>若要讓 VAMA 即時控制遊戲，請使用頂部 <strong>🎮 啟動 VaM</strong> 開啟遊戲（將自動載入 <code>VaMVaultBridge.cs</code>）；或手動在 VaM 中開啟 <strong>Main Menu → Session Plugins → Add Plugin → Select File</strong> → 選擇 <code>Custom\\Scripts\\VaMVaultBridge\\VaMVaultBridge.cs</code> → 點擊 <strong>Save As Default</strong>（並確認 <code>User Preferences → Security → Enable Plugins</code> 已開啟）。之後也可於 VaM 內建瀏覽器點擊 <strong>VAM Assistant</strong> 書籤（<code>{url}</code>）。',
+        tourLaunchTitle: '🎮 啟動 VaM 與 Session Plugins',
+        tourLaunchBody: '動態掃描遊戲目錄內的 <code>.bat</code> 啟動檔（包含你自訂的 VirtualDesktop 等腳本）與 <code>Custom\\PluginPresets\\*.vap</code>。使用此處啟動 VaM 時可自動注入並啟用 <code>VaMVaultBridge.cs</code>，亦可直接以類 VaM 控制項編輯 Session Preset 插件參數。',
         tourStatsTitle: '📊 資源庫狀態列',
         tourStatsBody: '即時顯示目前 <strong>常駐</strong>（Core／Plugin）、<strong>已歸檔</strong>（Vault）、<strong>已掛載</strong>（0-byte Hardlink）套件數量與容量，以及 <strong>橋接</strong>（VaM Bridge 插件）連線狀態。',
         tourInboxTitle: '📥 檢查新 Mod（Install_New_Mods）',
@@ -1669,7 +1860,52 @@
         changelogUpdatedBanner: '✨ 歡迎使用 {ver}！以下是本次更新內容：',
         changelogOkBtn: '✅ 知道了',
         changelogCheckNowBtn: '🔄 立即檢查更新',
-        changelogNewBadge: '最新'
+        changelogNewBadge: '最新',
+        launchBtn: '🎮 啟動 VaM',
+        launchPanelTitle: '🎮 啟動 VaM 與 Session Plugins',
+        launchBoxTitle: '🚀 選擇啟動檔（.bat）並啟動遊戲',
+        launchBatLabel: '啟動檔：',
+        launchRefreshBtn: '🔄 重新掃描',
+        launchShowBench: '顯示 Benchmark',
+        launchPresetLabel: '啟動套用 Preset：',
+        launchAutoInject: '啟動時自動載入 VaMVaultBridge.cs',
+        launchNowBtn: '▶ 啟動 VaM',
+        launchRunning: 'VaM 運行中',
+        launchStopped: 'VaM 未啟動',
+        launchPluginsDisabledWarn: '⚠️ 偵測到 VaM 的 prefs.json 中 enablePlugins 為關閉狀態。請在 VaM 內開啟 User Preferences → Security → Enable Plugins，否則 VaMVaultBridge.cs 將不會執行。',
+        launchStartedToast: '已啟動 VaM（{bat}）· Bridge：{bridge}',
+        launchAlreadyRunning: 'VaM.exe 已在運行中。',
+        presetEditorTitle: '🧩 Session Plugin Preset 與設定編輯器',
+        presetOpenDataBtn: '📂 打開 PluginData',
+        presetSaveBtn: '💾 儲存 Preset',
+        presetNewBtn: '➕ 新增 Preset',
+        presetSetDefaultBtn: '⭐ 設為預設',
+        presetDeleteBtn: '🗑 刪除',
+        presetCreateOk: '✅ 建立',
+        presetCancel: '取消',
+        presetSearchPlaceholder: '搜尋已安裝插件（.cs / .cslist）…',
+        presetAddPluginBtn: '➕ 加入插件',
+        presetQuickBridgeBtn: '🔌 加入 Bridge',
+        presetNotExistHint: '尚未建立 {name}（儲存或透過 VAMA 啟動 VaM 時將自動建立）。',
+        presetEmptyHint: '此 Preset 目前沒有任何 Session Plugin。請從上方選擇插件加入。',
+        presetMetaFmt: '目前檔案：{name} · 插件數量：{n} · 自動備份於 VaMVaultManager\\backups',
+        presetSavedToast: '已儲存 {name}（共 {n} 個插件）！',
+        presetSetDefaultToast: '已儲存並設為預設 Plugins_default.vap！',
+        presetDeleteConfirm: '請再點擊一次確認將 {name} 移至資源回收筒。',
+        presetDeletedToast: '已將 {name} 移至資源回收筒。',
+        presetSettingsBtn: '⚙️ 設定',
+        presetLabelField: '插件標籤 (pluginLabel)：',
+        presetInActive: 'Active ✓',
+        presetNotInActive: '不在 Active ⚠️',
+        presetNoStorables: '此插件尚未在 VaM 中儲存過參數。進入 VaM 儲存一次後即可顯示所有參數。',
+        presetExtraParamsFmt: '從 .cs 掃描到的其他可用參數（{n}）',
+        presetResetBtn: '↺ 重設',
+        presetAddCustomParamBtn: '➕ 加入自訂參數',
+        presetAddCustomKeyPh: '參數名稱',
+        presetAddCustomValPh: '值',
+        presetInvalidJsonToast: 'JSON 格式錯誤，請修正後再儲存。',
+        presetBridgeAddedToast: '已加入 VaMVaultBridge.cs！',
+        presetBridgeExistsToast: '此 Preset 已包含 VaMVaultBridge.cs（已確保啟用）。'
       },
       en: {
         inboxBtn: '📥 Check New Mods',
@@ -1826,7 +2062,7 @@
         obSceneHint: 'Click again to move {n} Scene packages to AddonPackages_Vault.',
         obSceneEst: 'Will vault: {n} scenes ({gb} GB)',
         obIntegTitle: '🔌 Integrate VaM Plugin & Bookmark',
-        obIntegDesc: 'Deploy VaMVaultBridge.cs and add VAM Assistant to VaM\'s built-in browser bookmarks and domain whitelist.',
+        obIntegDesc: 'Deploy VaMVaultBridge.cs and add VAM Assistant to VaM\'s built-in browser bookmarks and domain whitelist. After integrating, launch VaM via "🎮 Launch VaM" to auto-load the Bridge script, OR manually add Custom\\Scripts\\VaMVaultBridge\\VaMVaultBridge.cs in VaM → Main Menu → Session Plugins → Add Plugin → Save As Default.',
         obIntegBtn: '🔌 Integrate with VaM',
         obIntegDoneBtn: '✅ Integrated',
         obIntegStatusDone: 'Plugin: Installed ✓ · Bookmark: Added ✓',
@@ -1862,7 +2098,9 @@
         tourFinish: '✅ Finish',
         tourStepFmt: 'Step {i} / {n}',
         tourWelcomeTitle: '🎉 Welcome to VAM Assistant!',
-        tourWelcomeBody: 'This guided tour highlights each button and explains what it does.<br/><br/>First, enable the plugin in VaM: <strong>Main Menu → Session Plugins → Add Plugin</strong> → select <code>Custom\\Scripts\\VaMVaultBridge\\VaMVaultBridge.cs</code> → click <strong>Save As Default</strong>. You can also open this UI inside VaM via the <strong>VAM Assistant</strong> bookmark (<code>{url}</code>).',
+        tourWelcomeBody: 'This guided tour highlights each button and explains what it does.<br/><br/><strong>Important:</strong> To let VAMA control VaM live, launch the game using <strong>🎮 Launch VaM</strong> (auto-loads <code>VaMVaultBridge.cs</code>), OR manually add it in VaM: <strong>Main Menu → Session Plugins → Add Plugin → Select File</strong> → <code>Custom\\Scripts\\VaMVaultBridge\\VaMVaultBridge.cs</code> → <strong>Save As Default</strong> (and enable <code>User Preferences → Security → Enable Plugins</code>). You can also open this UI inside VaM via the <strong>VAM Assistant</strong> bookmark (<code>{url}</code>).',
+        tourLaunchTitle: '🎮 Launch VaM & Session Plugins',
+        tourLaunchBody: 'Dynamically scans root <code>.bat</code> launchers (including custom scripts like VirtualDesktop) and <code>Custom\\PluginPresets\\*.vap</code>. Launching from here can auto-inject <code>VaMVaultBridge.cs</code>, and lets you edit Session Preset plugin settings with VaM-style controls.',
         tourStatsTitle: '📊 Library Status Bar',
         tourStatsBody: 'Shows live counts and sizes for <strong>Active</strong> (Core/Plugins), <strong>Vaulted</strong>, and <strong>Mounted</strong> (0-byte hardlinks), plus the <strong>Bridge</strong> connection indicator.',
         tourInboxTitle: '📥 Check New Mods (Install_New_Mods)',
@@ -1961,7 +2199,52 @@
         changelogUpdatedBanner: '✨ Updated to {ver}! Here is what\'s new:',
         changelogOkBtn: '✅ Got it',
         changelogCheckNowBtn: '🔄 Check Updates Now',
-        changelogNewBadge: 'NEW'
+        changelogNewBadge: 'NEW',
+        launchBtn: '🎮 Launch VaM',
+        launchPanelTitle: '🎮 Launch VaM & Session Plugins',
+        launchBoxTitle: '🚀 Choose Launcher (.bat) & Launch Game',
+        launchBatLabel: 'Launcher:',
+        launchRefreshBtn: '🔄 Rescan',
+        launchShowBench: 'Show Benchmarks',
+        launchPresetLabel: 'Launch Preset:',
+        launchAutoInject: 'Auto-load VaMVaultBridge.cs on launch',
+        launchNowBtn: '▶ Launch VaM',
+        launchRunning: 'VaM Running',
+        launchStopped: 'VaM Stopped',
+        launchPluginsDisabledWarn: '⚠️ Detected enablePlugins is disabled in VaM prefs.json. Enable User Preferences → Security → Enable Plugins inside VaM so VaMVaultBridge.cs can run.',
+        launchStartedToast: 'Launched VaM ({bat}) · Bridge: {bridge}',
+        launchAlreadyRunning: 'VaM.exe is already running.',
+        presetEditorTitle: '🧩 Session Plugin Preset & Settings Editor',
+        presetOpenDataBtn: '📂 Open PluginData',
+        presetSaveBtn: '💾 Save Preset',
+        presetNewBtn: '➕ New Preset',
+        presetSetDefaultBtn: '⭐ Set as Default',
+        presetDeleteBtn: '🗑 Delete',
+        presetCreateOk: '✅ Create',
+        presetCancel: 'Cancel',
+        presetSearchPlaceholder: 'Search installed plugins (.cs / .cslist)…',
+        presetAddPluginBtn: '➕ Add Plugin',
+        presetQuickBridgeBtn: '🔌 Add Bridge',
+        presetNotExistHint: '{name} does not exist yet (created automatically when saving or launching VaM).',
+        presetEmptyHint: 'No Session Plugins in this preset yet. Pick a plugin above to add one.',
+        presetMetaFmt: 'File: {name} · Plugins: {n} · Backed up to VaMVaultManager\\backups',
+        presetSavedToast: 'Saved {name} ({n} plugin(s))!',
+        presetSetDefaultToast: 'Saved and set as default Plugins_default.vap!',
+        presetDeleteConfirm: 'Click again to move {name} to the Recycle Bin.',
+        presetDeletedToast: 'Moved {name} to the Recycle Bin.',
+        presetSettingsBtn: '⚙️ Settings',
+        presetLabelField: 'Plugin Label (pluginLabel):',
+        presetInActive: 'Active ✓',
+        presetNotInActive: 'Not in Active ⚠️',
+        presetNoStorables: 'No saved parameters yet. Open VaM and save this preset once to populate all plugin settings.',
+        presetExtraParamsFmt: 'Additional params discovered from .cs ({n})',
+        presetResetBtn: '↺ Reset',
+        presetAddCustomParamBtn: '➕ Add Param',
+        presetAddCustomKeyPh: 'Param name',
+        presetAddCustomValPh: 'Value',
+        presetInvalidJsonToast: 'Invalid JSON syntax. Please fix before saving.',
+        presetBridgeAddedToast: 'Added VaMVaultBridge.cs!',
+        presetBridgeExistsToast: 'VaMVaultBridge.cs is already in this preset (enabled).'
       }
     };
 
@@ -2004,16 +2287,24 @@
       defaultInboxDir: '',
       vamhubConsent: false,
       lastConfig: null,
-      appVersion: 'v1.1.1',
+      appVersion: 'v1.2.0',
       lastSeenVersion: '',
       changelog: [],
       githubReleasesUrl: 'https://github.com/Saimairu818/VAM-Assistant/releases',
-      latestUpdateInfo: null
+      latestUpdateInfo: null,
+      launchersData: null,
+      sessionPresets: [],
+      currentPresetName: 'Plugins_default.vap',
+      currentPresetExists: true,
+      currentPresetPlugins: [],
+      expandedPluginIdx: {},
+      availablePlugins: []
     };
     const tourState = { active: false, index: 0 };
     const TOUR_STEPS = [
       { selector: null, titleKey: 'tourWelcomeTitle', bodyKey: 'tourWelcomeBody' },
       { selector: '.title-wrap', titleKey: 'tourStatsTitle', bodyKey: 'tourStatsBody' },
+      { selector: '#btnLaunchPanel', titleKey: 'tourLaunchTitle', bodyKey: 'tourLaunchBody' },
       { selector: '#btnInboxPanel', titleKey: 'tourInboxTitle', bodyKey: 'tourInboxBody' },
       { selector: '#btnLibDepsPanel', titleKey: 'tourLibDepsTitle', bodyKey: 'tourLibDepsBody' },
       { selector: '#btnMaintPanel', titleKey: 'tourMaintTitle', bodyKey: 'tourMaintBody' },
@@ -2296,6 +2587,35 @@
       const inboxBtn = document.getElementById('btnInboxPanel');
       const ic = state.lastStats && state.lastStats.inbox_count != null ? state.lastStats.inbox_count : 0;
       inboxBtn.textContent = ic > 0 ? t('inboxBtn') + ' (' + ic + ')' : t('inboxBtn');
+      const lpBtn = document.getElementById('btnLaunchPanel');
+      if (lpBtn) lpBtn.textContent = t('launchBtn');
+      const lpt = document.getElementById('txtLaunchPanelTitle');
+      if (lpt) {
+        lpt.textContent = t('launchPanelTitle');
+        document.getElementById('txtLaunchBoxTitle').textContent = t('launchBoxTitle');
+        document.getElementById('lblLaunchBat').textContent = t('launchBatLabel');
+        document.getElementById('btnRefreshLaunchers').textContent = t('launchRefreshBtn');
+        document.getElementById('lblShowBenchBats').textContent = t('launchShowBench');
+        document.getElementById('lblLaunchPreset').textContent = t('launchPresetLabel');
+        document.getElementById('lblAutoInjectBridge').textContent = t('launchAutoInject');
+        const lnBtn = document.getElementById('btnLaunchVamNow');
+        if (lnBtn && !lnBtn.disabled) lnBtn.textContent = t('launchNowBtn');
+        document.getElementById('txtPresetEditorTitle').textContent = t('presetEditorTitle');
+        document.getElementById('btnOpenPluginData').textContent = t('presetOpenDataBtn');
+        document.getElementById('btnSavePreset').textContent = t('presetSaveBtn');
+        document.getElementById('btnNewPreset').textContent = t('presetNewBtn');
+        document.getElementById('btnSetDefaultPreset').textContent = t('presetSetDefaultBtn');
+        document.getElementById('btnDeletePreset').textContent = t('presetDeleteBtn');
+        document.getElementById('btnCreatePresetOk').textContent = t('presetCreateOk');
+        document.getElementById('btnCreatePresetCancel').textContent = t('presetCancel');
+        document.getElementById('pluginSearchInput').placeholder = t('presetSearchPlaceholder');
+        document.getElementById('btnAddSessionPlugin').textContent = t('presetAddPluginBtn');
+        document.getElementById('btnQuickAddBridge').textContent = t('presetQuickBridgeBtn');
+        if (state.launchersData) renderLaunchersUI();
+        if (document.getElementById('launchPanel').classList.contains('visible')) {
+          renderSessionPluginList();
+        }
+      }
 
       // Library Deps panel
       document.getElementById('txtLibDepsTitle').textContent = t('libDepsTitle');
@@ -3483,6 +3803,10 @@
         if (document.getElementById('libDepsPanel').classList.contains('visible') && document.getElementById('libDepsListBox').style.display !== 'none') {
           jobs.push(loadLibraryDeps());
         }
+        if (document.getElementById('launchPanel').classList.contains('visible')) {
+          renderLaunchersUI();
+          renderSessionPluginList();
+        }
         Promise.all(jobs).catch(() => {});
       }
       try { await api('/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang: state.lang }) }); } catch (e) {}
@@ -3751,6 +4075,583 @@
           await Promise.all([loadStats(), loadContent()]);
         } catch (e) { toast('Failed: ' + e.message); }
       });
+    });
+
+    // =========================================================================
+    // Launch VaM & Session Plugin Preset Editor (v1.2.0)
+    // =========================================================================
+    let pluginSearchTimer = null;
+
+    function clamp01(v) {
+      const n = parseFloat(v);
+      if (isNaN(n)) return 0;
+      return n < 0 ? 0 : (n > 1 ? 1 : n);
+    }
+
+    function hsvToHex(h, s, v) {
+      h = clamp01(h); s = clamp01(s); v = clamp01(v);
+      const i = Math.floor(h * 6);
+      const f = h * 6 - i;
+      const p = v * (1 - s);
+      const q = v * (1 - f * s);
+      const tv = v * (1 - (1 - f) * s);
+      let r = 0, g = 0, b = 0;
+      const mod = i % 6;
+      if (mod === 0) { r = v; g = tv; b = p; }
+      else if (mod === 1) { r = q; g = v; b = p; }
+      else if (mod === 2) { r = p; g = v; b = tv; }
+      else if (mod === 3) { r = p; g = q; b = v; }
+      else if (mod === 4) { r = tv; g = p; b = v; }
+      else { r = v; g = p; b = q; }
+      const toHex = (x) => {
+        const s2 = Math.round(x * 255).toString(16);
+        return s2.length === 1 ? '0' + s2 : s2;
+      };
+      return '#' + toHex(r) + toHex(g) + toHex(b);
+    }
+
+    function hexToHsv(hex) {
+      const m = String(hex || '').replace('#', '');
+      if (m.length !== 6) return { h: '0', s: '0', v: '1' };
+      const r = parseInt(m.slice(0, 2), 16) / 255;
+      const g = parseInt(m.slice(2, 4), 16) / 255;
+      const b = parseInt(m.slice(4, 6), 16) / 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      const d = max - min;
+      let h = 0;
+      if (d !== 0) {
+        if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+        else if (max === g) h = ((b - r) / d + 2) / 6;
+        else h = ((r - g) / d + 4) / 6;
+      }
+      const s = max === 0 ? 0 : d / max;
+      const v = max;
+      return { h: h.toFixed(6), s: s.toFixed(6), v: v.toFixed(6) };
+    }
+
+    function isHsvObject(val) {
+      return val && typeof val === 'object' && !Array.isArray(val) &&
+        val.h !== undefined && val.s !== undefined && val.v !== undefined;
+    }
+
+    function renderLaunchersUI() {
+      const d = state.launchersData;
+      if (!d || !d.ok) return;
+      const showBench = document.getElementById('chkShowBenchBats').checked;
+      const sel = document.getElementById('launchBatSelect');
+      const prev = sel.value || d.selected_bat || '';
+      sel.innerHTML = '';
+      const list = (d.launchers || []).filter(x => showBench || !x.is_benchmark);
+      for (let i = 0; i < list.length; i++) {
+        const opt = document.createElement('option');
+        opt.value = list[i].name;
+        opt.textContent = list[i].name;
+        sel.appendChild(opt);
+      }
+      if (prev && list.some(x => x.name === prev)) sel.value = prev;
+      else if (list.length) sel.value = list[0].name;
+      const curItem = list.find(x => x.name === sel.value);
+      document.getElementById('launchBatCmdHint').textContent = curItem && curItem.command ? curItem.command : '';
+
+      const stEl = document.getElementById('launchVamStatus');
+      stEl.className = 'stat-pill ' + (d.vam_running ? 'bridge-ok' : 'bridge-off');
+      stEl.textContent = d.vam_running ? t('launchRunning') : t('launchStopped');
+
+      const warnEl = document.getElementById('launchEnablePluginsWarn');
+      if (d.enable_plugins === false) {
+        warnEl.style.display = 'block';
+        warnEl.textContent = t('launchPluginsDisabledWarn');
+      } else {
+        warnEl.style.display = 'none';
+      }
+      document.getElementById('chkAutoInjectBridge').checked = d.auto_inject_bridge !== false;
+    }
+
+    async function loadLaunchers() {
+      try {
+        const d = await api('/api/launchers');
+        if (d.ok) {
+          state.launchersData = d;
+          renderLaunchersUI();
+        }
+      } catch (e) { toast('Launchers error: ' + e.message); }
+    }
+
+    async function loadSessionPresetsList(selectName) {
+      try {
+        const d = await api('/api/session_presets');
+        if (!d.ok) return;
+        state.sessionPresets = d.presets || [];
+        const lSel = document.getElementById('launchPresetSelect');
+        const eSel = document.getElementById('presetEditSelect');
+        const prevLaunch = (state.launchersData && state.launchersData.selected_preset) || lSel.value || 'Plugins_default.vap';
+        const prevEdit = selectName || eSel.value || state.currentPresetName || 'Plugins_default.vap';
+        const fill = (sel, target) => {
+          sel.innerHTML = '';
+          let hasDef = false;
+          for (let i = 0; i < state.sessionPresets.length; i++) {
+            const p = state.sessionPresets[i];
+            if (p.name.toLowerCase() === 'plugins_default.vap') hasDef = true;
+            const opt = document.createElement('option');
+            opt.value = p.name;
+            opt.textContent = p.name + ' (' + p.plugin_count + ')' + (p.is_default ? ' ⭐' : '');
+            sel.appendChild(opt);
+          }
+          if (!hasDef) {
+            const opt = document.createElement('option');
+            opt.value = 'Plugins_default.vap';
+            opt.textContent = 'Plugins_default.vap (new) ⭐';
+            sel.insertBefore(opt, sel.firstChild);
+          }
+          if (target && Array.prototype.some.call(sel.options, o => o.value === target)) {
+            sel.value = target;
+          } else if (sel.options.length) {
+            sel.value = sel.options[0].value;
+          }
+        };
+        fill(lSel, prevLaunch);
+        fill(eSel, prevEdit);
+      } catch (e) { toast('Presets error: ' + e.message); }
+    }
+
+    async function loadSessionPreset(name) {
+      const target = name || document.getElementById('presetEditSelect').value || 'Plugins_default.vap';
+      try {
+        const d = await api('/api/session_preset?name=' + encodeURIComponent(target));
+        if (!d.ok) { toast(d.error || 'Failed to load preset'); return; }
+        state.currentPresetName = d.name;
+        state.currentPresetExists = !!d.exists;
+        state.currentPresetPlugins = d.plugins || [];
+        state.expandedPluginIdx = {};
+        renderSessionPluginList();
+      } catch (e) { toast('Load preset error: ' + e.message); }
+    }
+
+    async function loadAvailablePlugins(q, refresh) {
+      try {
+        const params = new URLSearchParams({ q: q || '', refresh: refresh ? '1' : '0' });
+        const d = await api('/api/available_plugins?' + params.toString());
+        if (!d.ok) return;
+        state.availablePlugins = d.items || [];
+        const sel = document.getElementById('pluginPickerSelect');
+        sel.innerHTML = '';
+        for (let i = 0; i < state.availablePlugins.length; i++) {
+          const it = state.availablePlugins[i];
+          const opt = document.createElement('option');
+          opt.value = it.path;
+          opt.textContent = (it.source === 'local' ? '[Local] ' : '') + it.label;
+          sel.appendChild(opt);
+        }
+      } catch (e) {}
+    }
+
+    function buildParamControlHtml(pIdx, stIdx, key, val, spec) {
+      const dataAttrs = ' data-pidx="' + pIdx + '" data-stidx="' + stIdx + '" data-key="' + escapeHtml(key) + '"';
+      if (val && typeof val === 'object' && !Array.isArray(val) && isHsvObject(val)) {
+        const hex = hsvToHex(val.h, val.s, val.v);
+        return '<input type="color" class="sp-color-input" value="' + hex + '"' + dataAttrs + ' />' +
+          '<span style="font-size:11px;color:var(--muted);">' + hex.toUpperCase() + '</span>';
+      }
+      if (val && typeof val === 'object') {
+        return '<textarea class="sp-json-area sp-json-input"' + dataAttrs + '>' + escapeHtml(JSON.stringify(val, null, 2)) + '</textarea>';
+      }
+      const strVal = String(val != null ? val : '');
+      if (strVal === 'true' || strVal === 'false' || (spec && spec.type === 'bool')) {
+        const checked = strVal.toLowerCase() === 'true' ? ' checked' : '';
+        return '<label class="toggle"><input type="checkbox" class="sp-bool-input"' + dataAttrs + checked + ' /> <span>' + (checked ? 'ON' : 'OFF') + '</span></label>';
+      }
+      if (spec && spec.type === 'chooser' && spec.choices && spec.choices.length) {
+        let html = '<select class="sp-chooser-input"' + dataAttrs + '>';
+        let foundCur = false;
+        for (let i = 0; i < spec.choices.length; i++) {
+          const ch = spec.choices[i];
+          const sel = ch === strVal ? ' selected' : '';
+          if (sel) foundCur = true;
+          html += '<option value="' + escapeHtml(ch) + '"' + sel + '>' + escapeHtml(ch) + '</option>';
+        }
+        if (!foundCur && strVal) {
+          html += '<option value="' + escapeHtml(strVal) + '" selected>' + escapeHtml(strVal) + '</option>';
+        }
+        html += '</select>';
+        return html;
+      }
+      if (spec && spec.type === 'float' && typeof spec.min === 'number' && typeof spec.max === 'number' && spec.max > spec.min) {
+        const numVal = isNaN(parseFloat(strVal)) ? (spec.default != null ? spec.default : spec.min) : parseFloat(strVal);
+        const step = (spec.max - spec.min) <= 2 ? '0.01' : ((spec.max - spec.min) <= 20 ? '0.05' : '0.1');
+        return '<input type="range" class="sp-slider sp-range-input" min="' + spec.min + '" max="' + spec.max + '" step="' + step + '" value="' + numVal + '"' + dataAttrs + ' />' +
+          '<input type="number" class="sp-num-input sp-float-input" step="' + step + '" value="' + numVal + '"' + dataAttrs + ' />' +
+          '<button type="button" class="sp-reset-btn" style="padding:3px 7px;font-size:11px;" data-default="' + escapeHtml(String(spec.default != null ? spec.default : spec.min)) + '"' + dataAttrs + '>' + escapeHtml(t('presetResetBtn')) + '</button>';
+      }
+      return '<input type="text" class="sp-text-input sp-str-input" value="' + escapeHtml(strVal) + '"' + dataAttrs + ' />';
+    }
+
+    function renderSessionPluginList() {
+      const box = document.getElementById('sessionPluginList');
+      const meta = document.getElementById('presetEditorMeta');
+      if (!box || !meta) return;
+      meta.textContent = t('presetMetaFmt')
+        .replace('{name}', state.currentPresetName)
+        .replace('{n}', String(state.currentPresetPlugins.length));
+      if (!state.currentPresetExists) {
+        meta.textContent += ' · ' + t('presetNotExistHint').replace('{name}', state.currentPresetName);
+      }
+      if (!state.currentPresetPlugins.length) {
+        box.innerHTML = '<div style="font-size:12.5px;color:var(--muted);padding:10px 0;">' + escapeHtml(t('presetEmptyHint')) + '</div>';
+        return;
+      }
+
+      let html = '';
+      for (let i = 0; i < state.currentPresetPlugins.length; i++) {
+        const p = state.currentPresetPlugins[i];
+        const schema = p.schema || { in_active: true, params: {}, param_order: [] };
+        const inAct = schema.in_active !== false;
+        const expanded = !!state.expandedPluginIdx[i];
+        const shortName = String(p.path || '').split('/').pop();
+        html += '<div class="sp-card">';
+        html += '<div class="sp-head">';
+        html += '<div class="sp-title-wrap">' +
+          '<span class="sp-slot">#' + i + '</span>' +
+          '<label class="toggle" title="Enabled"><input type="checkbox" class="sp-enabled-toggle" data-pidx="' + i + '"' + (p.enabled ? ' checked' : '') + ' /></label>' +
+          '<span class="sp-path">' + escapeHtml(p.pluginLabel ? (p.pluginLabel + ' — ' + shortName) : shortName) + '</span>' +
+          '<span class="' + (inAct ? 'sp-ok-badge' : 'sp-missing-badge') + '">' + escapeHtml(inAct ? t('presetInActive') : t('presetNotInActive')) + '</span>' +
+        '</div>';
+        html += '<div class="actions">' +
+          '<button type="button" class="sp-up-btn" data-pidx="' + i + '"' + (i === 0 ? ' disabled' : '') + '>▲</button>' +
+          '<button type="button" class="sp-down-btn" data-pidx="' + i + '"' + (i >= state.currentPresetPlugins.length - 1 ? ' disabled' : '') + '>▼</button>' +
+          '<button type="button" class="sp-toggle-drawer" data-pidx="' + i + '">' + escapeHtml(t('presetSettingsBtn')) + (expanded ? ' ▾' : ' ▸') + '</button>' +
+          '<button type="button" class="danger sp-del-btn" data-pidx="' + i + '">✕</button>' +
+        '</div></div>';
+
+        html += '<div style="font-size:11px;color:var(--muted);margin-top:4px;word-break:break-all;">' + escapeHtml(p.path || '') + '</div>';
+
+        if (expanded) {
+          html += '<div class="sp-drawer">';
+          html += '<div class="sp-param-row"><span class="sp-param-name">' + escapeHtml(t('presetLabelField')) + '</span>' +
+            '<div class="sp-param-ctrl"><input type="text" class="sp-text-input sp-label-input" data-pidx="' + i + '" value="' + escapeHtml(p.pluginLabel || '') + '" /></div></div>';
+
+          const storables = p.storables || [];
+          const usedKeys = {};
+          if (!storables.length) {
+            html += '<div style="font-size:12px;color:var(--muted);margin-top:8px;">' + escapeHtml(t('presetNoStorables')) + '</div>';
+          } else {
+            for (let s = 0; s < storables.length; s++) {
+              const st = storables[s];
+              html += '<div class="sp-storable">';
+              html += '<div class="sp-storable-id">' + escapeHtml(st.id || ('storable #' + s)) + '</div>';
+              const keys = Object.keys(st).filter(k => k !== 'id' && k !== 'enabled' && k !== 'pluginLabel');
+              for (let k = 0; k < keys.length; k++) {
+                const key = keys[k];
+                usedKeys[key] = true;
+                const spec = (schema.params && schema.params[key]) ? schema.params[key] : null;
+                html += '<div class="sp-param-row"><span class="sp-param-name">' + escapeHtml(key) + '</span>' +
+                  '<div class="sp-param-ctrl">' + buildParamControlHtml(i, s, key, st[key], spec) + '</div></div>';
+              }
+              html += '<div class="sp-param-row" style="padding-top:6px;">' +
+                '<input type="text" class="sp-text-input sp-new-key" data-pidx="' + i + '" data-stidx="' + s + '" placeholder="' + escapeHtml(t('presetAddCustomKeyPh')) + '" style="max-width:180px;" />' +
+                '<div class="sp-param-ctrl">' +
+                  '<input type="text" class="sp-text-input sp-new-val" data-pidx="' + i + '" data-stidx="' + s + '" placeholder="' + escapeHtml(t('presetAddCustomValPh')) + '" />' +
+                  '<button type="button" class="sp-add-param-btn" data-pidx="' + i + '" data-stidx="' + s + '" style="padding:4px 9px;font-size:12px;">' + escapeHtml(t('presetAddCustomParamBtn')) + '</button>' +
+                '</div></div>';
+              html += '</div>';
+            }
+          }
+
+          const extraKeys = (schema.param_order || []).filter(k => !usedKeys[k]);
+          if (extraKeys.length > 0 && storables.length > 0) {
+            html += '<details style="margin-top:8px;font-size:12px;"><summary style="cursor:pointer;color:var(--muted);">' +
+              escapeHtml(t('presetExtraParamsFmt').replace('{n}', String(extraKeys.length))) + '</summary>';
+            html += '<div class="sp-storable">';
+            for (let ek = 0; ek < extraKeys.length; ek++) {
+              const eKey = extraKeys[ek];
+              const spec = schema.params[eKey];
+              const defVal = spec && spec.default !== undefined ? String(spec.default) : '';
+              html += '<div class="sp-param-row"><span class="sp-param-name">' + escapeHtml(eKey) + '</span>' +
+                '<div class="sp-param-ctrl">' + buildParamControlHtml(i, 0, eKey, defVal, spec) + '</div></div>';
+            }
+            html += '</div></details>';
+          }
+          html += '</div>';
+        }
+        html += '</div>';
+      }
+      box.innerHTML = html;
+    }
+
+    function ensureStorableZero(pIdx, stIdx) {
+      const p = state.currentPresetPlugins[pIdx];
+      if (!p.storables || !p.storables.length) {
+        p.storables = [{ id: 'plugin#' + pIdx + '_Plugin', enabled: p.enabled ? 'true' : 'false', pluginLabel: p.pluginLabel || '' }];
+      }
+      return p.storables[stIdx] || p.storables[0];
+    }
+
+    document.getElementById('btnLaunchPanel').addEventListener('click', async () => {
+      const p = document.getElementById('launchPanel');
+      p.classList.toggle('visible');
+      if (p.classList.contains('visible')) {
+        await Promise.all([loadLaunchers(), loadSessionPresetsList(), loadAvailablePlugins('', false)]);
+        await loadSessionPreset(document.getElementById('presetEditSelect').value);
+      }
+    });
+    document.getElementById('btnCloseLaunchPanel').addEventListener('click', () => document.getElementById('launchPanel').classList.remove('visible'));
+    document.getElementById('btnRefreshLaunchers').addEventListener('click', () => { loadLaunchers(); loadSessionPresetsList(); loadAvailablePlugins(document.getElementById('pluginSearchInput').value, true); });
+    document.getElementById('chkShowBenchBats').addEventListener('change', renderLaunchersUI);
+    document.getElementById('launchBatSelect').addEventListener('change', renderLaunchersUI);
+
+    document.getElementById('btnLaunchVamNow').addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      const bat = document.getElementById('launchBatSelect').value;
+      const preset = document.getElementById('launchPresetSelect').value || 'Plugins_default.vap';
+      const autoInject = document.getElementById('chkAutoInjectBridge').checked;
+      if (!bat) { toast('No .bat launcher found in VaM folder.'); return; }
+      btn.disabled = true;
+      try {
+        const r = await api('/api/launch_vam', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ bat_name: bat, preset_name: preset, auto_inject_bridge: autoInject })
+        });
+        if (!r.ok) {
+          toast(r.already_running ? t('launchAlreadyRunning') : (r.error || 'Launch failed'), 5000);
+          return;
+        }
+        toast(t('launchStartedToast').replace('{bat}', r.bat).replace('{bridge}', r.bridge_status), 5500);
+        await Promise.all([loadLaunchers(), loadSessionPresetsList(state.currentPresetName)]);
+        if (state.currentPresetName.toLowerCase() === 'plugins_default.vap') {
+          await loadSessionPreset('Plugins_default.vap');
+        }
+      } catch (e) { toast('Launch failed: ' + e.message, 5000); }
+      finally { btn.disabled = false; }
+    });
+
+    document.getElementById('presetEditSelect').addEventListener('change', (e) => loadSessionPreset(e.target.value));
+    document.getElementById('btnNewPreset').addEventListener('click', () => {
+      const row = document.getElementById('newPresetRow');
+      row.style.display = row.style.display === 'none' ? 'flex' : 'none';
+      if (row.style.display === 'flex') document.getElementById('newPresetNameInput').focus();
+    });
+    document.getElementById('btnCreatePresetCancel').addEventListener('click', () => {
+      document.getElementById('newPresetRow').style.display = 'none';
+    });
+    document.getElementById('btnCreatePresetOk').addEventListener('click', async () => {
+      const raw = document.getElementById('newPresetNameInput').value.trim();
+      if (!raw) return;
+      try {
+        const r = await api('/api/save_session_preset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: raw, plugins: state.currentPresetPlugins, set_as_default: false })
+        });
+        if (!r.ok) { toast(r.error || 'Create failed'); return; }
+        document.getElementById('newPresetRow').style.display = 'none';
+        document.getElementById('newPresetNameInput').value = '';
+        toast(t('presetSavedToast').replace('{name}', r.name).replace('{n}', String(r.plugin_count)));
+        await loadSessionPresetsList(r.name);
+        await loadSessionPreset(r.name);
+      } catch (e) { toast(e.message); }
+    });
+
+    document.getElementById('btnSavePreset').addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      try {
+        const r = await api('/api/save_session_preset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: state.currentPresetName, plugins: state.currentPresetPlugins, set_as_default: false })
+        });
+        if (!r.ok) { toast(r.error || 'Save failed'); return; }
+        toast(t('presetSavedToast').replace('{name}', r.name).replace('{n}', String(r.plugin_count)));
+        await loadSessionPresetsList(r.name);
+        await loadSessionPreset(r.name);
+      } catch (e) { toast(e.message); }
+      finally { btn.disabled = false; }
+    });
+
+    document.getElementById('btnSetDefaultPreset').addEventListener('click', async () => {
+      try {
+        const r = await api('/api/save_session_preset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: state.currentPresetName, plugins: state.currentPresetPlugins, set_as_default: true })
+        });
+        if (!r.ok) { toast(r.error || 'Failed'); return; }
+        toast(t('presetSetDefaultToast'));
+        await loadSessionPresetsList(r.name);
+      } catch (e) { toast(e.message); }
+    });
+
+    document.getElementById('btnDeletePreset').addEventListener('click', (ev) => {
+      const name = state.currentPresetName;
+      requireTwoClick(ev.currentTarget, t('presetDeleteConfirm').replace('{name}', name), async () => {
+        try {
+          const r = await api('/api/delete_session_preset', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: name })
+          });
+          if (!r.ok) { toast(r.error || 'Delete failed'); return; }
+          toast(t('presetDeletedToast').replace('{name}', r.deleted));
+          await loadSessionPresetsList('Plugins_default.vap');
+          await loadSessionPreset('Plugins_default.vap');
+        } catch (e) { toast(e.message); }
+      });
+    });
+
+    document.getElementById('btnOpenPluginData').addEventListener('click', () => {
+      api('/api/open_plugin_data', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(e => toast(e.message));
+    });
+
+    document.getElementById('pluginSearchInput').addEventListener('input', (e) => {
+      clearTimeout(pluginSearchTimer);
+      const q = e.target.value;
+      pluginSearchTimer = setTimeout(() => loadAvailablePlugins(q, false), 180);
+    });
+
+    async function addPluginToCurrentPreset(ppath) {
+      if (!ppath) return;
+      let schema = { ok: true, path: ppath, in_active: true, storable_classes: [], params: {}, param_order: [] };
+      try { schema = await api('/api/plugin_schema?path=' + encodeURIComponent(ppath)); } catch (e) {}
+      const cls = (schema.storable_classes && schema.storable_classes.length) ? schema.storable_classes[0] : (ppath.split('/').pop().replace(/\.(cslist|cs)$/i, '') || 'Plugin');
+      const idx = state.currentPresetPlugins.length;
+      const isBridge = ppath.toLowerCase().indexOf('vamvaultbridge.cs') !== -1;
+      state.currentPresetPlugins.push({
+        slot: 'plugin#' + idx,
+        path: ppath,
+        enabled: true,
+        pluginLabel: isBridge ? 'VaMVaultBridge' : '',
+        storables: [{ id: 'plugin#' + idx + '_' + cls, enabled: 'true', pluginLabel: isBridge ? 'VaMVaultBridge' : '' }],
+        schema: schema
+      });
+      state.expandedPluginIdx[idx] = true;
+      renderSessionPluginList();
+    }
+
+    document.getElementById('btnAddSessionPlugin').addEventListener('click', () => {
+      addPluginToCurrentPreset(document.getElementById('pluginPickerSelect').value);
+    });
+
+    document.getElementById('btnQuickAddBridge').addEventListener('click', async () => {
+      const existing = state.currentPresetPlugins.find(p => String(p.path || '').toLowerCase().indexOf('vamvaultbridge.cs') !== -1);
+      if (existing) {
+        existing.enabled = true;
+        if (existing.storables && existing.storables[0]) existing.storables[0].enabled = 'true';
+        renderSessionPluginList();
+        toast(t('presetBridgeExistsToast'));
+        return;
+      }
+      await addPluginToCurrentPreset('Custom/Scripts/VaMVaultBridge/VaMVaultBridge.cs');
+      toast(t('presetBridgeAddedToast'));
+    });
+
+    document.getElementById('sessionPluginList').addEventListener('click', (e) => {
+      const el = e.target;
+      if (!el || !el.closest) return;
+      const btn = el.closest('button');
+      if (!btn) return;
+      const pIdx = parseInt(btn.getAttribute('data-pidx'), 10);
+      if (isNaN(pIdx)) return;
+
+      if (btn.classList.contains('sp-toggle-drawer')) {
+        state.expandedPluginIdx[pIdx] = !state.expandedPluginIdx[pIdx];
+        renderSessionPluginList();
+      } else if (btn.classList.contains('sp-up-btn') && pIdx > 0) {
+        const tmp = state.currentPresetPlugins[pIdx - 1];
+        state.currentPresetPlugins[pIdx - 1] = state.currentPresetPlugins[pIdx];
+        state.currentPresetPlugins[pIdx] = tmp;
+        state.expandedPluginIdx = {};
+        renderSessionPluginList();
+      } else if (btn.classList.contains('sp-down-btn') && pIdx < state.currentPresetPlugins.length - 1) {
+        const tmp = state.currentPresetPlugins[pIdx + 1];
+        state.currentPresetPlugins[pIdx + 1] = state.currentPresetPlugins[pIdx];
+        state.currentPresetPlugins[pIdx] = tmp;
+        state.expandedPluginIdx = {};
+        renderSessionPluginList();
+      } else if (btn.classList.contains('sp-del-btn')) {
+        state.currentPresetPlugins.splice(pIdx, 1);
+        state.expandedPluginIdx = {};
+        renderSessionPluginList();
+      } else if (btn.classList.contains('sp-reset-btn')) {
+        const stIdx = parseInt(btn.getAttribute('data-stidx'), 10) || 0;
+        const key = btn.getAttribute('data-key');
+        const defVal = btn.getAttribute('data-default') || '0';
+        const st = ensureStorableZero(pIdx, stIdx);
+        st[key] = defVal;
+        renderSessionPluginList();
+      } else if (btn.classList.contains('sp-add-param-btn')) {
+        const stIdx = parseInt(btn.getAttribute('data-stidx'), 10) || 0;
+        const card = btn.closest('.sp-storable');
+        const kEl = card.querySelector('.sp-new-key[data-stidx="' + stIdx + '"]');
+        const vEl = card.querySelector('.sp-new-val[data-stidx="' + stIdx + '"]');
+        const key = (kEl.value || '').trim();
+        if (!key) return;
+        const st = ensureStorableZero(pIdx, stIdx);
+        st[key] = vEl.value;
+        renderSessionPluginList();
+      }
+    });
+
+    document.getElementById('sessionPluginList').addEventListener('input', (e) => {
+      const el = e.target;
+      if (!el) return;
+      const pIdx = parseInt(el.getAttribute('data-pidx'), 10);
+      if (isNaN(pIdx)) return;
+      if (el.classList.contains('sp-label-input')) {
+        state.currentPresetPlugins[pIdx].pluginLabel = el.value;
+        return;
+      }
+      const stIdx = parseInt(el.getAttribute('data-stidx'), 10) || 0;
+      const key = el.getAttribute('data-key');
+      if (!key) return;
+      const st = ensureStorableZero(pIdx, stIdx);
+      if (el.classList.contains('sp-range-input')) {
+        st[key] = String(el.value);
+        const num = el.parentNode.querySelector('.sp-float-input');
+        if (num) num.value = el.value;
+      } else if (el.classList.contains('sp-float-input')) {
+        st[key] = String(el.value);
+        const rng = el.parentNode.querySelector('.sp-range-input');
+        if (rng) rng.value = el.value;
+      } else if (el.classList.contains('sp-color-input')) {
+        st[key] = hexToHsv(el.value);
+        const span = el.parentNode.querySelector('span');
+        if (span) span.textContent = el.value.toUpperCase();
+      } else if (el.classList.contains('sp-str-input')) {
+        st[key] = el.value;
+      }
+    });
+
+    document.getElementById('sessionPluginList').addEventListener('change', (e) => {
+      const el = e.target;
+      if (!el) return;
+      const pIdx = parseInt(el.getAttribute('data-pidx'), 10);
+      if (isNaN(pIdx)) return;
+      if (el.classList.contains('sp-enabled-toggle')) {
+        state.currentPresetPlugins[pIdx].enabled = el.checked;
+        if (state.currentPresetPlugins[pIdx].storables && state.currentPresetPlugins[pIdx].storables[0]) {
+          state.currentPresetPlugins[pIdx].storables[0].enabled = el.checked ? 'true' : 'false';
+        }
+        return;
+      }
+      const stIdx = parseInt(el.getAttribute('data-stidx'), 10) || 0;
+      const key = el.getAttribute('data-key');
+      if (!key) return;
+      const st = ensureStorableZero(pIdx, stIdx);
+      if (el.classList.contains('sp-bool-input')) {
+        st[key] = el.checked ? 'true' : 'false';
+        const span = el.parentNode.querySelector('span');
+        if (span) span.textContent = el.checked ? 'ON' : 'OFF';
+      } else if (el.classList.contains('sp-chooser-input')) {
+        st[key] = el.value;
+      } else if (el.classList.contains('sp-json-input')) {
+        try {
+          st[key] = JSON.parse(el.value);
+          el.style.borderColor = 'var(--border)';
+        } catch (err) {
+          el.style.borderColor = 'var(--warn)';
+          toast(t('presetInvalidJsonToast'));
+        }
+      }
     });
 
     // Panels & actions

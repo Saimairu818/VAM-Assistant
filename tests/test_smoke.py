@@ -1,4 +1,4 @@
-"""Smoke tests for VAM Assistant v1.1.1."""
+"""Smoke tests for VAM Assistant v1.2.0."""
 
 from __future__ import annotations
 
@@ -74,9 +74,14 @@ def test_old_chromium_compat() -> None:
         'id="changelogModalBg"',
         'id="btnCheckUpdate"',
         'id="btnViewChangelog"',
+        'id="btnLaunchPanel"',
+        'id="launchPanel"',
+        'id="btnLaunchVamNow"',
+        'id="sessionPluginList"',
+        'id="btnSavePreset"',
     ):
         assert required in html, f"Missing required element {required!r}"
-    print("PASS: old-Chromium compatibility & v1.1.1 UI elements check")
+    print("PASS: old-Chromium compatibility & v1.2.0 UI elements check")
 
 
 def test_endpoints() -> None:
@@ -107,6 +112,10 @@ def test_endpoints() -> None:
                 ("/api/profiles?page=1&page_size=12", "application/json"),
                 ("/api/library_deps?page=1&page_size=10", "application/json"),
                 ("/api/maintenance/scan", "application/json"),
+                ("/api/launchers", "application/json"),
+                ("/api/session_presets", "application/json"),
+                ("/api/session_preset?name=Plugins_default.vap", "application/json"),
+                ("/api/available_plugins", "application/json"),
             ])
         for path, expected_ct in checks:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=20) as r:
@@ -121,9 +130,9 @@ def test_endpoints() -> None:
                         assert "tutorial_seen" in data, "Missing tutorial_seen in /api/config"
                         for ck in ("theme", "ui_scale", "view_mode", "vault_dir", "inbox_dir", "vamhub_consent", "app_version", "last_seen_version", "changelog"):
                             assert ck in data, f"Missing {ck!r} in /api/config"
-                        assert data["app_version"] == "v1.1.1", f"Unexpected app_version: {data['app_version']!r}"
+                        assert data["app_version"] == "v1.2.0", f"Unexpected app_version: {data['app_version']!r}"
                     elif path == "/api/check_update":
-                        assert data.get("current_version") == "v1.1.1" and "has_update" in data, f"Invalid /api/check_update payload: {data}"
+                        assert data.get("current_version") == "v1.2.0" and "has_update" in data, f"Invalid /api/check_update payload: {data}"
                     elif path == "/api/download_progress":
                         assert data.get("ok") is True and "running" in data, "Invalid /api/download_progress payload"
                     elif path == "/api/stats" and data.get("is_configured"):
@@ -245,11 +254,86 @@ def test_version_compare() -> None:
     print("PASS: version comparison check")
 
 
+def test_session_preset_logic() -> None:
+    vm = srv.vm
+    assert vm._sanitize_vap_name("Plugins_VR") == "Plugins_VR.vap"
+    assert vm._sanitize_vap_name("Plugins_default.vap") == "Plugins_default.vap"
+    for bad in ("../evil.vap", "a/b.vap", "..vap", ".vap", ""):
+        try:
+            vm._sanitize_vap_name(bad)
+            raise AssertionError(f"Expected ValueError for {bad!r}")
+        except ValueError:
+            pass
+
+    sample_vap = {
+        "setUnlistedParamsToDefault": "true",
+        "storables": [
+            {"id": "CoreControl", "hidden": "false"},
+            {
+                "id": "PluginManager",
+                "plugins": {
+                    "plugin#0": "A.First.1:/Custom/Scripts/First.cslist",
+                    "plugin#1": "B.Second.1:/Custom/Scripts/Second.cslist",
+                },
+            },
+            {"id": "plugin#0_First.Main", "enabled": "true", "pluginLabel": "First"},
+            {"id": "plugin#1_Second.Main", "enabled": "true", "pluginLabel": "Second", "Speed": "0.5"},
+            {"id": "plugin#1_Second.Extra", "enabled": "true", "Pulse": "true"},
+        ],
+    }
+    plugins, _ = vm._parse_vap_plugins(sample_vap)
+    assert len(plugins) == 2 and len(plugins[1]["storables"]) == 2
+    # Drop plugin#0 and rebuild -> plugin#1 must re-index cleanly to plugin#0
+    rebuilt = vm._rebuild_vap_from_plugins(sample_vap, [plugins[1]])
+    p2, _ = vm._parse_vap_plugins(rebuilt)
+    assert len(p2) == 1 and p2[0]["slot"] == "plugin#0"
+    assert [s["id"] for s in p2[0]["storables"]] == ["plugin#0_Second.Main", "plugin#0_Second.Extra"]
+    assert p2[0]["storables"][1]["Pulse"] == "true"
+
+    # ensure_bridge_in_vap: inject -> idempotent -> re_enable
+    inj, status1 = vm.ensure_bridge_in_vap(rebuilt)
+    assert status1 == "injected"
+    _, status2 = vm.ensure_bridge_in_vap(inj)
+    assert status2 == "already_present"
+    inj_plugins, _ = vm._parse_vap_plugins(inj)
+    inj_plugins[-1]["enabled"] = False
+    inj_plugins[-1]["storables"][0]["enabled"] = "false"
+    disabled_vap = vm._rebuild_vap_from_plugins(inj, inj_plugins)
+    reen, status3 = vm.ensure_bridge_in_vap(disabled_vap)
+    assert status3 == "re_enabled"
+    reen_plugins, _ = vm._parse_vap_plugins(reen)
+    assert reen_plugins[-1]["enabled"] is True
+
+    # Static .cs schema parser
+    cs_sample = '''
+    namespace MyNS {
+        public class DemoPlugin : MVRScript {
+            void Init() {
+                var b = new JSONStorableBool("Show Log", false);
+                var f = new JSONStorableFloat("Scale Modifier", 1.0f, OnChange, 0f, 5f, false);
+                var c = new JSONStorableColor("Tint", HSVColor.red);
+                var ch = new JSONStorableStringChooser("Mode", new List<string> { "Fast", "Quality" }, "Fast", "Mode");
+                var s = new JSONStorableString("Title", "Hello");
+            }
+        }
+    }
+    '''
+    schema = vm._parse_cs_schema_text(cs_sample)
+    assert "MyNS.DemoPlugin" in schema["storable_classes"]
+    assert schema["params"]["Show Log"]["type"] == "bool"
+    assert schema["params"]["Scale Modifier"]["min"] == 0.0 and schema["params"]["Scale Modifier"]["max"] == 5.0
+    assert schema["params"]["Tint"]["type"] == "color"
+    assert schema["params"]["Mode"]["choices"] == ["Fast", "Quality"]
+    assert schema["params"]["Title"]["default"] == "Hello"
+    print("PASS: session preset re-index, bridge inject & .cs schema parser")
+
+
 if __name__ == "__main__":
     test_old_chromium_compat()
     test_i18n_hygiene()
     test_port_fallback()
     test_version_compare()
     test_hub_download_guards()
+    test_session_preset_logic()
     test_endpoints()
-    print("ALL VAM ASSISTANT v1.1.1 SMOKE TESTS PASSED!")
+    print("ALL VAM ASSISTANT v1.2.0 SMOKE TESTS PASSED!")
