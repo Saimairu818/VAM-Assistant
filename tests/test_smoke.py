@@ -1,4 +1,4 @@
-"""Smoke tests for VAM Assistant v1.11."""
+"""Smoke tests for VAM Assistant v1.1.1."""
 
 from __future__ import annotations
 
@@ -76,7 +76,7 @@ def test_old_chromium_compat() -> None:
         'id="btnViewChangelog"',
     ):
         assert required in html, f"Missing required element {required!r}"
-    print("PASS: old-Chromium compatibility & v1.11 UI elements check")
+    print("PASS: old-Chromium compatibility & v1.1.1 UI elements check")
 
 
 def test_endpoints() -> None:
@@ -121,9 +121,9 @@ def test_endpoints() -> None:
                         assert "tutorial_seen" in data, "Missing tutorial_seen in /api/config"
                         for ck in ("theme", "ui_scale", "view_mode", "vault_dir", "inbox_dir", "vamhub_consent", "app_version", "last_seen_version", "changelog"):
                             assert ck in data, f"Missing {ck!r} in /api/config"
-                        assert data["app_version"] == "v1.11", f"Unexpected app_version: {data['app_version']!r}"
+                        assert data["app_version"] == "v1.1.1", f"Unexpected app_version: {data['app_version']!r}"
                     elif path == "/api/check_update":
-                        assert data.get("current_version") == "v1.11" and "has_update" in data, f"Invalid /api/check_update payload: {data}"
+                        assert data.get("current_version") == "v1.1.1" and "has_update" in data, f"Invalid /api/check_update payload: {data}"
                     elif path == "/api/download_progress":
                         assert data.get("ok") is True and "running" in data, "Invalid /api/download_progress payload"
                     elif path == "/api/stats" and data.get("is_configured"):
@@ -238,9 +238,10 @@ def test_hub_download_guards() -> None:
 
 def test_version_compare() -> None:
     pv = srv.vm._parse_version_tuple
-    assert pv("v1.11") > pv("v1.1"), "v1.11 should be > v1.1"
-    assert pv("v1.11.0") == pv("v1.11"), "v1.11.0 should equal v1.11"
-    assert pv("v2.0") > pv("v1.11"), "v2.0 should be > v1.11"
+    assert pv("v1.1.1") > pv("v1.1"), "v1.1.1 should be > v1.1"
+    assert pv("v1.2.0") > pv("v1.1.1"), "v1.2.0 should be > v1.1.1"
+    assert pv("v1.1.1.0") == pv("v1.1.1"), "v1.1.1.0 should equal v1.1.1"
+    assert pv("v2.0") > pv("v1.2.0"), "v2.0 should be > v1.2.0"
     print("PASS: version comparison check")
 
 
@@ -251,4 +252,4 @@ if __name__ == "__main__":
     test_version_compare()
     test_hub_download_guards()
     test_endpoints()
-    print("ALL VAM ASSISTANT v1.11 SMOKE TESTS PASSED!")
+    print("ALL VAM ASSISTANT v1.1.1 SMOKE TESTS PASSED!")

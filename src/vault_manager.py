@@ -29,12 +29,12 @@ else:
 CONFIG_DEFAULT_PATH = os.path.join(BUNDLE_DIR, "config.json")
 CONFIG_LOCAL_PATH = os.path.join(APP_DIR, "config.local.json")
 
-APP_VERSION = "v1.11"
+APP_VERSION = "v1.1.1"
 GITHUB_REPO = "Saimairu818/VAM-Assistant"
 GITHUB_RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases"
 CHANGELOG: list[dict[str, Any]] = [
     {
-        "version": "v1.11",
+        "version": "v1.1.1",
         "date": "2026-12-23",
         "zh": [
             "新增內建檢查更新功能（開啟應用程式時自動檢查 GitHub Releases 新版本，亦可於設定中手動檢查）",
@@ -72,9 +72,9 @@ def _parse_version_tuple(ver: str) -> tuple[int, ...]:
     for seg in s.split("."):
         m = re.match(r"(\d+)", seg.strip())
         parts.append(int(m.group(1)) if m else 0)
-    while len(parts) < 3:
+    while len(parts) < 4:
         parts.append(0)
-    return tuple(parts)
+    return tuple(parts[:4])
 
 
 def check_for_updates(force: bool = False) -> dict[str, Any]:
