@@ -113,7 +113,8 @@ python tests\test_smoke.py
 - `scripts/` — `Start_VAM_Assistant.bat`, `deploy_plugin.ps1`, `build_exe.ps1`, `build_release.ps1`.
 - `tests/test_smoke.py` — Automated compatibility and endpoint smoke test suite.
 - `config.json` — Shareable default configuration template.
+- `GEMINI.md` & `.agents/` — Development rules and AI coding runbook for contributors using Google Antigravity or similar tools.
 
 ## License
 
-Created by **Saimairu** · [MIT](LICENSE)
+Created by **Saimairu** with **Google Antigravity** · [MIT](LICENSE)
