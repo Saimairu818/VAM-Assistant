@@ -16,6 +16,7 @@ $items = @(
     "requirements-build.txt",
     "LICENSE",
     "README.md",
+    "README.zh-TW.md",
     ".gitignore",
     "assets",
     "src",

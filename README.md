@@ -1,5 +1,7 @@
 # VAM Assistant
 
+> **English** | [繁體中文](README.zh-TW.md)
+
 A lightweight, open-source **Virt-A-Mate (VaM)** desktop & web utility that keeps `AddonPackages` ultra-light using **0-byte NTFS hardlinks**. Mount Scenes, Characters, and Saved Profiles with their dependencies on demand, scan missing dependencies against the official VaM Hub API, and control everything from a standalone desktop app or directly inside VaM's VR Web Browser.
 
 ## Key Features
@@ -45,7 +47,7 @@ A lightweight, open-source **Virt-A-Mate (VaM)** desktop & web utility that keep
 
 ## Quick Start (End Users)
 
-1. Download **`VAM-Assistant.exe`** from the GitHub **Releases** page and run it (placing it inside your VaM folder enables auto-detection).
+1. Download **`VAM-Assistant-v1.1.exe`** from the GitHub **Releases** page and run it (placing it inside your VaM folder enables auto-detection).
 2. Select your VaM folder (containing `VaM.exe`) and click **💾 Save & Verify**.
 3. Complete the 2-step Onboarding Card:
    - **Step 1**: Click **🔌 Integrate with VaM** to install the session plugin and browser bookmark.
