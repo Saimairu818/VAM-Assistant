@@ -26,6 +26,236 @@ UI_PATH = os.path.join(vm.BUNDLE_DIR, "src", "web", "index.html")
 ICON_ICO_PATH = os.path.join(vm.BUNDLE_DIR, "assets", "icon.ico")
 ICON_PNG_PATH = os.path.join(vm.BUNDLE_DIR, "assets", "icon.png")
 OP_LOCK = threading.Lock()
+_SHUTDOWN_CALLBACK = None
+_REOPEN_CALLBACK = None
+_LAST_CLIENT_OPEN_TS = 0.0
+_CLOSE_PROMPT_LOCK = threading.Lock()
+
+
+def set_shutdown_callback(cb) -> None:
+    global _SHUTDOWN_CALLBACK
+    _SHUTDOWN_CALLBACK = cb
+
+
+def set_reopen_callback(cb) -> None:
+    global _REOPEN_CALLBACK
+    _REOPEN_CALLBACK = cb
+
+
+def ask_close_server_dialog(lang: str = "en", theme: str = "dark") -> tuple[str, bool]:
+    import tkinter as tk
+
+    is_zh = str(lang or "").lower().startswith("zh")
+    is_dark = str(theme or "dark").lower() != "light"
+    if is_dark:
+        bg = "#0f1420"
+        card_bg = "#161b26"
+        text_fg = "#e2e8f0"
+        muted_fg = "#94a3b8"
+        border = "#263042"
+        cancel_bg = "#334155"
+        cancel_hover = "#475569"
+        cancel_fg = "#e2e8f0"
+        chk_select = "#1e293b"
+    else:
+        bg = "#f1f5f9"
+        card_bg = "#ffffff"
+        text_fg = "#0f172a"
+        muted_fg = "#475569"
+        border = "#cbd5e1"
+        cancel_bg = "#e2e8f0"
+        cancel_hover = "#cbd5e1"
+        cancel_fg = "#0f172a"
+        chk_select = "#ffffff"
+
+    result: dict[str, object] = {"choice": "cancel", "remember": False}
+    root = tk.Tk()
+    root.title("VAM Assistant")
+    root.resizable(False, False)
+    root.configure(bg=bg)
+
+    if os.path.isfile(ICON_ICO_PATH):
+        try:
+            root.iconbitmap(ICON_ICO_PATH)
+        except Exception:
+            pass
+
+    if is_dark and os.name == "nt":
+        try:
+            import ctypes
+            root.update_idletasks()
+            hwnd = ctypes.windll.user32.GetParent(root.winfo_id())
+            if hwnd:
+                val = ctypes.c_int(1)
+                ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(val), ctypes.sizeof(val))
+        except Exception:
+            pass
+
+    try:
+        root.attributes("-topmost", True)
+    except Exception:
+        pass
+
+    # Top accent bar
+    tk.Frame(root, bg="#2563eb", height=4).pack(fill="x", side="top")
+
+    card = tk.Frame(root, bg=card_bg, highlightbackground=border, highlightthickness=1)
+    card.pack(fill="both", expand=True, padx=16, pady=16)
+
+    # Header row (icon + title + subtitle)
+    header = tk.Frame(card, bg=card_bg)
+    header.pack(fill="x", padx=20, pady=(18, 8))
+
+    icon_ref = None
+    if os.path.isfile(ICON_PNG_PATH):
+        try:
+            from PIL import Image, ImageTk
+            im = Image.open(ICON_PNG_PATH).convert("RGBA").resize((36, 36))
+            icon_ref = ImageTk.PhotoImage(im)
+            icon_lbl = tk.Label(header, image=icon_ref, bg=card_bg, bd=0)
+            icon_lbl.image = icon_ref
+            icon_lbl.pack(side="left", padx=(0, 12), anchor="n")
+        except Exception:
+            icon_ref = None
+
+    title_col = tk.Frame(header, bg=card_bg)
+    title_col.pack(side="left", fill="x", expand=True)
+
+    title_txt = "關閉 VAM Assistant？" if is_zh else "Close VAM Assistant?"
+    tk.Label(
+        title_col,
+        text=title_txt,
+        font=("Segoe UI", 12, "bold"),
+        bg=card_bg,
+        fg=text_fg,
+        anchor="w",
+    ).pack(fill="x")
+
+    sub_txt = (
+        "保留在系統匣可讓 VaM VR 與遊戲內 Bridge 保持連線。"
+        if is_zh
+        else "Keeping the server in tray keeps VaM VR & Bridge connected."
+    )
+    tk.Label(
+        title_col,
+        text=sub_txt,
+        font=("Segoe UI", 9),
+        bg=card_bg,
+        fg=muted_fg,
+        anchor="w",
+        justify="left",
+        wraplength=340,
+    ).pack(fill="x", pady=(2, 0))
+
+    msg = (
+        "關閉視窗時，是否同時停止背景伺服器（VAM Assistant Server）？"
+        if is_zh
+        else "When closing this window, also stop the background VAM Assistant server?"
+    )
+    tk.Label(
+        card,
+        text=msg,
+        font=("Segoe UI", 10),
+        bg=card_bg,
+        fg=text_fg,
+        justify="left",
+        anchor="w",
+        wraplength=390,
+    ).pack(fill="x", padx=20, pady=(10, 10))
+
+    rem_var = tk.BooleanVar(value=False)
+    rem_txt = "記住我的選擇（之後可於設定修改）" if is_zh else "Remember my choice (changeable in Settings)"
+    chk = tk.Checkbutton(
+        card,
+        text=rem_txt,
+        variable=rem_var,
+        font=("Segoe UI", 9),
+        bg=card_bg,
+        fg=muted_fg,
+        activebackground=card_bg,
+        activeforeground=text_fg,
+        selectcolor=chk_select,
+        cursor="hand2",
+        bd=0,
+        highlightthickness=0,
+    )
+    chk.pack(anchor="w", padx=18, pady=(0, 16))
+
+    tk.Frame(card, bg=border, height=1).pack(fill="x", padx=20)
+
+    btn_frame = tk.Frame(card, bg=card_bg)
+    btn_frame.pack(fill="x", padx=20, pady=(14, 18))
+
+    def _choose(val: str) -> None:
+        result["choice"] = val
+        result["remember"] = bool(rem_var.get()) if val in ("tray", "quit") else False
+        try:
+            root.destroy()
+        except Exception:
+            pass
+
+    def _make_btn(parent, text: str, bg_c: str, hover_c: str, fg_c: str, cmd, padx=(0, 0)):
+        b = tk.Button(
+            parent,
+            text=text,
+            font=("Segoe UI", 9, "bold"),
+            bg=bg_c,
+            fg=fg_c,
+            activebackground=hover_c,
+            activeforeground=fg_c,
+            relief="flat",
+            bd=0,
+            padx=14,
+            pady=8,
+            cursor="hand2",
+            highlightthickness=0,
+            command=cmd,
+        )
+        b.bind("<Enter>", lambda e: b.configure(bg=hover_c))
+        b.bind("<Leave>", lambda e: b.configure(bg=bg_c))
+        b.pack(side="left", padx=padx)
+        return b
+
+    _make_btn(
+        btn_frame,
+        "⏻ 關閉並停止伺服器" if is_zh else "⏻ Quit & Stop Server",
+        "#dc2626",
+        "#991b1b",
+        "#ffffff",
+        lambda: _choose("quit"),
+        padx=(0, 8),
+    )
+    _make_btn(
+        btn_frame,
+        "保留在系統匣" if is_zh else "Keep in Tray",
+        "#2563eb",
+        "#1d4ed8",
+        "#ffffff",
+        lambda: _choose("tray"),
+        padx=(0, 8),
+    )
+    _make_btn(
+        btn_frame,
+        "取消" if is_zh else "Cancel",
+        cancel_bg,
+        cancel_hover,
+        cancel_fg,
+        lambda: _choose("cancel"),
+    )
+
+    root.protocol("WM_DELETE_WINDOW", lambda: _choose("cancel"))
+    root.bind("<Escape>", lambda e: _choose("cancel"))
+    root.update_idletasks()
+    sw = root.winfo_screenwidth()
+    sh = root.winfo_screenheight()
+    ww = max(440, root.winfo_reqwidth())
+    wh = root.winfo_reqheight()
+    root.geometry(f"{ww}x{wh}+{max(0, (sw - ww) // 2)}+{max(0, (sh - wh) // 2)}")
+    root.lift()
+    root.attributes("-topmost", True)
+    root.focus_force()
+    root.mainloop()
+    return str(result["choice"]), bool(result["remember"])
 _SCAN_START_LOCK = threading.Lock()
 
 
@@ -175,11 +405,13 @@ class VaultHandler(BaseHTTPRequestHandler):
         return json.loads(raw.decode("utf-8"))
 
     def do_GET(self) -> None:
+        global _LAST_CLIENT_OPEN_TS
         parsed = urlparse(self.path)
         path = parsed.path
         qs = parse_qs(parsed.query)
 
         if path == "/" or path == "/index.html":
+            _LAST_CLIENT_OPEN_TS = time.time()
             with open(UI_PATH, "rb") as f:
                 body = f.read()
             self.send_response(200)
@@ -225,6 +457,7 @@ class VaultHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/config":
+            _LAST_CLIENT_OPEN_TS = time.time()
             self._send_json({"ok": True, **vm.get_config_status()})
             return
 
@@ -237,6 +470,10 @@ class VaultHandler(BaseHTTPRequestHandler):
             self._send_json(vm.check_for_updates(force=force))
             return
 
+        if path == "/api/self_update_progress":
+            self._send_json(vm.get_self_update_progress())
+            return
+
         if path == "/api/launchers":
             self._send_json(vm.list_vam_launchers())
             return
@@ -246,11 +483,15 @@ class VaultHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/session_preset":
-            name = (qs.get("name", ["Plugins_default.vap"])[0] or "Plugins_default.vap").strip()
+            name = (qs.get("name", [vm.DEFAULT_SESSION_PRESET])[0] or vm.DEFAULT_SESSION_PRESET).strip()
             try:
                 self._send_json(vm.get_session_preset(name))
             except Exception as e:
                 self._send_json({"ok": False, "error": str(e)}, 400)
+            return
+
+        if path == "/api/keybindings_data":
+            self._send_json(vm.get_keybindings_data())
             return
 
         if path == "/api/available_plugins":
@@ -676,6 +917,8 @@ class VaultHandler(BaseHTTPRequestHandler):
                     launch_bat=body.get("launch_bat"),
                     launch_preset=body.get("launch_preset"),
                     auto_inject_bridge=body.get("auto_inject_bridge"),
+                    close_action=body.get("close_action"),
+                    nav_pos=body.get("nav_pos"),
                 )
                 has_vam_root = bool((body.get("vam_root") or "").strip())
                 scan_started = _start_background_scan() if (has_vam_root and cfg.get("is_configured")) else False
@@ -776,12 +1019,77 @@ class VaultHandler(BaseHTTPRequestHandler):
                 self._send_json(vm.cancel_hub_download())
                 return
 
+            if path == "/api/self_update":
+                res = vm.start_self_update(
+                    download_url=(body.get("download_url") or "").strip(),
+                    asset_name=(body.get("asset_name") or "").strip(),
+                    target_version=(body.get("target_version") or "").strip(),
+                    shutdown_cb=_SHUTDOWN_CALLBACK,
+                )
+                self._send_json(res, 200 if res.get("ok") else 400)
+                return
+
+            if path == "/api/window_closing":
+                closed_at = time.time()
+
+                def _handle_close() -> None:
+                    time.sleep(1.5)
+                    if vm.get_self_update_progress().get("phase") == "applying":
+                        return
+                    if _LAST_CLIENT_OPEN_TS > closed_at or _SHUTDOWN_CALLBACK is None:
+                        return
+                    action = str(vm.CONFIG.get("close_action") or "ask").lower()
+                    if action == "tray":
+                        return
+                    if action == "quit":
+                        _SHUTDOWN_CALLBACK()
+                        return
+                    if not _CLOSE_PROMPT_LOCK.acquire(blocking=False):
+                        return
+                    try:
+                        choice, remember = ask_close_server_dialog(
+                            str(vm.CONFIG.get("lang") or "en"),
+                            theme=str(vm.CONFIG.get("theme") or "dark"),
+                        )
+                        if choice == "cancel":
+                            if _REOPEN_CALLBACK is not None:
+                                _REOPEN_CALLBACK()
+                            return
+                        if remember and choice in ("tray", "quit"):
+                            try:
+                                vm.configure_vam_root(close_action=choice)
+                            except Exception:
+                                pass
+                        if choice == "quit" and _SHUTDOWN_CALLBACK is not None:
+                            _SHUTDOWN_CALLBACK()
+                    finally:
+                        _CLOSE_PROMPT_LOCK.release()
+
+                threading.Thread(target=_handle_close, daemon=True).start()
+                self._send_json({"ok": True})
+                return
+
+            if path == "/api/shutdown":
+                def _do_stop() -> None:
+                    time.sleep(0.15)
+                    if _SHUTDOWN_CALLBACK is not None:
+                        _SHUTDOWN_CALLBACK()
+
+                threading.Thread(target=_do_stop, daemon=True).start()
+                self._send_json({"ok": True})
+                return
+
             if path == "/api/launch_vam":
                 res = vm.launch_vam(
                     bat_name=(body.get("bat_name") or "").strip(),
-                    preset_name=(body.get("preset_name") or "Plugins_default.vap").strip(),
+                    preset_name=(body.get("preset_name") or vm.DEFAULT_SESSION_PRESET).strip(),
                     auto_inject_bridge=bool(body.get("auto_inject_bridge", True)),
                 )
+                self._send_json(res)
+                return
+
+            if path == "/api/save_keybindings_data":
+                res = vm.save_keybindings_data(body.get("data"))
                 self._send_json(res)
                 return
 
@@ -930,6 +1238,15 @@ class VaultHandler(BaseHTTPRequestHandler):
                 if not uid or not scene_path:
                     self._send_json({"ok": False, "error": "Missing uid or scene_path"}, 400)
                     return
+                if not vm.is_vam_running():
+                    self._send_json({
+                        "ok": False,
+                        "vam_not_running": True,
+                        "uid": uid,
+                        "scene_path": scene_path,
+                        "error": "VaM.exe is not running.",
+                    })
+                    return
                 with OP_LOCK:
                     res = vm.mount_package(uid)
                     scene_ref = f"{uid}:/{scene_path.replace(chr(92), '/')}"
@@ -960,6 +1277,16 @@ class VaultHandler(BaseHTTPRequestHandler):
             if path == "/api/rescan_vam":
                 cmd = write_ipc_cmd("rescan")
                 self._send_json({"ok": True, "cmd": cmd})
+                return
+
+            if path == "/api/unmount_package":
+                uid = (body.get("uid") or "").strip()
+                if not uid:
+                    self._send_json({"ok": False, "error": "Missing uid"}, 400)
+                    return
+                with OP_LOCK:
+                    res = vm.unmount_package(uid, include_deps=bool(body.get("include_deps", True)))
+                self._send_json(res)
                 return
 
             if path == "/api/unmount_all":

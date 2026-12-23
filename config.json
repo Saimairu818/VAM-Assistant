@@ -14,6 +14,8 @@
   "vamhub_consent": false,
   "last_seen_version": "",
   "launch_bat": "",
-  "launch_preset": "Plugins_default.vap",
-  "auto_inject_bridge": true
+  "launch_preset": "Plugins_UserDefaults.vap",
+  "auto_inject_bridge": true,
+  "close_action": "ask",
+  "nav_pos": "top"
 }

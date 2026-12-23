@@ -10,6 +10,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.request
@@ -30,10 +31,26 @@ else:
 CONFIG_DEFAULT_PATH = os.path.join(BUNDLE_DIR, "config.json")
 CONFIG_LOCAL_PATH = os.path.join(APP_DIR, "config.local.json")
 
-APP_VERSION = "v1.2.0"
+APP_VERSION = "v1.2.1"
 GITHUB_REPO = "Saimairu818/VAM-Assistant"
 GITHUB_RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases"
 CHANGELOG: list[dict[str, Any]] = [
+    {
+        "version": "v1.2.1",
+        "date": "2026-12-24",
+        "zh": [
+            "新增一鍵自動更新功能（下載新版 EXE、驗證後自動替換並重新啟動）",
+            "全新左側可摺疊選單（含品牌標題、狀態列與外部浮動收合按鈕）與獨立全頁「🎮 啟動 VaM」介面",
+            "修正啟動遊戲套用 Preset 路徑（Plugins_UserDefaults.vap），新增類 VaM 遊戲內 Keybindings 快捷鍵與滑桿微調編輯器",
+            "新增單一套件「⏏ 卸載」功能（含執行中警告提示）與深色主題關閉確認視窗（支援取消重開、保留系統匣或停止伺服器）",
+        ],
+        "en": [
+            "Added one-click in-app self-updater (downloads, verifies, swaps the EXE, and restarts automatically)",
+            "Redesigned collapsible left sidebar (with brand header, status bar, and floating edge toggle) and dedicated full-page Launch VaM view",
+            "Fixed VaM startup preset target (Plugins_UserDefaults.vap) and added in-game-style Keybindings & slider nudge controls",
+            "Added per-package Offload (with live-VaM warning) and redesigned themed close-window confirmation dialog with Cancel",
+        ],
+    },
     {
         "version": "v1.2.0",
         "date": "2026-12-24",
@@ -141,6 +158,7 @@ def check_for_updates(force: bool = False) -> dict[str, Any]:
             "release_notes": rel_notes,
             "published_at": pub_at,
             "checked_at": checked_at,
+            "can_self_update": bool(getattr(sys, "frozen", False)),
         }
         with _UPDATE_LOCK:
             _UPDATE_CACHE["ts"] = now
@@ -155,7 +173,253 @@ def check_for_updates(force: bool = False) -> dict[str, Any]:
             "release_url": GITHUB_RELEASES_URL,
             "error": str(e),
             "checked_at": checked_at,
+            "can_self_update": bool(getattr(sys, "frozen", False)),
         }
+
+
+_SELF_UPDATE_LOCK = threading.Lock()
+_SELF_UPDATE_STATE: dict[str, Any] = {
+    "running": False,
+    "phase": "idle",
+    "downloaded_bytes": 0,
+    "total_bytes": 0,
+    "percent": 0,
+    "target_version": "",
+    "asset_name": "",
+    "error": "",
+}
+
+
+def is_valid_release_exe_url(url: str) -> bool:
+    u = (url or "").strip()
+    if not u:
+        return False
+    p = urlparse(u)
+    if p.scheme.lower() != "https" or p.netloc.lower() != "github.com":
+        return False
+    prefix = f"/{GITHUB_REPO}/releases/download/".lower()
+    path_low = (p.path or "").lower()
+    return path_low.startswith(prefix) and path_low.endswith(".exe")
+
+
+def resolve_self_update_target_exe(current_exe: str, asset_name: str) -> str:
+    cur_base = os.path.basename(current_exe or "")
+    cur_dir = os.path.dirname(current_exe or "")
+    safe_asset = os.path.basename((asset_name or "").strip())
+    if (
+        re.match(r"^VAM-Assistant-v\d.*\.exe$", cur_base, re.IGNORECASE)
+        and re.match(r"^[A-Za-z0-9._-]+\.exe$", safe_asset)
+    ):
+        return os.path.join(cur_dir, safe_asset)
+    return current_exe
+
+
+def get_self_update_progress() -> dict[str, Any]:
+    with _SELF_UPDATE_LOCK:
+        return {"ok": True, **_SELF_UPDATE_STATE}
+
+
+def _set_self_update_state(**kwargs: Any) -> None:
+    with _SELF_UPDATE_LOCK:
+        _SELF_UPDATE_STATE.update(kwargs)
+
+
+def start_self_update(
+    download_url: str = "",
+    asset_name: str = "",
+    target_version: str = "",
+    shutdown_cb=None,
+) -> dict[str, Any]:
+    if not (getattr(sys, "frozen", False) and os.name == "nt"):
+        return {
+            "ok": False,
+            "error": "Self-update is only available in the standalone Windows .exe build.",
+        }
+
+    dl_url = (download_url or "").strip()
+    a_name = (asset_name or "").strip()
+    t_ver = (target_version or "").strip()
+    if not dl_url:
+        info = check_for_updates(force=False)
+        if not info.get("ok") or not info.get("has_update"):
+            return {"ok": False, "error": "No newer release is currently available."}
+        dl_url = str(info.get("download_url") or "").strip()
+        a_name = str(info.get("asset_name") or "").strip()
+        t_ver = str(info.get("latest_version") or "").strip()
+
+    if not is_valid_release_exe_url(dl_url):
+        return {"ok": False, "error": "Invalid official GitHub release EXE URL."}
+
+    current_exe = os.path.abspath(sys.executable)
+    exe_dir = os.path.dirname(current_exe)
+    if not a_name:
+        a_name = os.path.basename(urlparse(dl_url).path)
+    target_exe = resolve_self_update_target_exe(current_exe, a_name)
+
+    probe = os.path.join(exe_dir, f".vama_write_test_{os.getpid()}")
+    try:
+        with open(probe, "wb") as f:
+            f.write(b"ok")
+        os.remove(probe)
+    except OSError:
+        return {
+            "ok": False,
+            "error": f"Cannot write to folder {exe_dir}. Move VAM Assistant to a writable folder or run as Administrator.",
+        }
+
+    with _SELF_UPDATE_LOCK:
+        if _SELF_UPDATE_STATE.get("running"):
+            return {"ok": False, "error": "An update download is already in progress."}
+        _SELF_UPDATE_STATE.update(
+            running=True,
+            phase="downloading",
+            downloaded_bytes=0,
+            total_bytes=0,
+            percent=0,
+            target_version=t_ver,
+            asset_name=a_name,
+            error="",
+        )
+
+    def _worker() -> None:
+        staged_exe = target_exe + ".updating"
+        ps1_path = os.path.join(tempfile.gettempdir(), f"vama_self_update_{os.getpid()}.ps1")
+        try:
+            req = urllib.request.Request(
+                dl_url,
+                headers={
+                    "User-Agent": f"VAM-Assistant/{APP_VERSION}",
+                    "Accept": "application/octet-stream",
+                },
+            )
+            downloaded = 0
+            total = 0
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                try:
+                    total = int(resp.headers.get("Content-Length") or 0)
+                except Exception:
+                    total = 0
+                _set_self_update_state(total_bytes=total)
+                with open(staged_exe, "wb") as out:
+                    while True:
+                        chunk = resp.read(65536)
+                        if not chunk:
+                            break
+                        out.write(chunk)
+                        downloaded += len(chunk)
+                        pct = int(min(100, (downloaded * 100) // total)) if total > 0 else 0
+                        _set_self_update_state(downloaded_bytes=downloaded, percent=pct)
+
+            _set_self_update_state(phase="verifying", percent=100)
+            if downloaded < 5 * 1024 * 1024:
+                raise RuntimeError(f"Downloaded file is unexpectedly small ({downloaded} bytes).")
+            if total > 0 and downloaded != total:
+                raise RuntimeError(f"Incomplete download ({downloaded}/{total} bytes).")
+            with open(staged_exe, "rb") as chk:
+                magic = chk.read(2)
+            if magic != b"MZ":
+                raise RuntimeError("Downloaded file is not a valid Windows executable.")
+
+            _set_self_update_state(phase="applying")
+            ps_script = r'''param(
+    [int]$OldPid,
+    [string]$CurrentExe,
+    [string]$StagedExe,
+    [string]$TargetExe
+)
+$ErrorActionPreference = "SilentlyContinue"
+Remove-Item Env:_MEIPASS2 -ErrorAction SilentlyContinue
+Remove-Item Env:_PYI_APPLICATION_HOME_DIR -ErrorAction SilentlyContinue
+Remove-Item Env:_PYI_ARCHIVE_FILE -ErrorAction SilentlyContinue
+Remove-Item Env:_PYI_PARENT_PROCESS_LEVEL -ErrorAction SilentlyContinue
+
+for ($i = 0; $i -lt 60; $i++) {
+    $procAlive = Get-Process -Id $OldPid -ErrorAction SilentlyContinue
+    $unlocked = $false
+    if (-not $procAlive) {
+        try {
+            $fs = [System.IO.File]::Open($CurrentExe, 'Open', 'ReadWrite', 'None')
+            $fs.Close()
+            $unlocked = $true
+        } catch {
+            $unlocked = $false
+        }
+    }
+    if (-not $procAlive -and $unlocked) { break }
+    Start-Sleep -Milliseconds 500
+}
+
+$swapped = $false
+$oldBak = $CurrentExe + ".old"
+for ($j = 0; $j -lt 20; $j++) {
+    try {
+        if ($CurrentExe -ieq $TargetExe) {
+            if (Test-Path $oldBak) { Remove-Item $oldBak -Force -ErrorAction Stop }
+            Move-Item -Path $CurrentExe -Destination $oldBak -Force -ErrorAction Stop
+            Move-Item -Path $StagedExe -Destination $TargetExe -Force -ErrorAction Stop
+            Remove-Item $oldBak -Force -ErrorAction SilentlyContinue
+        } else {
+            if (Test-Path $TargetExe) { Remove-Item $TargetExe -Force -ErrorAction Stop }
+            Move-Item -Path $StagedExe -Destination $TargetExe -Force -ErrorAction Stop
+            Remove-Item $CurrentExe -Force -ErrorAction SilentlyContinue
+        }
+        $swapped = $true
+        break
+    } catch {
+        if ((Test-Path $oldBak) -and -not (Test-Path $CurrentExe)) {
+            Move-Item -Path $oldBak -Destination $CurrentExe -Force -ErrorAction SilentlyContinue
+        }
+        Start-Sleep -Milliseconds 500
+    }
+}
+
+$launchExe = if ($swapped -and (Test-Path $TargetExe)) { $TargetExe } else { $CurrentExe }
+if (Test-Path $launchExe) {
+    $wd = Split-Path -Parent $launchExe
+    Start-Process -FilePath $launchExe -WorkingDirectory $wd
+}
+Remove-Item -Path $PSCommandPath -Force -ErrorAction SilentlyContinue
+'''
+            with open(ps1_path, "w", encoding="utf-8-sig") as f:
+                f.write(ps_script)
+
+            ps_exe = shutil.which("powershell.exe") or "powershell.exe"
+            subprocess.Popen(
+                [
+                    ps_exe,
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-WindowStyle",
+                    "Hidden",
+                    "-File",
+                    ps1_path,
+                    "-OldPid",
+                    str(os.getpid()),
+                    "-CurrentExe",
+                    current_exe,
+                    "-StagedExe",
+                    staged_exe,
+                    "-TargetExe",
+                    target_exe,
+                ],
+                creationflags=0x08000000 | 0x00000008 | 0x00000200,
+                close_fds=True,
+            )
+            time.sleep(0.8)
+            if shutdown_cb is not None:
+                shutdown_cb()
+        except Exception as e:
+            try:
+                if os.path.isfile(staged_exe):
+                    os.remove(staged_exe)
+            except Exception:
+                pass
+            _set_self_update_state(running=False, phase="error", error=str(e))
+
+    t = threading.Thread(target=_worker, daemon=True)
+    t.start()
+    return {"ok": True, "started": True, "target_exe": target_exe, "asset_name": a_name}
 
 
 # =============================================================================
@@ -163,6 +427,7 @@ def check_for_updates(force: bool = False) -> dict[str, Any]:
 # =============================================================================
 
 BRIDGE_REL_PATH = "Custom/Scripts/VaMVaultBridge/VaMVaultBridge.cs"
+DEFAULT_SESSION_PRESET = "Plugins_UserDefaults.vap"
 _PLUGIN_SCHEMA_CACHE: dict[tuple[str, str], dict[str, Any]] = {}
 _AVAILABLE_PLUGINS_CACHE: dict[str, Any] = {"ts": 0.0, "active_dir": "", "items": []}
 
@@ -473,6 +738,8 @@ def _parse_cs_schema_text(cs_text: str) -> dict[str, Any]:
 
     # JSONStorableString("Name", "default")
     for m in re.finditer(r'new\s+JSONStorableString\s*\(\s*"([^"]+)"\s*,\s*"([^"]*)"', cs_text):
+        if m.group(1).strip().lower() == "error":
+            continue
         _add(m.group(1), {"type": "string", "default": m.group(2)})
 
     return {"storable_classes": classes, "params": params, "param_order": order}
@@ -621,7 +888,7 @@ def list_vam_launchers() -> dict[str, Any]:
         "ok": True,
         "launchers": launchers,
         "selected_bat": str(CONFIG.get("launch_bat") or ""),
-        "selected_preset": str(CONFIG.get("launch_preset") or "Plugins_default.vap"),
+        "selected_preset": str(CONFIG.get("launch_preset") or DEFAULT_SESSION_PRESET),
         "auto_inject_bridge": bool(CONFIG.get("auto_inject_bridge", True)),
         "enable_plugins": _read_vam_enable_plugins(),
         "vam_running": is_vam_running(),
@@ -635,13 +902,13 @@ def list_session_presets() -> dict[str, Any]:
     presets: list[dict[str, Any]] = []
     has_default = False
     if os.path.isdir(pdir):
-        for fn in sorted(os.listdir(pdir), key=lambda s: (0 if s.lower() == "plugins_default.vap" else 1, s.lower())):
+        for fn in sorted(os.listdir(pdir), key=lambda s: (0 if s.lower() == DEFAULT_SESSION_PRESET.lower() else 1, s.lower())):
             if not fn.lower().endswith(".vap"):
                 continue
             fp = os.path.join(pdir, fn)
             if not os.path.isfile(fp):
                 continue
-            is_def = fn.lower() == "plugins_default.vap"
+            is_def = fn.lower() == DEFAULT_SESSION_PRESET.lower()
             if is_def:
                 has_default = True
             plugin_count = 0
@@ -675,10 +942,10 @@ def list_session_presets() -> dict[str, Any]:
     }
 
 
-def get_session_preset(name: str = "Plugins_default.vap") -> dict[str, Any]:
+def get_session_preset(name: str = DEFAULT_SESSION_PRESET) -> dict[str, Any]:
     if not is_configured():
         return {"ok": False, "error": "Please configure a valid VaM folder first."}
-    clean_name = _sanitize_vap_name(name or "Plugins_default.vap")
+    clean_name = _sanitize_vap_name(name or DEFAULT_SESSION_PRESET)
     fp = os.path.join(_session_presets_dir(), clean_name)
     exists = os.path.isfile(fp)
     vap_data = _read_vap_json(fp) if exists else _default_empty_vap()
@@ -689,7 +956,7 @@ def get_session_preset(name: str = "Plugins_default.vap") -> dict[str, Any]:
         "ok": True,
         "name": clean_name,
         "exists": exists,
-        "is_default": clean_name.lower() == "plugins_default.vap",
+        "is_default": clean_name.lower() == DEFAULT_SESSION_PRESET.lower(),
         "plugins": plugins,
     }
 
@@ -711,8 +978,8 @@ def save_session_preset(
     rebuilt = _rebuild_vap_from_plugins(base_vap, plugins)
     _write_vap_json_atomic(fp, rebuilt)
 
-    if set_as_default and clean_name.lower() != "plugins_default.vap":
-        def_fp = os.path.join(pdir, "Plugins_default.vap")
+    if set_as_default and clean_name.lower() != DEFAULT_SESSION_PRESET.lower():
+        def_fp = os.path.join(pdir, DEFAULT_SESSION_PRESET)
         if os.path.isfile(def_fp):
             _backup_vap_file(def_fp)
         _write_vap_json_atomic(def_fp, rebuilt)
@@ -810,7 +1077,7 @@ def list_available_plugins(q: str = "", refresh: bool = False) -> dict[str, Any]
 
 def launch_vam(
     bat_name: str,
-    preset_name: str = "Plugins_default.vap",
+    preset_name: str = DEFAULT_SESSION_PRESET,
     auto_inject_bridge: bool = True,
 ) -> dict[str, Any]:
     if not is_configured():
@@ -825,7 +1092,7 @@ def launch_vam(
     if is_vam_running():
         return {"ok": False, "already_running": True, "error": "VaM.exe is already running."}
 
-    clean_preset = _sanitize_vap_name(preset_name or "Plugins_default.vap")
+    clean_preset = _sanitize_vap_name(preset_name or DEFAULT_SESSION_PRESET)
     bridge_status = "skipped"
 
     if auto_inject_bridge:
@@ -836,7 +1103,7 @@ def launch_vam(
     pdir = _session_presets_dir()
     os.makedirs(pdir, exist_ok=True)
     src_fp = os.path.join(pdir, clean_preset)
-    def_fp = os.path.join(pdir, "Plugins_default.vap")
+    def_fp = os.path.join(pdir, DEFAULT_SESSION_PRESET)
 
     if os.path.isfile(src_fp):
         vap_data = _read_vap_json(src_fp)
@@ -848,10 +1115,9 @@ def launch_vam(
     if auto_inject_bridge:
         vap_data, bridge_status = ensure_bridge_in_vap(vap_data)
 
-    if auto_inject_bridge or clean_preset.lower() != "plugins_default.vap" or not os.path.isfile(def_fp):
-        if os.path.isfile(def_fp):
-            _backup_vap_file(def_fp)
-        _write_vap_json_atomic(def_fp, vap_data)
+    if os.path.isfile(def_fp):
+        _backup_vap_file(def_fp)
+    _write_vap_json_atomic(def_fp, vap_data)
 
     configure_vam_root(
         launch_bat=clean_bat,
@@ -868,9 +1134,79 @@ def launch_vam(
         "ok": True,
         "bat": clean_bat,
         "preset": clean_preset,
+        "default_file": DEFAULT_SESSION_PRESET,
         "bridge_status": bridge_status,
         "enable_plugins": _read_vam_enable_plugins(),
     }
+
+
+def _keybindings_file_path() -> str:
+    return os.path.join(VAM_ROOT, "Saves", "PluginData", "Keybindings", "defaults.keybindings") if VAM_ROOT else ""
+
+
+def get_keybindings_data() -> dict[str, Any]:
+    if not is_configured():
+        return {"ok": False, "error": "Please configure a valid VaM folder first."}
+    fp = _keybindings_file_path()
+    exists = os.path.isfile(fp)
+    default_data: dict[str, Any] = {
+        "version": "2",
+        "settings": {"ShowKeypresses": "false", "MouseSensitivity": "0.7"},
+        "keybindings": [],
+        "analogMaps": [],
+    }
+    if exists:
+        try:
+            with open(fp, "r", encoding="utf-8-sig") as f:
+                loaded = json.load(f)
+            if isinstance(loaded, dict):
+                default_data = loaded
+                if not isinstance(default_data.get("settings"), dict):
+                    default_data["settings"] = {}
+                if not isinstance(default_data.get("keybindings"), list):
+                    default_data["keybindings"] = []
+                if not isinstance(default_data.get("analogMaps"), list):
+                    default_data["analogMaps"] = []
+        except Exception as e:
+            return {"ok": False, "error": f"Failed to read defaults.keybindings: {e}"}
+    return {"ok": True, "exists": exists, "path": fp, "data": default_data}
+
+
+def save_keybindings_data(data: Any) -> dict[str, Any]:
+    if not is_configured():
+        return {"ok": False, "error": "Please configure a valid VaM folder first."}
+    if not isinstance(data, dict):
+        return {"ok": False, "error": "Invalid keybindings data payload."}
+    fp = _keybindings_file_path()
+    existing: dict[str, Any] = {}
+    if os.path.isfile(fp):
+        try:
+            with open(fp, "r", encoding="utf-8-sig") as f:
+                loaded = json.load(f)
+            if isinstance(loaded, dict):
+                existing = loaded
+        except Exception:
+            existing = {}
+        _backup_vap_file(fp)
+
+    settings = data.get("settings")
+    if not isinstance(settings, dict):
+        settings = existing.get("settings") if isinstance(existing.get("settings"), dict) else {}
+    kbs = data.get("keybindings")
+    if not isinstance(kbs, list):
+        kbs = existing.get("keybindings") if isinstance(existing.get("keybindings"), list) else []
+    analog_maps = data.get("analogMaps")
+    if not isinstance(analog_maps, list):
+        analog_maps = existing.get("analogMaps") if isinstance(existing.get("analogMaps"), list) else []
+
+    out = {
+        "version": str(data.get("version") or existing.get("version") or "2"),
+        "settings": settings,
+        "keybindings": kbs,
+        "analogMaps": analog_maps,
+    }
+    _write_vap_json_atomic(fp, out)
+    return {"ok": True, "path": fp, "binding_count": len(kbs)}
 
 
 def _load_config() -> dict[str, Any]:
@@ -890,8 +1226,10 @@ def _load_config() -> dict[str, Any]:
         "vamhub_consent": False,
         "last_seen_version": "",
         "launch_bat": "",
-        "launch_preset": "Plugins_default.vap",
+        "launch_preset": "Plugins_UserDefaults.vap",
         "auto_inject_bridge": True,
+        "close_action": "ask",
+        "nav_pos": "top",
     }
     for path in (CONFIG_DEFAULT_PATH, CONFIG_LOCAL_PATH):
         try:
@@ -1068,12 +1406,15 @@ def get_config_status() -> dict[str, Any]:
         "tutorial_seen": bool(CONFIG.get("tutorial_seen", False)),
         "vamhub_consent": bool(CONFIG.get("vamhub_consent", False)),
         "app_version": APP_VERSION,
+        "can_self_update": bool(getattr(sys, "frozen", False)),
         "last_seen_version": str(CONFIG.get("last_seen_version") or ""),
         "github_releases_url": GITHUB_RELEASES_URL,
         "changelog": CHANGELOG,
         "launch_bat": str(CONFIG.get("launch_bat") or ""),
-        "launch_preset": str(CONFIG.get("launch_preset") or "Plugins_default.vap"),
+        "launch_preset": str(CONFIG.get("launch_preset") or "Plugins_UserDefaults.vap"),
         "auto_inject_bridge": bool(CONFIG.get("auto_inject_bridge", True)),
+        "close_action": str(CONFIG.get("close_action") or "ask"),
+        "nav_pos": str(CONFIG.get("nav_pos") or "top"),
     }
 
 
@@ -1092,6 +1433,8 @@ def configure_vam_root(
     launch_bat: str | None = None,
     launch_preset: str | None = None,
     auto_inject_bridge: bool | None = None,
+    close_action: str | None = None,
+    nav_pos: str | None = None,
 ) -> dict[str, Any]:
     cur = _load_config()
     if vam_root is not None:
@@ -1138,9 +1481,13 @@ def configure_vam_root(
     if launch_bat is not None:
         cur["launch_bat"] = str(launch_bat).strip()
     if launch_preset is not None:
-        cur["launch_preset"] = str(launch_preset).strip() or "Plugins_default.vap"
+        cur["launch_preset"] = str(launch_preset).strip() or "Plugins_UserDefaults.vap"
     if auto_inject_bridge is not None:
         cur["auto_inject_bridge"] = bool(auto_inject_bridge)
+    if close_action is not None and close_action in ("ask", "tray", "quit"):
+        cur["close_action"] = close_action
+    if nav_pos is not None and nav_pos in ("top", "bottom", "left", "right"):
+        cur["nav_pos"] = nav_pos
 
     with open(CONFIG_LOCAL_PATH, "w", encoding="utf-8") as f:
         json.dump(cur, f, indent=2, ensure_ascii=False)
@@ -2906,6 +3253,83 @@ def mount_all_profiles() -> dict[str, Any]:
         "already_mounted_count": len(already_mounted),
         "missing_deps_count": len(missing_deps),
         "missing_deps_sample": sorted(missing_deps)[:20],
+    }
+
+
+def unmount_package(uid: str, include_deps: bool = True) -> dict[str, Any]:
+    """Safely unlink a single Vault package (and optionally its recursive Vault deps) from _VaultMounted."""
+    clean_uid = (uid or "").strip()
+    if not clean_uid:
+        raise ValueError("Missing package uid.")
+
+    conn = get_conn()
+    try:
+        root_row = conn.execute(
+            "SELECT uid, version, location, rel_path, deps_json, is_mounted FROM packages WHERE uid = ?",
+            (clean_uid,),
+        ).fetchone()
+        if root_row is None:
+            raise ValueError(f"Package not found in index: {clean_uid}")
+
+        target_vault_map: dict[str, str] = {}
+        pkg_cache: dict[str, list[sqlite3.Row]] = {}
+        visited: set[str] = set()
+        queue: deque[sqlite3.Row] = deque([root_row])
+
+        while queue:
+            row = queue.popleft()
+            cur_uid = row["uid"]
+            if cur_uid in visited:
+                continue
+            visited.add(cur_uid)
+            if row["location"] == "vault":
+                target_vault_map[cur_uid] = row["rel_path"]
+            if include_deps:
+                try:
+                    deps = json.loads(row["deps_json"])
+                except Exception:
+                    deps = []
+                for dep_uid in deps:
+                    dep_row = _resolve_dep_row(conn, dep_uid, pkg_cache)
+                    if dep_row is not None and dep_row["uid"] not in visited:
+                        queue.append(dep_row)
+
+        unmounted: list[str] = []
+        skipped_unsafe: list[str] = []
+        errors: list[str] = []
+
+        if os.path.isdir(MOUNTED_DIR):
+            for t_uid, rel in target_vault_map.items():
+                fn = os.path.basename(rel)
+                mounted_path = os.path.join(MOUNTED_DIR, fn)
+                if not os.path.exists(mounted_path):
+                    continue
+                vault_path = os.path.join(VAULT_DIR, rel)
+                if not os.path.exists(vault_path):
+                    skipped_unsafe.append(f"{fn} (vault file missing)")
+                    continue
+                try:
+                    st = os.stat(mounted_path)
+                    if st.st_nlink < 2 or not os.path.samefile(mounted_path, vault_path):
+                        skipped_unsafe.append(f"{fn} (nlink={st.st_nlink}, not hardlink to vault)")
+                        continue
+                    os.unlink(mounted_path)
+                    unmounted.append(t_uid)
+                except Exception as e:
+                    errors.append(f"{fn}: {e}")
+
+        sync_mounted_flags(conn)
+    finally:
+        conn.close()
+
+    return {
+        "ok": True,
+        "uid": clean_uid,
+        "unmounted_count": len(unmounted),
+        "unmounted": unmounted,
+        "skipped_unsafe": skipped_unsafe,
+        "errors": errors,
+        "vam_running": is_vam_running(),
     }
 
 

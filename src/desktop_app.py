@@ -167,6 +167,26 @@ def main() -> None:
             httpd.server_close()
         return
 
+    tray_holder: dict[str, object] = {"tray": None}
+
+    def _trigger_shutdown() -> None:
+        _clear_runtime_state()
+        t = tray_holder.get("tray")
+        if t is not None:
+            try:
+                t.stop()
+            except Exception:
+                pass
+        try:
+            httpd.shutdown()
+            httpd.server_close()
+        except Exception:
+            pass
+        os._exit(0)
+
+    srv.set_shutdown_callback(_trigger_shutdown)
+    srv.set_reopen_callback(lambda: open_app_window(url))
+
     def on_open(icon, item):
         open_app_window(url)
 
@@ -184,13 +204,7 @@ def main() -> None:
             pass
 
     def on_quit(icon, item):
-        icon.stop()
-        _clear_runtime_state()
-        try:
-            httpd.shutdown()
-            httpd.server_close()
-        except Exception:
-            pass
+        _trigger_shutdown()
 
     menu = pystray.Menu(
         pystray.MenuItem("Open VAM Assistant", on_open, default=True),
@@ -201,6 +215,7 @@ def main() -> None:
     )
 
     tray = pystray.Icon("VAMAssistant", _load_tray_image(), "VAM Assistant — by Saimairu", menu)
+    tray_holder["tray"] = tray
     tray.run()
 
 

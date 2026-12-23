@@ -1,4 +1,4 @@
-"""Smoke tests for VAM Assistant v1.2.0."""
+"""Smoke tests for VAM Assistant v1.2.1."""
 
 from __future__ import annotations
 
@@ -71,6 +71,8 @@ def test_old_chromium_compat() -> None:
         'id="hubConsentModalBg"',
         'id="btnHubConsentAgree"',
         'id="updateBanner"',
+        'id="btnSelfUpdate"',
+        'id="btnSettingsSelfUpdate"',
         'id="changelogModalBg"',
         'id="btnCheckUpdate"',
         'id="btnViewChangelog"',
@@ -79,9 +81,18 @@ def test_old_chromium_compat() -> None:
         'id="btnLaunchVamNow"',
         'id="sessionPluginList"',
         'id="btnSavePreset"',
+        'id="btnBackFromLaunch"',
+        'id="cfgCloseActionSelect"',
+        'id="sidebar"',
+        'id="btnToggleSidebar"',
+        'id="offloadPkgModalBg"',
+        'id="btnOffloadPkgConfirm"',
+        'id="btnExitApp"',
+        'id="exitModalBg"',
+        'class="btn-launch-hero"',
     ):
         assert required in html, f"Missing required element {required!r}"
-    print("PASS: old-Chromium compatibility & v1.2.0 UI elements check")
+    print("PASS: old-Chromium compatibility & v1.2.1 UI elements check")
 
 
 def test_endpoints() -> None:
@@ -97,6 +108,7 @@ def test_endpoints() -> None:
             ("/api/config", "application/json"),
             ("/api/download_progress", "application/json"),
             ("/api/check_update", "application/json"),
+            ("/api/self_update_progress", "application/json"),
             ("/api/stats", "application/json"),
         ]
         if srv.vm.is_configured():
@@ -114,7 +126,8 @@ def test_endpoints() -> None:
                 ("/api/maintenance/scan", "application/json"),
                 ("/api/launchers", "application/json"),
                 ("/api/session_presets", "application/json"),
-                ("/api/session_preset?name=Plugins_default.vap", "application/json"),
+                ("/api/session_preset?name=Plugins_UserDefaults.vap", "application/json"),
+                ("/api/keybindings_data", "application/json"),
                 ("/api/available_plugins", "application/json"),
             ])
         for path, expected_ct in checks:
@@ -128,11 +141,11 @@ def test_endpoints() -> None:
                     if path == "/api/config":
                         assert "detected_vam_root" in data, "Missing detected_vam_root in /api/config"
                         assert "tutorial_seen" in data, "Missing tutorial_seen in /api/config"
-                        for ck in ("theme", "ui_scale", "view_mode", "vault_dir", "inbox_dir", "vamhub_consent", "app_version", "last_seen_version", "changelog"):
+                        for ck in ("theme", "ui_scale", "view_mode", "vault_dir", "inbox_dir", "vamhub_consent", "app_version", "last_seen_version", "changelog", "close_action", "nav_pos"):
                             assert ck in data, f"Missing {ck!r} in /api/config"
-                        assert data["app_version"] == "v1.2.0", f"Unexpected app_version: {data['app_version']!r}"
+                        assert data["app_version"] == "v1.2.1", f"Unexpected app_version: {data['app_version']!r}"
                     elif path == "/api/check_update":
-                        assert data.get("current_version") == "v1.2.0" and "has_update" in data, f"Invalid /api/check_update payload: {data}"
+                        assert data.get("current_version") == "v1.2.1" and "has_update" in data, f"Invalid /api/check_update payload: {data}"
                     elif path == "/api/download_progress":
                         assert data.get("ok") is True and "running" in data, "Invalid /api/download_progress payload"
                     elif path == "/api/stats" and data.get("is_configured"):
@@ -256,6 +269,7 @@ def test_version_compare() -> None:
 
 def test_session_preset_logic() -> None:
     vm = srv.vm
+    assert vm.DEFAULT_SESSION_PRESET == "Plugins_UserDefaults.vap"
     assert vm._sanitize_vap_name("Plugins_VR") == "Plugins_VR.vap"
     assert vm._sanitize_vap_name("Plugins_default.vap") == "Plugins_default.vap"
     for bad in ("../evil.vap", "a/b.vap", "..vap", ".vap", ""):
@@ -328,12 +342,80 @@ def test_session_preset_logic() -> None:
     print("PASS: session preset re-index, bridge inject & .cs schema parser")
 
 
+def test_unmount_package_guard() -> None:
+    import sqlite3
+    import tempfile
+
+    vm = srv.vm
+    orig_vault, orig_mounted, orig_db = vm.VAULT_DIR, vm.MOUNTED_DIR, vm.DB_PATH
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            vdir = os.path.join(tmp, "vault")
+            mdir = os.path.join(tmp, "mounted")
+            dbp = os.path.join(tmp, "test.db")
+            os.makedirs(vdir)
+            os.makedirs(mdir)
+            vm.VAULT_DIR, vm.MOUNTED_DIR, vm.DB_PATH = vdir, mdir, dbp
+            conn = vm.get_conn()
+            # Case 1: genuine hardlink -> must unlink safely
+            v1 = os.path.join(vdir, "A.Scene.1.var")
+            m1 = os.path.join(mdir, "A.Scene.1.var")
+            open(v1, "wb").write(b"fakevar1")
+            os.link(v1, m1)
+            # Case 2: standalone copy (st_nlink == 1) -> must REFUSE to unlink
+            v2 = os.path.join(vdir, "B.Dep.1.var")
+            m2 = os.path.join(mdir, "B.Dep.1.var")
+            open(v2, "wb").write(b"fakevar2")
+            open(m2, "wb").write(b"fakevar2-copy")
+            conn.execute(
+                "INSERT INTO packages (uid, creator, pkg_name, pkg_key, version, location, rel_path, size_bytes, mtime, scenes_json, deps_json, is_mounted, tag, category) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                ("A.Scene.1", "A", "Scene", "a.scene", 1, "vault", "A.Scene.1.var", 8, 0.0, "[]", '["B.Dep.1"]', 1, "scene", "Scene"),
+            )
+            conn.execute(
+                "INSERT INTO packages (uid, creator, pkg_name, pkg_key, version, location, rel_path, size_bytes, mtime, scenes_json, deps_json, is_mounted, tag, category) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                ("B.Dep.1", "B", "Dep", "b.dep", 1, "vault", "B.Dep.1.var", 8, 0.0, "[]", "[]", 1, "scene", "Scene"),
+            )
+            conn.commit()
+            conn.close()
+
+            res = vm.unmount_package("A.Scene.1", include_deps=True)
+            assert res["ok"] is True
+            assert res["unmounted_count"] == 1 and "A.Scene.1" in res["unmounted"]
+            assert not os.path.exists(m1) and os.path.exists(v1), "Hardlink removed, vault kept"
+            assert os.path.exists(m2), "Must NOT unlink standalone non-hardlink copy"
+            assert len(res["skipped_unsafe"]) == 1
+    finally:
+        vm.VAULT_DIR, vm.MOUNTED_DIR, vm.DB_PATH = orig_vault, orig_mounted, orig_db
+    print("PASS: unmount_package hardlink safety guard")
+
+
+def test_self_update_guards() -> None:
+    import vault_manager as vm
+
+    assert vm.is_valid_release_exe_url(
+        "https://github.com/Saimairu818/VAM-Assistant/releases/download/v1.2.1/VAM-Assistant-v1.2.1.exe"
+    )
+    assert not vm.is_valid_release_exe_url("http://github.com/Saimairu818/VAM-Assistant/releases/download/v1.2.1/VAM-Assistant-v1.2.1.exe")
+    assert not vm.is_valid_release_exe_url("https://evil.example/Saimairu818/VAM-Assistant/releases/download/v1.2.1/VAM-Assistant-v1.2.1.exe")
+    assert not vm.is_valid_release_exe_url("https://github.com/other/repo/releases/download/v1.2.1/app.exe")
+    assert not vm.is_valid_release_exe_url("https://github.com/Saimairu818/VAM-Assistant/releases/download/v1.2.1/source.zip")
+
+    assert vm.resolve_self_update_target_exe(r"C:\Tools\VAM-Assistant-v1.2.0.exe", "VAM-Assistant-v1.2.1.exe") == r"C:\Tools\VAM-Assistant-v1.2.1.exe"
+    assert vm.resolve_self_update_target_exe(r"C:\Tools\VAM-Assistant.exe", "VAM-Assistant-v1.2.1.exe") == r"C:\Tools\VAM-Assistant.exe"
+
+    res = vm.start_self_update()
+    assert res["ok"] is False and "standalone" in res["error"].lower()
+    print("PASS: self-updater URL, target path & frozen guards")
+
+
 if __name__ == "__main__":
     test_old_chromium_compat()
     test_i18n_hygiene()
     test_port_fallback()
     test_version_compare()
     test_hub_download_guards()
+    test_self_update_guards()
     test_session_preset_logic()
+    test_unmount_package_guard()
     test_endpoints()
-    print("ALL VAM ASSISTANT v1.2.0 SMOKE TESTS PASSED!")
+    print("ALL VAM ASSISTANT v1.2.1 SMOKE TESTS PASSED!")

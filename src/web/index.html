@@ -1033,89 +1033,563 @@
       border: 1px solid rgba(49, 196, 141, 0.45);
       color: var(--ok);
     }
+    .vam-slider-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      width: 100%;
+      max-width: 420px;
+    }
+    .vam-slider-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .vam-nudge-row {
+      display: flex;
+      gap: 3px;
+      flex-wrap: wrap;
+    }
+    .vam-nudge-btn {
+      flex: 1;
+      min-width: 38px;
+      padding: 2px 5px;
+      font-size: 10.5px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: rgba(148, 163, 184, 0.1);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .vam-nudge-btn:hover {
+      background: rgba(79, 140, 255, 0.22);
+      border-color: var(--accent);
+    }
+    .kb-box {
+      border: 1px solid rgba(139, 92, 246, 0.45);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-top: 10px;
+      background: rgba(88, 28, 135, 0.14);
+    }
+    .kb-section-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #c4b5fd;
+      margin: 10px 0 4px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      padding-bottom: 2px;
+    }
+    .kb-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 3px 0;
+      font-size: 12px;
+      flex-wrap: wrap;
+    }
+    .kb-action-name {
+      flex: 1;
+      min-width: 160px;
+      word-break: break-word;
+    }
+    .kb-slots {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .kb-slot-btn {
+      min-width: 112px;
+      padding: 4px 8px;
+      font-size: 11.5px;
+      text-align: center;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .kb-slot-btn.recording {
+      background: rgba(245, 158, 11, 0.28);
+      border-color: var(--warn);
+      color: #fde68a;
+      font-weight: 700;
+    }
+    /* Fixed Left Collapsible Sidebar + Top Bar with permanent Top-Right Hero Launch Button */
+    body {
+      margin: 0;
+    }
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+      width: 100%;
+    }
+    .sidebar {
+      width: 228px;
+      flex-shrink: 0;
+      height: 100vh;
+      position: sticky;
+      top: 0;
+      background: var(--surface, #161b26);
+      border-right: 1px solid var(--border);
+      overflow: visible;
+      transition: width 0.18s ease;
+      z-index: 45;
+    }
+    .sidebar-inner {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: 12px 10px;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+    .sidebar-brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 2px 12px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+    }
+    .sidebar-brand .app-logo {
+      width: 28px;
+      height: 28px;
+      margin-right: 0;
+    }
+    .sidebar-brand h1 {
+      margin: 0;
+      font-size: 16.5px;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    .sidebar-brand .app-author-tag {
+      margin-left: 0;
+      font-size: 11px;
+      padding: 2px 9px;
+    }
+    body.theme-light .sidebar {
+      background: #f1f5f9;
+    }
+    .sidebar-collapse-btn {
+      position: absolute;
+      top: 14px;
+      left: 100%;
+      width: 22px;
+      height: 36px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 12px;
+      border-radius: 0 8px 8px 0;
+      border: 1px solid var(--border);
+      border-left: none;
+      background: var(--surface, #161b26);
+      color: var(--muted);
+      cursor: pointer;
+      box-shadow: 3px 2px 10px rgba(0, 0, 0, 0.28);
+      z-index: 50;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    body.theme-light .sidebar-collapse-btn {
+      background: #f1f5f9;
+      color: #475569;
+      box-shadow: 2px 2px 8px rgba(15, 23, 42, 0.12);
+    }
+    .sidebar-collapse-btn:hover {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+    }
+    .sidebar-status {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .sidebar-status-toggle {
+      width: 100%;
+      padding: 5px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+      color: var(--muted);
+      background: transparent;
+      border: 1px dashed var(--border);
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .sidebar-status-toggle:hover {
+      color: var(--text);
+      border-color: var(--accent);
+      background: rgba(79, 140, 255, 0.1);
+    }
+    .sidebar-status-pills {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .sidebar-status-pills .stat-pill {
+      width: 100%;
+      text-align: center;
+      padding: 5px 8px;
+      font-size: 11.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sidebar-status.collapsed .sidebar-status-pills {
+      display: none;
+    }
+    .sidebar-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sidebar-nav button {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 11px;
+      font-size: 13px;
+      text-align: left;
+      white-space: nowrap;
+      position: relative;
+      overflow: hidden;
+    }
+    .sidebar-nav .nav-ico {
+      font-size: 16px;
+      line-height: 1;
+      width: 20px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .sidebar-nav .nav-lbl {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+    }
+    .nav-badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--warn);
+      color: #111;
+      flex-shrink: 0;
+    }
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: stretch;
+    }
+    .sidebar-footer .lang-seg-btn {
+      width: 100%;
+      justify-content: center;
+    }
+    .sidebar-footer .btn-exit-red {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 9px 10px;
+    }
+    body.sidebar-collapsed .sidebar {
+      width: 62px;
+    }
+    body.sidebar-collapsed .sidebar-inner {
+      padding: 12px 6px;
+    }
+    body.sidebar-collapsed .sidebar-brand {
+      padding: 2px 0 10px;
+    }
+    body.sidebar-collapsed .sidebar-brand h1,
+    body.sidebar-collapsed .sidebar-brand .app-author-tag {
+      display: none;
+    }
+    body.sidebar-collapsed .sidebar-brand .app-logo {
+      width: 30px;
+      height: 30px;
+    }
+    body.sidebar-collapsed .sidebar-status {
+      display: none;
+    }
+    body.sidebar-collapsed .sidebar-nav button {
+      justify-content: center;
+      padding: 10px 0;
+      gap: 0;
+    }
+    body.sidebar-collapsed .sidebar-nav .nav-lbl {
+      display: none;
+    }
+    body.sidebar-collapsed .nav-badge {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      font-size: 9px;
+      padding: 0 4px;
+    }
+    body.sidebar-collapsed .sidebar-footer .lang-seg-btn {
+      padding: 4px 2px;
+      gap: 0;
+    }
+    body.sidebar-collapsed .sidebar-footer .lang-seg-btn .lang-sep {
+      display: none;
+    }
+    body.sidebar-collapsed .sidebar-footer .lang-seg-btn .lang-opt {
+      display: none;
+      padding: 2px 5px;
+      font-size: 11px;
+    }
+    body.sidebar-collapsed .sidebar-footer .lang-seg-btn .lang-opt.active {
+      display: inline-block;
+    }
+    body.sidebar-collapsed .sidebar-footer .btn-exit-red .nav-lbl {
+      display: none;
+    }
+    .app-workspace {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    header.topbar {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 20px 12px 34px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    header.topbar .filters {
+      flex: 1;
+      min-width: 0;
+      margin-top: 0;
+    }
+    header.topbar .btn-launch-hero {
+      margin-left: auto;
+    }
+    .btn-launch-hero {
+      font-size: 16px;
+      font-weight: 800;
+      padding: 11px 24px;
+      border-radius: 12px;
+      border: 1px solid rgba(134, 239, 172, 0.72);
+      background: linear-gradient(135deg, #22c55e, #2563eb);
+      color: #fff;
+      box-shadow: 0 4px 18px rgba(34, 197, 94, 0.38);
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .btn-launch-hero:hover {
+      filter: brightness(1.1);
+      box-shadow: 0 6px 24px rgba(37, 99, 235, 0.52);
+    }
+    header.topbar .filters {
+      flex: 1;
+      min-width: 0;
+      margin-top: 0;
+    }
+    body.view-launch header.topbar .filters {
+      display: none;
+    }
+    .lang-seg-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 4px 6px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: rgba(148, 163, 184, 0.1);
+      color: var(--muted);
+      font-size: 12.5px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .lang-seg-btn .lang-opt {
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-weight: 600;
+      transition: background 0.15s, color 0.15s;
+    }
+    .lang-seg-btn .lang-opt.active {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+    }
+    .lang-seg-btn .lang-sep {
+      opacity: 0.4;
+      font-size: 11px;
+    }
+    .btn-exit-red {
+      background: #dc2626 !important;
+      border-color: #ef4444 !important;
+      color: #fff !important;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .btn-exit-red:hover {
+      background: #991b1b !important;
+      border-color: #b91c1c !important;
+      color: #fff !important;
+    }
+    .app-workspace > main {
+      max-width: none;
+      width: 100%;
+    }
+    /* Dedicated full-page Launch VaM & Session Presets view */
+    body.view-launch #grid,
+    body.view-launch .pager,
+    body.view-launch #empty,
+    body.view-launch #profileBanner,
+    body.view-launch #batchBar,
+    body.view-launch #setupBanner,
+    body.view-launch #onboardingCard {
+      display: none !important;
+    }
+    body.view-launch #launchPanel {
+      display: block;
+    }
+    .warn-box {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(245, 158, 11, 0.65);
+      background: rgba(245, 158, 11, 0.14);
+      color: #fde68a;
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+    body.theme-light .warn-box {
+      color: #92400e;
+      background: rgba(245, 158, 11, 0.16);
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div class="header-top">
-      <div class="title-wrap">
-        <div class="app-brand">
-          <img class="app-logo" src="/assets/icon.png" alt="VAM Assistant" />
-          <h1>VAM Assistant</h1>
-          <button type="button" class="app-author-tag" id="btnAppVersion" title="Changelog / Check for Updates">v1.2.0 · by Saimairu</button>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar">
+      <button type="button" id="btnToggleSidebar" class="sidebar-collapse-btn" title="Collapse / Expand Menu">&lt;</button>
+      <div class="sidebar-inner">
+        <div class="sidebar-brand" title="VAM Assistant">
+          <div class="sidebar-brand-row">
+            <img class="app-logo" src="/assets/icon.png" alt="VAM Assistant" />
+            <h1>VAM Assistant</h1>
+          </div>
+          <button type="button" class="app-author-tag" id="btnAppVersion" title="Changelog / Check for Updates">v1.2.1 · by Saimairu</button>
         </div>
-        <span class="stat-pill" id="statActive">常駐：<strong>-</strong></span>
-        <span class="stat-pill" id="statVault">已歸檔：<strong>-</strong></span>
-        <span class="stat-pill mounted" id="statMounted">已掛載：<strong>-</strong></span>
-        <span class="stat-pill bridge-off" id="statBridge">橋接：<strong>檢查中…</strong></span>
+        <nav class="sidebar-nav">
+          <button type="button" id="btnInboxPanel" title="Install New Mods"><span class="nav-ico">📥</span><span class="nav-lbl">安裝新 Mod</span><span id="inboxCountBadge" class="nav-badge" style="display:none;">0</span></button>
+          <button type="button" id="btnLibDepsPanel" title="Library Deps"><span class="nav-ico">🔍</span><span class="nav-lbl">全庫依賴</span></button>
+          <button type="button" id="btnRefreshApp" title="Refresh Assistant"><span class="nav-ico">⟳</span><span class="nav-lbl">重新整理助手</span></button>
+          <button type="button" id="btnRescanVam" title="Rescan VaM"><span class="nav-ico">🔄</span><span class="nav-lbl">重新掃描 VaM</span></button>
+          <button type="button" id="btnMaintPanel" title="Maintenance"><span class="nav-ico">🧰</span><span class="nav-lbl">維護／管理</span></button>
+          <button type="button" id="btnUnmountAll" title="Offload All"><span class="nav-ico">🧹</span><span class="nav-lbl">全部卸載</span></button>
+          <button type="button" id="btnSettingsPanel" title="Settings"><span class="nav-ico">⚙️</span><span class="nav-lbl">設定</span></button>
+          <button type="button" id="btnTutorialModal" title="Guide"><span class="nav-ico">❓</span><span class="nav-lbl">教學</span></button>
+        </nav>
+        <div class="sidebar-status" id="sidebarStatusBox">
+          <button type="button" id="btnToggleStatus" class="sidebar-status-toggle">📊 狀態 ▾</button>
+          <div class="sidebar-status-pills" id="sidebarStatusPills">
+            <span class="stat-pill" id="statActive">常駐：<strong>-</strong></span>
+            <span class="stat-pill" id="statVault">已歸檔：<strong>-</strong></span>
+            <span class="stat-pill mounted" id="statMounted">已掛載：<strong>-</strong></span>
+            <span class="stat-pill bridge-off" id="statBridge">橋接：<strong>檢查中…</strong></span>
+          </div>
+        </div>
+        <div class="sidebar-footer">
+          <button type="button" id="btnLangToggle" class="lang-seg-btn" title="Switch Language">
+            <span class="lang-opt" data-lang="zh">中</span>
+            <span class="lang-sep">|</span>
+            <span class="lang-opt" data-lang="en">EN</span>
+          </button>
+          <button type="button" id="btnExitApp" class="btn-exit-red" title="Exit"><span class="nav-ico">⏻</span><span class="nav-lbl">結束</span></button>
+        </div>
       </div>
-      <div class="actions">
-        <button class="primary" id="btnLaunchPanel">🎮 啟動 VaM</button>
-        <button id="btnInboxPanel">📥 檢查新 Mod</button>
-        <button id="btnLibDepsPanel">🔍 全庫依賴</button>
-        <button id="btnMaintPanel">🧰 維護／管理</button>
-        <button id="btnSettingsPanel">⚙️ 設定</button>
-        <button id="btnRescanVam">🔄 重新掃描 VaM</button>
-        <button id="btnRefreshApp">⟳ 重新整理</button>
-        <button id="btnUnmountAll">🧹 全部卸載</button>
-        <button id="btnTutorialModal" title="快速導覽教學">❓ 教學</button>
-        <button id="btnLangToggle">EN</button>
-      </div>
-    </div>
-
-    <div class="filters">
-      <select id="categorySelect" aria-label="Category">
-        <option value="all">全部場景／角色</option>
-        <option value="scene">🎬 場景 Scene</option>
-        <option value="character">👤 角色 Character</option>
-        <option value="clothing">👗 服裝 Clothing</option>
-        <option value="hair">💇 頭髮 Hair</option>
-        <option value="assets">🧱 其他資產 Assets</option>
-        <option value="profiles">⭐ 已儲存人物 Profile</option>
-        <option value="favorites">❤️ 我的最愛 Favorites</option>
-      </select>
-      <select id="assetSubcatSelect" style="display:none;">
-        <option value="">所有其他資產</option>
-        <option value="Morphs">🧬 Morphs</option>
-        <option value="Skin/Texture">🎨 Skin/Texture</option>
-        <option value="AssetBundle">🧱 AssetBundle</option>
-        <option value="Other/Preset">🧩 Other/Preset</option>
-        <option value="Audio">🔊 Audio</option>
-      </select>
-      <input type="search" id="searchInput" placeholder="搜尋場景／角色名、作者、UID…" />
-      <select id="creatorSelect"><option value="">所有作者</option></select>
-      <select id="readySelect" style="display:none;">
-        <option value="all">全部人物</option>
-        <option value="needs_mount">未掛載依賴</option>
-        <option value="ready">已就緒</option>
-      </select>
-      <select id="sortSelect">
-        <option value="newest">最新修改</option>
-        <option value="name">名稱 A–Z</option>
-        <option value="creator">作者 A–Z</option>
-        <option value="size">檔案最大</option>
-      </select>
-      <select id="viewModeSelect" aria-label="View Mode">
-        <option value="list">☰ 列表</option>
-        <option value="sm">▦ 小圖示</option>
-        <option value="md">⊞ 中圖示</option>
-        <option value="lg">⬜ 大圖示</option>
-      </select>
-      <label class="toggle" id="mountedOnlyWrap"><input type="checkbox" id="mountedOnly" /> <span id="lblMountedOnly">只顯示已掛載</span></label>
-      <button id="btnBatchMode">☑️ 批次分類</button>
-    </div>
-  </header>
+    </aside>
+    <div class="app-workspace">
+      <header class="topbar">
+        <div class="filters">
+          <select id="categorySelect" aria-label="Category">
+            <option value="all">全部場景／角色</option>
+            <option value="scene">🎬 場景 Scene</option>
+            <option value="character">👤 角色 Character</option>
+            <option value="clothing">👗 服裝 Clothing</option>
+            <option value="hair">💇 頭髮 Hair</option>
+            <option value="assets">🧱 其他資產 Assets</option>
+            <option value="profiles">⭐ 已儲存人物 Profile</option>
+            <option value="favorites">❤️ 我的最愛 Favorites</option>
+          </select>
+          <select id="assetSubcatSelect" style="display:none;">
+            <option value="">所有其他資產</option>
+            <option value="Morphs">🧬 Morphs</option>
+            <option value="Skin/Texture">🎨 Skin/Texture</option>
+            <option value="AssetBundle">🧱 AssetBundle</option>
+            <option value="Other/Preset">🧩 Other/Preset</option>
+            <option value="Audio">🔊 Audio</option>
+          </select>
+          <input type="search" id="searchInput" placeholder="搜尋場景／角色名、作者、UID…" />
+          <select id="creatorSelect"><option value="">所有作者</option></select>
+          <select id="readySelect" style="display:none;">
+            <option value="all">全部人物</option>
+            <option value="needs_mount">未掛載依賴</option>
+            <option value="ready">已就緒</option>
+          </select>
+          <select id="sortSelect">
+            <option value="newest">最新修改</option>
+            <option value="name">名稱 A–Z</option>
+            <option value="creator">作者 A–Z</option>
+            <option value="size">檔案最大</option>
+          </select>
+          <select id="viewModeSelect" aria-label="View Mode">
+            <option value="list">☰ 列表</option>
+            <option value="sm">▦ 小圖示</option>
+            <option value="md">⊞ 中圖示</option>
+            <option value="lg">⬜ 大圖示</option>
+          </select>
+          <label class="toggle" id="mountedOnlyWrap"><input type="checkbox" id="mountedOnly" /> <span id="lblMountedOnly">只顯示已掛載</span></label>
+          <button id="btnBatchMode">☑️ 批次分類</button>
+        </div>
+        <button type="button" class="btn-launch-hero" id="btnLaunchPanel">🎮 啟動 VaM</button>
+      </header>
 
   <main>
     <div id="updateBanner" class="panel" style="display:none;border-color:rgba(49,196,141,0.55);background:linear-gradient(135deg,rgba(49,196,141,0.14),rgba(79,140,255,0.12));">
       <div class="panel-head" style="margin-bottom:0;flex-wrap:wrap;gap:8px;">
         <span id="updateBannerText" style="font-weight:600;"></span>
         <div class="actions">
+          <button type="button" id="btnSelfUpdate" class="primary" style="display:none;background:linear-gradient(135deg,#22c55e,#16a34a);border-color:rgba(134,239,172,0.7);padding:6px 14px;font-size:12.5px;">⚡ 一鍵下載並更新</button>
           <a id="btnUpdateDownload" class="dep-link" target="_blank" rel="noopener" style="background:rgba(49,196,141,0.22);border-color:rgba(49,196,141,0.6);color:#86efac;padding:6px 12px;font-size:12.5px;">⬇️ Download Update</a>
           <a id="btnUpdateOpenRelease" class="dep-link" target="_blank" rel="noopener" style="padding:6px 12px;font-size:12.5px;">🔗 Release Notes</a>
           <button type="button" id="btnDismissUpdateBanner" style="padding:5px 10px;">✕</button>
         </div>
       </div>
+      <div id="updateProgressLine" style="display:none;margin-top:6px;font-size:12px;color:#86efac;"></div>
     </div>
 
     <div id="setupBanner" class="panel visible" style="display:none;border-color:var(--warn);">
@@ -1194,13 +1668,17 @@
 
     <div id="launchPanel" class="panel">
       <div class="panel-head">
-        <span id="txtLaunchPanelTitle">🎮 啟動 VaM 與 Session Plugins</span>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <button type="button" id="btnBackFromLaunch">← 返回資源庫</button>
+          <span id="txtLaunchPanelTitle" style="font-size:17px;font-weight:800;">🎮 啟動 VaM 與 Session Plugins</span>
+        </div>
         <div>
           <span id="launchVamStatus" class="stat-pill" style="margin-right:6px;">-</span>
-          <button id="btnCloseLaunchPanel">✕</button>
+          <button id="btnCloseLaunchPanel" style="display:none;">✕</button>
         </div>
       </div>
 
+      <div id="launchFromPlayNotice" class="inbox-box" style="display:none;border-color:rgba(79,140,255,0.55);background:rgba(79,140,255,0.12);margin-top:0;margin-bottom:10px;"></div>
       <div id="launchEnablePluginsWarn" class="inbox-box" style="display:none;border-color:var(--warn);color:var(--warn);margin-top:0;margin-bottom:10px;"></div>
 
       <div class="inbox-box" style="margin-top:0;">
@@ -1380,10 +1858,19 @@
         <div class="inbox-box">
           <div style="font-weight:700;margin-bottom:8px;" id="txtUpdateCfgTitle">🔄 應用程式更新與版本資訊</div>
           <div class="actions">
+            <button type="button" id="btnSettingsSelfUpdate" class="primary" style="display:none;background:linear-gradient(135deg,#22c55e,#16a34a);border-color:rgba(134,239,172,0.7);">⚡ 一鍵下載並更新</button>
             <button class="primary" id="btnCheckUpdate">🔄 檢查更新</button>
             <button id="btnViewChangelog">📜 查看更新日誌</button>
           </div>
           <div id="updateStatusText" style="margin-top:8px;font-size:12.5px;color:var(--muted);"></div>
+          <div class="filters" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+            <span id="lblCloseActionCfg" style="font-size:12.5px;">關閉視窗時：</span>
+            <select id="cfgCloseActionSelect">
+              <option value="ask">每次詢問</option>
+              <option value="tray">保留背景伺服器（系統匣）</option>
+              <option value="quit">關閉並停止伺服器</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -1478,8 +1965,10 @@
       <span id="pageInfo" style="font-size:13px;color:var(--muted);">1 / 1</span>
       <button id="nextPage">下一頁 →</button>
     </div>
-    <footer class="app-footer">VAM Assistant <span id="appFooterVer">v1.2.0</span> · Created by <strong>Saimairu</strong> · <a href="https://github.com/Saimairu818/VAM-Assistant" target="_blank" rel="noopener">GitHub</a></footer>
+    <footer class="app-footer">VAM Assistant <span id="appFooterVer">v1.2.1</span> · Created by <strong>Saimairu</strong> · <a href="https://github.com/Saimairu818/VAM-Assistant" target="_blank" rel="noopener">GitHub</a></footer>
   </main>
+    </div>
+  </div>
 
   <div id="depsModalBg" class="modal-bg">
     <div class="modal">
@@ -1518,6 +2007,38 @@
           <a id="lnkChangelogReleases" class="dep-link" href="https://github.com/Saimairu818/VAM-Assistant/releases" target="_blank" rel="noopener" style="padding:8px 12px;font-size:13px;">🔗 GitHub Releases</a>
         </div>
         <button class="primary" id="btnChangelogOk">✅ 知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="exitModalBg" class="modal-bg">
+    <div class="modal" style="max-width:460px;">
+      <div class="panel-head">
+        <span id="exitModalTitle">⏻ 關閉 VAM Assistant</span>
+        <button id="btnCloseExitModal">✕</button>
+      </div>
+      <div id="exitModalBody" class="inbox-box" style="margin-top:0;line-height:1.6;">關閉視窗時，是否同時停止背景伺服器？</div>
+      <label class="toggle" style="margin-top:10px;"><input type="checkbox" id="chkExitRemember" /> <span id="lblExitRemember">記住我的選擇（之後可於設定修改）</span></label>
+      <div class="actions" style="margin-top:14px;justify-content:flex-end;flex-wrap:wrap;gap:8px;">
+        <button id="btnExitCancel">取消</button>
+        <button id="btnExitKeepTray">保留在系統匣</button>
+        <button class="danger" id="btnExitStopServer">⏻ 關閉並停止伺服器</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="offloadPkgModalBg" class="modal-bg">
+    <div class="modal" style="max-width:500px;">
+      <div class="panel-head">
+        <span id="offloadPkgTitle">⏏ 卸載套件與依賴</span>
+        <button id="btnCloseOffloadPkg">✕</button>
+      </div>
+      <div id="offloadPkgUidText" style="font-weight:700;font-size:13.5px;margin-bottom:8px;word-break:break-all;"></div>
+      <div id="offloadPkgDesc" style="font-size:13px;line-height:1.6;margin-bottom:10px;"></div>
+      <div id="offloadPkgWarnBox" class="warn-box"></div>
+      <div class="actions" style="margin-top:14px;justify-content:flex-end;flex-wrap:wrap;gap:8px;">
+        <button id="btnOffloadPkgCancel">取消</button>
+        <button class="danger" id="btnOffloadPkgConfirm">⏏ 確認卸載（含依賴）</button>
       </div>
     </div>
   </div>
@@ -1569,7 +2090,7 @@
   <script>
     const I18N = {
       zh: {
-        inboxBtn: '📥 檢查新 Mod',
+        inboxBtn: '📥 安裝新 Mod',
         libDepsBtn: '🔍 全庫依賴',
         maintPanelBtn: '🧰 維護／管理',
         maintPanelTitle: '🧰 檔案庫維護與類別管理',
@@ -1795,7 +2316,7 @@
         depsVaultUnmounted: 'Vault 待掛載（掛載／遊玩時自動連結）',
         depsVaultMounted: 'Vault 已掛載',
         depsActiveList: '常駐 AddonPackages',
-        refreshAppBtn: '⟳ 重新整理',
+        refreshAppBtn: '⟳ 重新整理助手',
         refreshAppToast: '已觸發重新掃描並刷新資料！',
         viewList: '☰ 列表',
         viewSm: '▦ 小圖示',
@@ -1890,7 +2411,7 @@
         presetEmptyHint: '此 Preset 目前沒有任何 Session Plugin。請從上方選擇插件加入。',
         presetMetaFmt: '目前檔案：{name} · 插件數量：{n} · 自動備份於 VaMVaultManager\\backups',
         presetSavedToast: '已儲存 {name}（共 {n} 個插件）！',
-        presetSetDefaultToast: '已儲存並設為預設 Plugins_default.vap！',
+        presetSetDefaultToast: '已儲存並設為 VaM 啟動預設 Plugins_UserDefaults.vap！',
         presetDeleteConfirm: '請再點擊一次確認將 {name} 移至資源回收筒。',
         presetDeletedToast: '已將 {name} 移至資源回收筒。',
         presetSettingsBtn: '⚙️ 設定',
@@ -1905,10 +2426,45 @@
         presetAddCustomValPh: '值',
         presetInvalidJsonToast: 'JSON 格式錯誤，請修正後再儲存。',
         presetBridgeAddedToast: '已加入 VaMVaultBridge.cs！',
-        presetBridgeExistsToast: '此 Preset 已包含 VaMVaultBridge.cs（已確保啟用）。'
+        presetBridgeExistsToast: '此 Preset 已包含 VaMVaultBridge.cs（已確保啟用）。',
+        exitBtn: '⏻ 結束',
+        exitModalTitle: '⏻ 關閉 VAM Assistant',
+        exitModalBody: '關閉視窗時，是否同時停止背景伺服器（VAM Assistant Server）？',
+        exitRemember: '記住我的選擇（之後可於設定修改）',
+        exitKeepTray: '保留在系統匣',
+        exitStopServer: '⏻ 關閉並停止伺服器',
+        exitCancel: '取消',
+        closeActionCfgLabel: '關閉視窗時：',
+        closeActionAsk: '每次詢問',
+        closeActionTray: '保留背景伺服器（系統匣）',
+        closeActionQuit: '關閉並停止伺服器',
+        navPosCfgLabel: '選單位置：',
+        navPosTop: '⬆ 上方',
+        navPosBottom: '⬇ 下方',
+        navPosLeft: '⬅ 左側',
+        navPosRight: '➡ 右側',
+        backToLibraryBtn: '← 返回資源庫',
+        playRedirectToast: '偵測到 VaM 尚未啟動，已為你切換至「啟動 VaM」頁面。',
+        launchFromPlayNoticeFmt: '🎮 偵測到 VaM 尚未啟動（準備遊玩：{uid}）。請先在下方選擇啟動檔啟動遊戲，啟動後再回到資源庫點擊「▶ 遊玩」即可自動載入場景！',
+        statsToggleShow: '📊 狀態 ▾',
+        statsToggleHide: '📊 狀態 ▸',
+        btnOffloadPkg: '⏏ 卸載',
+        offloadPkgTitle: '⏏ 卸載套件與依賴',
+        offloadPkgDesc: '將移除 _VaultMounted 內此套件及其 Vault 依賴的 0-byte Hardlink；AddonPackages_Vault 內的原始檔案絕不會被刪除。',
+        offloadPkgWarn: '⚠️ 警告：如果 VaM 目前正在運行並使用此場景或任何共用依賴，立即卸載可能會導致執行中的場景貼圖遺失、模型異常甚至閃退！建議先關閉 VaM 或確認已切換離該場景。',
+        offloadPkgConfirmBtn: '⏏ 確認卸載（含依賴）',
+        offloadPkgDoneToast: '已卸載 {n} 個套件連結（含依賴）！',
+        sidebarCollapseHint: '摺疊／展開選單',
+        unmountAllWarnHint: '⚠️ 若 VaM 正在運行可能會影響執行中的場景！請再點擊一次確認卸載所有 _VaultMounted 連結。',
+        selfUpdateBtn: '⚡ 一鍵下載並更新',
+        selfUpdateDownloadingFmt: '⏳ 正在下載更新 {ver}… {pct}%（{done} / {total} MB）',
+        selfUpdateDownloadingNoTotalFmt: '⏳ 正在下載更新 {ver}…（{done} MB）',
+        selfUpdateVerifying: '🔍 正在驗證更新檔案…',
+        selfUpdateApplying: '🚀 正在自動替換並重新啟動 VAM Assistant…',
+        selfUpdateErrFmt: '⚠️ 自動更新失敗：{err}'
       },
       en: {
-        inboxBtn: '📥 Check New Mods',
+        inboxBtn: '📥 Install New Mods',
         libDepsBtn: '🔍 Library Deps',
         maintPanelBtn: '🧰 Maintenance',
         maintPanelTitle: '🧰 Library Maintenance & Category Vault',
@@ -2134,7 +2690,7 @@
         depsVaultUnmounted: 'Vault Unmounted (auto-mounted on Mount / Play)',
         depsVaultMounted: 'Vault Mounted',
         depsActiveList: 'Active in AddonPackages',
-        refreshAppBtn: '⟳ Refresh',
+        refreshAppBtn: '⟳ Refresh Assistant',
         refreshAppToast: 'Triggered rescan & refreshed app data!',
         viewList: '☰ List',
         viewSm: '▦ Small',
@@ -2229,7 +2785,7 @@
         presetEmptyHint: 'No Session Plugins in this preset yet. Pick a plugin above to add one.',
         presetMetaFmt: 'File: {name} · Plugins: {n} · Backed up to VaMVaultManager\\backups',
         presetSavedToast: 'Saved {name} ({n} plugin(s))!',
-        presetSetDefaultToast: 'Saved and set as default Plugins_default.vap!',
+        presetSetDefaultToast: 'Saved and set as VaM startup default Plugins_UserDefaults.vap!',
         presetDeleteConfirm: 'Click again to move {name} to the Recycle Bin.',
         presetDeletedToast: 'Moved {name} to the Recycle Bin.',
         presetSettingsBtn: '⚙️ Settings',
@@ -2244,7 +2800,42 @@
         presetAddCustomValPh: 'Value',
         presetInvalidJsonToast: 'Invalid JSON syntax. Please fix before saving.',
         presetBridgeAddedToast: 'Added VaMVaultBridge.cs!',
-        presetBridgeExistsToast: 'VaMVaultBridge.cs is already in this preset (enabled).'
+        presetBridgeExistsToast: 'VaMVaultBridge.cs is already in this preset (enabled).',
+        exitBtn: '⏻ Exit',
+        exitModalTitle: '⏻ Close VAM Assistant',
+        exitModalBody: 'When closing this window, also stop the background VAM Assistant server?',
+        exitRemember: 'Remember my choice (changeable in Settings)',
+        exitKeepTray: 'Keep in Tray',
+        exitStopServer: '⏻ Quit & Stop Server',
+        exitCancel: 'Cancel',
+        closeActionCfgLabel: 'On window close:',
+        closeActionAsk: 'Ask every time',
+        closeActionTray: 'Keep server in tray',
+        closeActionQuit: 'Quit & stop server',
+        navPosCfgLabel: 'Menu position:',
+        navPosTop: '⬆ Top',
+        navPosBottom: '⬇ Bottom',
+        navPosLeft: '⬅ Left',
+        navPosRight: '➡ Right',
+        backToLibraryBtn: '← Back to Library',
+        playRedirectToast: 'VaM is not running — redirected to Launch VaM page.',
+        launchFromPlayNoticeFmt: '🎮 VaM is not running (selected: {uid}). Launch VaM below first, then return to the library and click "▶ Play" to load the scene automatically!',
+        statsToggleShow: '📊 Status ▾',
+        statsToggleHide: '📊 Status ▸',
+        btnOffloadPkg: '⏏ Offload',
+        offloadPkgTitle: '⏏ Offload Package & Dependencies',
+        offloadPkgDesc: 'Removes the 0-byte hardlinks in _VaultMounted for this package and its Vault dependencies. Original files in AddonPackages_Vault are never deleted.',
+        offloadPkgWarn: '⚠️ Warning: If VaM is currently running and using this scene or any shared dependency, offloading now may cause missing textures, broken models, or crashes in the active session! Close VaM or switch away from this scene first.',
+        offloadPkgConfirmBtn: '⏏ Confirm Offload (incl. Deps)',
+        offloadPkgDoneToast: 'Offloaded {n} package hardlink(s) (incl. deps)!',
+        sidebarCollapseHint: 'Collapse / Expand Menu',
+        unmountAllWarnHint: '⚠️ If VaM is running, this may disrupt the active scene! Click again to offload all _VaultMounted hardlinks.',
+        selfUpdateBtn: '⚡ Download & Install Update',
+        selfUpdateDownloadingFmt: '⏳ Downloading update {ver}… {pct}% ({done} / {total} MB)',
+        selfUpdateDownloadingNoTotalFmt: '⏳ Downloading update {ver}… ({done} MB)',
+        selfUpdateVerifying: '🔍 Verifying update executable…',
+        selfUpdateApplying: '🚀 Installing update & restarting VAM Assistant…',
+        selfUpdateErrFmt: '⚠️ Auto-update failed: {err}'
       }
     };
 
@@ -2287,23 +2878,34 @@
       defaultInboxDir: '',
       vamhubConsent: false,
       lastConfig: null,
-      appVersion: 'v1.2.0',
+      appVersion: 'v1.2.1',
+      selfUpdateActive: false,
+      selfUpdateTimer: null,
       lastSeenVersion: '',
       changelog: [],
       githubReleasesUrl: 'https://github.com/Saimairu818/VAM-Assistant/releases',
       latestUpdateInfo: null,
       launchersData: null,
       sessionPresets: [],
-      currentPresetName: 'Plugins_default.vap',
+      currentPresetName: 'Plugins_UserDefaults.vap',
       currentPresetExists: true,
       currentPresetPlugins: [],
       expandedPluginIdx: {},
-      availablePlugins: []
+      availablePlugins: [],
+      keybindingsData: null,
+      keybindingsLoaded: false,
+      keybindingsDirty: false,
+      kbSearch: '',
+      kbBoundOnly: true,
+      kbRecording: null,
+      closeAction: 'ask',
+      navPos: 'top',
+      inLaunchView: false
     };
     const tourState = { active: false, index: 0 };
     const TOUR_STEPS = [
       { selector: null, titleKey: 'tourWelcomeTitle', bodyKey: 'tourWelcomeBody' },
-      { selector: '.title-wrap', titleKey: 'tourStatsTitle', bodyKey: 'tourStatsBody' },
+      { selector: '#sidebarStatusBox', titleKey: 'tourStatsTitle', bodyKey: 'tourStatsBody' },
       { selector: '#btnLaunchPanel', titleKey: 'tourLaunchTitle', bodyKey: 'tourLaunchBody' },
       { selector: '#btnInboxPanel', titleKey: 'tourInboxTitle', bodyKey: 'tourInboxBody' },
       { selector: '#btnLibDepsPanel', titleKey: 'tourLibDepsTitle', bodyKey: 'tourLibDepsBody' },
@@ -2469,20 +3071,45 @@
         for (let j = 0; j < viewClasses.length; j++) {
           grid.classList.remove(viewClasses[j]);
         }
-        const effView = ['list', 'sm', 'md', 'lg'].indexOf(state.viewMode) >= 0 ? state.viewMode : 'md';
-        grid.classList.add('view-' + effView);
+      const effView = ['list', 'sm', 'md', 'lg'].indexOf(state.viewMode) >= 0 ? state.viewMode : 'md';
+      grid.classList.add('view-' + effView);
       }
     }
 
+    function setSidebarBtnLabel(id, textWithEmoji) {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      const parts = String(textWithEmoji || '').trim();
+      const sp = parts.indexOf(' ');
+      const label = sp > 0 ? parts.slice(sp + 1).trim() : parts;
+      const lblEl = btn.querySelector('.nav-lbl');
+      if (lblEl) lblEl.textContent = label;
+      else btn.textContent = parts;
+      btn.title = label;
+    }
+
     function applyLanguage() {
-      document.getElementById('btnLibDepsPanel').textContent = t('libDepsBtn');
-      document.getElementById('btnMaintPanel').textContent = t('maintPanelBtn');
+      setSidebarBtnLabel('btnLibDepsPanel', t('libDepsBtn'));
+      setSidebarBtnLabel('btnMaintPanel', t('maintPanelBtn'));
       document.getElementById('txtMaintPanelTitle').textContent = t('maintPanelTitle');
-      document.getElementById('btnSettingsPanel').textContent = t('settingsBtn');
-      document.getElementById('btnRescanVam').textContent = t('rescanBtn');
-      document.getElementById('btnRefreshApp').textContent = t('refreshAppBtn');
-      document.getElementById('btnUnmountAll').textContent = t('unmountBtn');
-      document.getElementById('btnLangToggle').textContent = t('langBtn');
+      setSidebarBtnLabel('btnSettingsPanel', t('settingsBtn'));
+      setSidebarBtnLabel('btnRescanVam', t('rescanBtn'));
+      setSidebarBtnLabel('btnRefreshApp', t('refreshAppBtn'));
+      setSidebarBtnLabel('btnUnmountAll', t('unmountBtn'));
+      const langBtn = document.getElementById('btnLangToggle');
+      if (langBtn) {
+        const zhOpt = langBtn.querySelector('.lang-opt[data-lang="zh"]');
+        const enOpt = langBtn.querySelector('.lang-opt[data-lang="en"]');
+        if (zhOpt) zhOpt.classList.toggle('active', state.lang === 'zh');
+        if (enOpt) enOpt.classList.toggle('active', state.lang === 'en');
+      }
+      const sbBtn = document.getElementById('btnToggleSidebar');
+      if (sbBtn) sbBtn.title = t('sidebarCollapseHint');
+      const stBox = document.getElementById('sidebarStatusBox');
+      const stBtn = document.getElementById('btnToggleStatus');
+      if (stBox && stBtn) {
+        stBtn.textContent = stBox.classList.contains('collapsed') ? t('statsToggleHide') : t('statsToggleShow');
+      }
 
       const vmSel = document.getElementById('viewModeSelect');
       if (vmSel && vmSel.options.length >= 4) {
@@ -2584,11 +3211,43 @@
       document.getElementById('btnOpenInbox').textContent = t('openInboxBtn');
       document.getElementById('btnRefreshInbox').textContent = t('refreshInboxBtn');
       document.getElementById('btnInstallInbox').textContent = t('installInboxBtn');
-      const inboxBtn = document.getElementById('btnInboxPanel');
+      setSidebarBtnLabel('btnInboxPanel', t('inboxBtn'));
       const ic = state.lastStats && state.lastStats.inbox_count != null ? state.lastStats.inbox_count : 0;
-      inboxBtn.textContent = ic > 0 ? t('inboxBtn') + ' (' + ic + ')' : t('inboxBtn');
+      const ibBadge = document.getElementById('inboxCountBadge');
+      if (ibBadge) {
+        ibBadge.textContent = String(ic);
+        ibBadge.style.display = ic > 0 ? 'inline-block' : 'none';
+      }
       const lpBtn = document.getElementById('btnLaunchPanel');
       if (lpBtn) lpBtn.textContent = t('launchBtn');
+      const bkBtn = document.getElementById('btnBackFromLaunch');
+      if (bkBtn) bkBtn.textContent = t('backToLibraryBtn');
+      setSidebarBtnLabel('btnExitApp', t('exitBtn'));
+      const opTitle = document.getElementById('offloadPkgTitle');
+      if (opTitle) {
+        opTitle.textContent = t('offloadPkgTitle');
+        document.getElementById('offloadPkgDesc').textContent = t('offloadPkgDesc');
+        document.getElementById('offloadPkgWarnBox').textContent = t('offloadPkgWarn');
+        document.getElementById('btnOffloadPkgConfirm').textContent = t('offloadPkgConfirmBtn');
+        document.getElementById('btnOffloadPkgCancel').textContent = t('exitCancel');
+      }
+      const exTitle = document.getElementById('exitModalTitle');
+      if (exTitle) {
+        exTitle.textContent = t('exitModalTitle');
+        document.getElementById('exitModalBody').textContent = t('exitModalBody');
+        document.getElementById('lblExitRemember').textContent = t('exitRemember');
+        document.getElementById('btnExitKeepTray').textContent = t('exitKeepTray');
+        document.getElementById('btnExitStopServer').textContent = t('exitStopServer');
+        document.getElementById('btnExitCancel').textContent = t('exitCancel');
+      }
+      const lblCa = document.getElementById('lblCloseActionCfg');
+      if (lblCa) {
+        lblCa.textContent = t('closeActionCfgLabel');
+        const caSel = document.getElementById('cfgCloseActionSelect');
+        caSel.options[0].textContent = t('closeActionAsk');
+        caSel.options[1].textContent = t('closeActionTray');
+        caSel.options[2].textContent = t('closeActionQuit');
+      }
       const lpt = document.getElementById('txtLaunchPanelTitle');
       if (lpt) {
         lpt.textContent = t('launchPanelTitle');
@@ -2647,7 +3306,7 @@
       document.getElementById('btnCleanCorrupt').textContent = t('cleanCorruptBtn');
       document.getElementById('txtCatMgrTitle').textContent = t('catMgrTitle');
       document.getElementById('btnMountAllProfiles').textContent = t('mountAllProfilesBtn');
-      document.getElementById('btnTutorialModal').textContent = t('tutorialBtn');
+      setSidebarBtnLabel('btnTutorialModal', t('tutorialBtn'));
       const hcTitle = document.getElementById('hubConsentTitle');
       if (hcTitle) hcTitle.textContent = t('hubConsentTitle');
       const hcBody = document.getElementById('hubConsentBody');
@@ -2660,6 +3319,10 @@
       if (updTitle) updTitle.textContent = t('updateCfgTitle');
       const chkBtn = document.getElementById('btnCheckUpdate');
       if (chkBtn && !chkBtn.disabled) chkBtn.textContent = t('checkUpdateBtn');
+      const suBtn = document.getElementById('btnSelfUpdate');
+      if (suBtn && !suBtn.disabled) suBtn.textContent = t('selfUpdateBtn');
+      const suCfgBtn = document.getElementById('btnSettingsSelfUpdate');
+      if (suCfgBtn && !suCfgBtn.disabled) suCfgBtn.textContent = t('selfUpdateBtn');
       const viewClBtn = document.getElementById('btnViewChangelog');
       if (viewClBtn) viewClBtn.textContent = t('viewChangelogBtn');
       const clChkBtn = document.getElementById('btnChangelogCheckUpdate');
@@ -2732,9 +3395,12 @@
         updateOnboardingCard(state.lastStats);
       }
       if (state.lastStats) {
-        const inboxBtn = document.getElementById('btnInboxPanel');
         const ic = state.lastStats.inbox_count != null ? state.lastStats.inbox_count : 0;
-        inboxBtn.textContent = ic > 0 ? t('inboxBtn') + ' (' + ic + ')' : t('inboxBtn');
+        const ibBadge = document.getElementById('inboxCountBadge');
+        if (ibBadge) {
+          ibBadge.textContent = String(ic);
+          ibBadge.style.display = ic > 0 ? 'inline-block' : 'none';
+        }
       }
       if (state.lastConfig) {
         document.getElementById('cfgStatusText').textContent =
@@ -3263,7 +3929,13 @@
       state.defaultVaultDir = c.default_vault_dir || '';
       state.defaultInboxDir = c.default_inbox_dir || '';
       state.vamhubConsent = !!c.vamhub_consent;
+      state.closeAction = c.close_action || 'ask';
+      state.navPos = c.nav_pos || 'top';
       state.lastConfig = c;
+      const caSel = document.getElementById('cfgCloseActionSelect');
+      if (caSel) caSel.value = state.closeAction;
+      const npSel = document.getElementById('cfgNavPosSelect');
+      if (npSel) npSel.value = state.navPos;
       if (c.app_version) state.appVersion = c.app_version;
       state.lastSeenVersion = c.last_seen_version || '';
       state.changelog = c.changelog || [];
@@ -3312,7 +3984,11 @@
       updateCategoryOptions(s);
       const inboxBtn = document.getElementById('btnInboxPanel');
       const ic = s.inbox_count != null ? s.inbox_count : 0;
-      inboxBtn.textContent = ic > 0 ? t('inboxBtn') + ' (' + ic + ')' : t('inboxBtn');
+      const ibBadge = document.getElementById('inboxCountBadge');
+      if (ibBadge) {
+        ibBadge.textContent = String(ic);
+        ibBadge.style.display = ic > 0 ? 'inline-block' : 'none';
+      }
       if (ic > 0) inboxBtn.classList.add('inbox-hot'); else inboxBtn.classList.remove('inbox-hot');
       renderCatPanel(s.category_locations);
       updateScanProgressUI(s);
@@ -3501,6 +4177,11 @@
           } catch (e) { toast('Failed: ' + e.message); }
           finally { btn.disabled = false; }
         });
+        const offloadPkgBtn = card.querySelector('.btn-offload-pkg');
+        if (offloadPkgBtn) {
+          offloadPkgBtn.addEventListener('click', () => openOffloadPkgModal(item.uid));
+        }
+
         grid.appendChild(card);
       }
     }
@@ -3552,6 +4233,9 @@
           actionsHtml = '<button class="char-btn btn-mount-rescan">' + escapeHtml(t('btnCharMountRescan')) + '</button><button class="btn-play" ' + (firstScene ? '' : 'disabled') + '>' + escapeHtml(t('btnPlay')) + '</button>';
         } else {
           actionsHtml = '<button class="primary btn-play" ' + (firstScene ? '' : 'disabled') + '>' + escapeHtml(t('btnPlayInVam')) + '</button><button class="btn-mount-rescan">' + escapeHtml(t('btnMount')) + '</button>';
+        }
+        if (item.is_mounted) {
+          actionsHtml += '<button class="danger btn-offload-pkg">' + escapeHtml(t('btnOffloadPkg')) + '</button>';
         }
 
         const tagPillHtml = isSceneCat
@@ -3671,11 +4355,21 @@
             btn.disabled = true;
             try {
               const r = await api('/api/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid: item.uid, scene_path: scenePath }) });
+              if (r.vam_not_running) {
+                toast(t('playRedirectToast'), 5000);
+                await openLaunchPage(item.uid);
+                return;
+              }
               toast('Loading ' + scenePath + ' (+' + r.mounted_now.length + ' linked)', 5000);
               await Promise.all([loadStats(), loadScenes()]);
             } catch (e) { toast('Failed: ' + e.message); }
             finally { btn.disabled = false; }
           });
+        }
+
+        const offloadPkgBtn = card.querySelector('.btn-offload-pkg');
+        if (offloadPkgBtn) {
+          offloadPkgBtn.addEventListener('click', () => openOffloadPkgModal(item.uid));
         }
 
         grid.appendChild(card);
@@ -3765,6 +4459,7 @@
 
     // Event bindings
     document.getElementById('categorySelect').addEventListener('change', async (e) => {
+      if (state.inLaunchView) closeLaunchPage();
       state.tab = e.target.value; state.subcat = ''; state.creator = ''; state.page = 1;
       document.getElementById('assetSubcatSelect').value = '';
       updateFilterControls();
@@ -3812,9 +4507,84 @@
       try { await api('/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang: state.lang }) }); } catch (e) {}
     }
 
-    document.getElementById('btnLangToggle').addEventListener('click', () => {
+    document.getElementById('btnLangToggle').addEventListener('click', (e) => {
+      const opt = e.target && e.target.closest ? e.target.closest('.lang-opt') : null;
+      if (opt && opt.getAttribute('data-lang')) {
+        const picked = opt.getAttribute('data-lang');
+        if (picked !== state.lang) switchLanguage(picked);
+        else switchLanguage(state.lang === 'zh' ? 'en' : 'zh');
+        return;
+      }
       switchLanguage(state.lang === 'zh' ? 'en' : 'zh');
     });
+
+    let pendingOffloadUid = '';
+    function openOffloadPkgModal(uid) {
+      pendingOffloadUid = uid || '';
+      if (!pendingOffloadUid) return;
+      document.getElementById('offloadPkgUidText').textContent = pendingOffloadUid;
+      document.getElementById('offloadPkgModalBg').classList.add('visible');
+    }
+    function closeOffloadPkgModal() {
+      pendingOffloadUid = '';
+      document.getElementById('offloadPkgModalBg').classList.remove('visible');
+    }
+    document.getElementById('btnCloseOffloadPkg').addEventListener('click', closeOffloadPkgModal);
+    document.getElementById('btnOffloadPkgCancel').addEventListener('click', closeOffloadPkgModal);
+    document.getElementById('offloadPkgModalBg').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeOffloadPkgModal(); });
+    document.getElementById('btnOffloadPkgConfirm').addEventListener('click', async () => {
+      const uid = pendingOffloadUid;
+      closeOffloadPkgModal();
+      if (!uid) return;
+      try {
+        const r = await api('/api/unmount_package', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ uid: uid, include_deps: true })
+        });
+        toast(t('offloadPkgDoneToast').replace('{n}', String(r.unmounted_count || 0)), 5000);
+        await Promise.all([loadStats(), loadScenes()]);
+      } catch (e) { toast('Failed: ' + e.message, 5000); }
+    });
+
+    (function initSidebarCollapse() {
+      const sbBtn = document.getElementById('btnToggleSidebar');
+      if (!sbBtn) return;
+      const syncArrow = () => {
+        sbBtn.innerHTML = document.body.classList.contains('sidebar-collapsed') ? '&gt;' : '&lt;';
+      };
+      try {
+        if (localStorage.getItem('vama_sidebar_collapsed') === '1') {
+          document.body.classList.add('sidebar-collapsed');
+        }
+      } catch (e) {}
+      syncArrow();
+      sbBtn.addEventListener('click', () => {
+        document.body.classList.toggle('sidebar-collapsed');
+        syncArrow();
+        try { localStorage.setItem('vama_sidebar_collapsed', document.body.classList.contains('sidebar-collapsed') ? '1' : '0'); } catch (e) {}
+      });
+    })();
+
+    (function initStatusCollapse() {
+      const box = document.getElementById('sidebarStatusBox');
+      const btn = document.getElementById('btnToggleStatus');
+      if (!box || !btn) return;
+      const syncLabel = () => {
+        btn.textContent = box.classList.contains('collapsed') ? t('statsToggleHide') : t('statsToggleShow');
+      };
+      try {
+        if (localStorage.getItem('vama_status_collapsed') === '1') {
+          box.classList.add('collapsed');
+        }
+      } catch (e) {}
+      syncLabel();
+      btn.addEventListener('click', () => {
+        box.classList.toggle('collapsed');
+        syncLabel();
+        try { localStorage.setItem('vama_status_collapsed', box.classList.contains('collapsed') ? '1' : '0'); } catch (e) {}
+      });
+    })();
 
     async function browseFolderInto(inputId, title) {
       try {
@@ -4080,6 +4850,7 @@
     // =========================================================================
     // Launch VaM & Session Plugin Preset Editor (v1.2.0)
     // =========================================================================
+    const DEFAULT_SESSION_PRESET = 'Plugins_UserDefaults.vap';
     let pluginSearchTimer = null;
 
     function clamp01(v) {
@@ -4184,23 +4955,26 @@
         state.sessionPresets = d.presets || [];
         const lSel = document.getElementById('launchPresetSelect');
         const eSel = document.getElementById('presetEditSelect');
-        const prevLaunch = (state.launchersData && state.launchersData.selected_preset) || lSel.value || 'Plugins_default.vap';
-        const prevEdit = selectName || eSel.value || state.currentPresetName || 'Plugins_default.vap';
+        const savedLaunch = (state.launchersData && state.launchersData.selected_preset) || '';
+        const hasUserDef = state.sessionPresets.some(p => p.name.toLowerCase() === DEFAULT_SESSION_PRESET.toLowerCase());
+        const firstExisting = state.sessionPresets.length ? state.sessionPresets[0].name : DEFAULT_SESSION_PRESET;
+        const prevLaunch = (savedLaunch && (savedLaunch.toLowerCase() !== DEFAULT_SESSION_PRESET.toLowerCase() || hasUserDef)) ? savedLaunch : firstExisting;
+        const prevEdit = selectName || eSel.value || (hasUserDef ? DEFAULT_SESSION_PRESET : firstExisting);
         const fill = (sel, target) => {
           sel.innerHTML = '';
           let hasDef = false;
           for (let i = 0; i < state.sessionPresets.length; i++) {
             const p = state.sessionPresets[i];
-            if (p.name.toLowerCase() === 'plugins_default.vap') hasDef = true;
+            if (p.name.toLowerCase() === DEFAULT_SESSION_PRESET.toLowerCase()) hasDef = true;
             const opt = document.createElement('option');
             opt.value = p.name;
-            opt.textContent = p.name + ' (' + p.plugin_count + ')' + (p.is_default ? ' ⭐' : '');
+            opt.textContent = p.name + ' (' + p.plugin_count + ')' + (p.is_default ? ' ⭐ VaM Startup' : '');
             sel.appendChild(opt);
           }
           if (!hasDef) {
             const opt = document.createElement('option');
-            opt.value = 'Plugins_default.vap';
-            opt.textContent = 'Plugins_default.vap (new) ⭐';
+            opt.value = DEFAULT_SESSION_PRESET;
+            opt.textContent = DEFAULT_SESSION_PRESET + ' (new ⭐ VaM Startup)';
             sel.insertBefore(opt, sel.firstChild);
           }
           if (target && Array.prototype.some.call(sel.options, o => o.value === target)) {
@@ -4215,7 +4989,7 @@
     }
 
     async function loadSessionPreset(name) {
-      const target = name || document.getElementById('presetEditSelect').value || 'Plugins_default.vap';
+      const target = name || document.getElementById('presetEditSelect').value || DEFAULT_SESSION_PRESET;
       try {
         const d = await api('/api/session_preset?name=' + encodeURIComponent(target));
         if (!d.ok) { toast(d.error || 'Failed to load preset'); return; }
@@ -4277,12 +5051,163 @@
       }
       if (spec && spec.type === 'float' && typeof spec.min === 'number' && typeof spec.max === 'number' && spec.max > spec.min) {
         const numVal = isNaN(parseFloat(strVal)) ? (spec.default != null ? spec.default : spec.min) : parseFloat(strVal);
-        const step = (spec.max - spec.min) <= 2 ? '0.01' : ((spec.max - spec.min) <= 20 ? '0.05' : '0.1');
-        return '<input type="range" class="sp-slider sp-range-input" min="' + spec.min + '" max="' + spec.max + '" step="' + step + '" value="' + numVal + '"' + dataAttrs + ' />' +
-          '<input type="number" class="sp-num-input sp-float-input" step="' + step + '" value="' + numVal + '"' + dataAttrs + ' />' +
-          '<button type="button" class="sp-reset-btn" style="padding:3px 7px;font-size:11px;" data-default="' + escapeHtml(String(spec.default != null ? spec.default : spec.min)) + '"' + dataAttrs + '>' + escapeHtml(t('presetResetBtn')) + '</button>';
+        const span = spec.max - spec.min;
+        const smallStep = span <= 2 ? 0.01 : (span <= 20 ? 0.1 : 1);
+        const bigStep = smallStep * 10;
+        const defVal = spec.default != null ? spec.default : spec.min;
+        return '<div class="vam-slider-wrap">' +
+          '<div class="vam-slider-top">' +
+            '<input type="range" class="sp-slider sp-range-input" min="' + spec.min + '" max="' + spec.max + '" step="' + smallStep + '" value="' + numVal + '"' + dataAttrs + ' />' +
+            '<input type="number" class="sp-num-input sp-float-input" step="' + smallStep + '" value="' + numVal + '"' + dataAttrs + ' />' +
+          '</div>' +
+          '<div class="vam-nudge-row">' +
+            '<button type="button" class="vam-nudge-btn sp-nudge-btn" data-delta="-' + bigStep + '" data-min="' + spec.min + '" data-max="' + spec.max + '"' + dataAttrs + '>-' + bigStep + '</button>' +
+            '<button type="button" class="vam-nudge-btn sp-nudge-btn" data-delta="-' + smallStep + '" data-min="' + spec.min + '" data-max="' + spec.max + '"' + dataAttrs + '>-' + smallStep + '</button>' +
+            '<button type="button" class="vam-nudge-btn sp-reset-btn" data-default="' + escapeHtml(String(defVal)) + '"' + dataAttrs + '>Default</button>' +
+            '<button type="button" class="vam-nudge-btn sp-nudge-btn" data-delta="' + smallStep + '" data-min="' + spec.min + '" data-max="' + spec.max + '"' + dataAttrs + '>+' + smallStep + '</button>' +
+            '<button type="button" class="vam-nudge-btn sp-nudge-btn" data-delta="' + bigStep + '" data-min="' + spec.min + '" data-max="' + spec.max + '"' + dataAttrs + '>+' + bigStep + '</button>' +
+          '</div>' +
+        '</div>';
       }
       return '<input type="text" class="sp-text-input sp-str-input" value="' + escapeHtml(strVal) + '"' + dataAttrs + ' />';
+    }
+
+    function formatChord(chords) {
+      if (!chords || !chords.length) return '';
+      const parts = [];
+      for (let i = 0; i < chords.length; i++) {
+        const c = chords[i];
+        const seg = [];
+        if (String(c.ctrl || '').toLowerCase() === 'true') seg.push('Ctrl');
+        if (String(c.alt || '').toLowerCase() === 'true') seg.push('Alt');
+        if (String(c.shift || '').toLowerCase() === 'true') seg.push('Shift');
+        if (c.key) seg.push(c.key === 'Semicolon' ? ';' : String(c.key));
+        if (seg.length) parts.push(seg.join('+'));
+      }
+      return parts.join(' ');
+    }
+
+    function domKeyToUnityKey(e) {
+      const code = e.code || '';
+      const key = e.key || '';
+      if (code.indexOf('Key') === 0 && code.length === 4) return code.slice(3).toUpperCase();
+      if (code.indexOf('Digit') === 0 && code.length === 6) return 'Alpha' + code.slice(5);
+      if (/^F([1-9]|1[0-2])$/.test(code)) return code;
+      const map = {
+        Semicolon: 'Semicolon', Comma: 'Comma', Period: 'Period', Slash: 'Slash',
+        Backslash: 'Backslash', BracketLeft: 'LeftBracket', BracketRight: 'RightBracket',
+        Quote: 'Quote', Minus: 'Minus', Equal: 'Equals', Backquote: 'BackQuote',
+        Space: 'Space', Enter: 'Return', Tab: 'Tab', Escape: 'Escape', Backspace: 'Backspace',
+        Delete: 'Delete', Insert: 'Insert', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown',
+        ArrowUp: 'UpArrow', ArrowDown: 'DownArrow', ArrowLeft: 'LeftArrow', ArrowRight: 'RightArrow'
+      };
+      if (map[code]) return map[code];
+      if (key.length === 1 && /[a-zA-Z]/.test(key)) return key.toUpperCase();
+      return '';
+    }
+
+    async function loadKeybindingsData() {
+      try {
+        const d = await api('/api/keybindings_data');
+        if (d.ok) {
+          state.keybindingsData = d.data || { version: '2', settings: {}, keybindings: [], analogMaps: [] };
+          state.keybindingsLoaded = true;
+          state.keybindingsDirty = false;
+          renderSessionPluginList();
+        }
+      } catch (e) {}
+    }
+
+    function buildKeybindingsUiHtml(pIdx) {
+      if (!state.keybindingsLoaded) {
+        return '<div class="kb-box"><div style="font-size:12px;color:var(--muted);">Loading Keybindings (defaults.keybindings)…</div></div>';
+      }
+      const data = state.keybindingsData || { settings: {}, keybindings: [] };
+      const settings = data.settings || {};
+      const showKeys = String(settings.ShowKeypresses || 'false').toLowerCase() === 'true';
+      const mouseSens = isNaN(parseFloat(settings.MouseSensitivity)) ? 0.7 : parseFloat(settings.MouseSensitivity);
+
+      let html = '<div class="kb-box">';
+      html += '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">' +
+        '<strong style="font-size:13px;color:#e9d5ff;">⌨️ Keybindings (defaults.keybindings)</strong>' +
+        '<button type="button" class="primary" id="btnSaveKeybindings" style="padding:4px 10px;font-size:12px;">💾 Save Keybindings' + (state.keybindingsDirty ? ' *' : '') + '</button>' +
+      '</div>';
+
+      html += '<div class="sp-param-row"><span class="sp-param-name">Show key presses as you type them (desktop)</span>' +
+        '<div class="sp-param-ctrl"><label class="toggle"><input type="checkbox" id="kbShowKeypresses" data-pidx="' + pIdx + '"' + (showKeys ? ' checked' : '') + ' /> <span>' + (showKeys ? 'ON' : 'OFF') + '</span></label></div></div>';
+
+      html += '<div class="sp-param-row"><span class="sp-param-name">Mouse sensitivity</span>' +
+        '<div class="sp-param-ctrl"><div class="vam-slider-wrap">' +
+          '<div class="vam-slider-top">' +
+            '<input type="range" class="sp-slider" id="kbMouseSensRange" min="0" max="1" step="0.001" value="' + mouseSens.toFixed(3) + '" />' +
+            '<input type="number" class="sp-num-input" id="kbMouseSensNum" min="0" max="1" step="0.01" value="' + mouseSens.toFixed(3) + '" />' +
+          '</div>' +
+          '<div class="vam-nudge-row">' +
+            '<button type="button" class="vam-nudge-btn kb-sens-nudge" data-delta="-0.1">-0.1</button>' +
+            '<button type="button" class="vam-nudge-btn kb-sens-nudge" data-delta="-0.01">-0.01</button>' +
+            '<button type="button" class="vam-nudge-btn kb-sens-nudge" data-reset="0.7">Default</button>' +
+            '<button type="button" class="vam-nudge-btn kb-sens-nudge" data-delta="0.01">+0.01</button>' +
+            '<button type="button" class="vam-nudge-btn kb-sens-nudge" data-delta="0.1">+0.1</button>' +
+          '</div>' +
+        '</div></div></div>';
+
+      html += '<div class="filters" style="margin-top:8px;">' +
+        '<input type="search" id="kbSearchInput" placeholder="Search commands..." value="' + escapeHtml(state.kbSearch) + '" style="flex:1;min-width:180px;padding:4px 8px;font-size:12px;" />' +
+        '<label class="toggle" style="font-size:12px;"><input type="checkbox" id="kbBoundOnly"' + (state.kbBoundOnly ? ' checked' : '') + ' /> Only show bound commands</label>' +
+      '</div>';
+
+      const kbs = data.keybindings || [];
+      const byAction = {};
+      const order = [];
+      for (let i = 0; i < kbs.length; i++) {
+        const entry = kbs[i];
+        if (!entry || !entry.action) continue;
+        const act = String(entry.action);
+        if (!byAction[act]) { byAction[act] = {}; order.push(act); }
+        byAction[act][String(entry.slot || '0')] = entry;
+      }
+
+      const needle = (state.kbSearch || '').trim().toLowerCase();
+      const groups = {};
+      const groupOrder = [];
+      for (let i = 0; i < order.length; i++) {
+        const act = order[i];
+        if (needle && act.toLowerCase().indexOf(needle) === -1) continue;
+        const s0 = byAction[act]['0'];
+        const s1 = byAction[act]['1'];
+        const t0 = s0 ? formatChord(s0.chords) : '';
+        const t1 = s1 ? formatChord(s1.chords) : '';
+        if (state.kbBoundOnly && !t0 && !t1) continue;
+        const grp = act.indexOf('.') !== -1 ? act.split('.')[0] : 'General';
+        if (!groups[grp]) { groups[grp] = []; groupOrder.push(grp); }
+        groups[grp].push({ action: act, t0: t0, t1: t1 });
+      }
+
+      html += '<div style="max-height:340px;overflow-y:auto;margin-top:6px;padding-right:4px;">';
+      if (!groupOrder.length) {
+        html += '<div style="font-size:12px;color:var(--muted);padding:8px 0;">No matching keybindings.</div>';
+      } else {
+        for (let g = 0; g < groupOrder.length; g++) {
+          const grp = groupOrder[g];
+          html += '<div class="kb-section-title">' + escapeHtml(grp) + '</div>';
+          const rows = groups[grp];
+          for (let r = 0; r < rows.length; r++) {
+            const row = rows[r];
+            const shortAct = row.action.indexOf('.') !== -1 ? row.action.split('.').slice(1).join('.') : row.action;
+            const rec0 = state.kbRecording && state.kbRecording.action === row.action && state.kbRecording.slot === '0';
+            const rec1 = state.kbRecording && state.kbRecording.action === row.action && state.kbRecording.slot === '1';
+            html += '<div class="kb-row">' +
+              '<span class="kb-action-name" title="' + escapeHtml(row.action) + '">' + escapeHtml(shortAct) + '</span>' +
+              '<div class="kb-slots">' +
+                '<button type="button" class="kb-slot-btn' + (rec0 ? ' recording' : '') + '" data-kb-action="' + escapeHtml(row.action) + '" data-kb-slot="0">' + escapeHtml(rec0 ? 'Press key…' : (row.t0 || '—')) + '</button>' +
+                '<button type="button" class="kb-slot-btn' + (rec1 ? ' recording' : '') + '" data-kb-action="' + escapeHtml(row.action) + '" data-kb-slot="1">' + escapeHtml(rec1 ? 'Press key…' : (row.t1 || '—')) + '</button>' +
+                '<button type="button" class="kb-clear-btn" data-kb-action="' + escapeHtml(row.action) + '" title="Clear" style="padding:3px 6px;font-size:11px;">✕</button>' +
+              '</div></div>';
+          }
+        }
+      }
+      html += '</div></div>';
+      return html;
     }
 
     function renderSessionPluginList() {
@@ -4331,6 +5256,7 @@
 
           const storables = p.storables || [];
           const usedKeys = {};
+          const isKeybindingsPlugin = String(p.path || '').toLowerCase().indexOf('keybindings.cslist') !== -1;
           if (!storables.length) {
             html += '<div style="font-size:12px;color:var(--muted);margin-top:8px;">' + escapeHtml(t('presetNoStorables')) + '</div>';
           } else {
@@ -4342,9 +5268,20 @@
               for (let k = 0; k < keys.length; k++) {
                 const key = keys[k];
                 usedKeys[key] = true;
+                if (isKeybindingsPlugin && (key === 'ShowKeypresses' || key === 'MouseSensitivity')) continue;
                 const spec = (schema.params && schema.params[key]) ? schema.params[key] : null;
                 html += '<div class="sp-param-row"><span class="sp-param-name">' + escapeHtml(key) + '</span>' +
                   '<div class="sp-param-ctrl">' + buildParamControlHtml(i, s, key, st[key], spec) + '</div></div>';
+              }
+              if (s === 0) {
+                const extraKeys = (schema.param_order || []).filter(k => !usedKeys[k] && !(isKeybindingsPlugin && (k === 'ShowKeypresses' || k === 'MouseSensitivity')));
+                for (let ek = 0; ek < extraKeys.length; ek++) {
+                  const eKey = extraKeys[ek];
+                  const spec = schema.params[eKey];
+                  const defVal = spec && spec.default !== undefined ? String(spec.default) : '';
+                  html += '<div class="sp-param-row"><span class="sp-param-name">' + escapeHtml(eKey) + '</span>' +
+                    '<div class="sp-param-ctrl">' + buildParamControlHtml(i, 0, eKey, defVal, spec) + '</div></div>';
+                }
               }
               html += '<div class="sp-param-row" style="padding-top:6px;">' +
                 '<input type="text" class="sp-text-input sp-new-key" data-pidx="' + i + '" data-stidx="' + s + '" placeholder="' + escapeHtml(t('presetAddCustomKeyPh')) + '" style="max-width:180px;" />' +
@@ -4356,19 +5293,8 @@
             }
           }
 
-          const extraKeys = (schema.param_order || []).filter(k => !usedKeys[k]);
-          if (extraKeys.length > 0 && storables.length > 0) {
-            html += '<details style="margin-top:8px;font-size:12px;"><summary style="cursor:pointer;color:var(--muted);">' +
-              escapeHtml(t('presetExtraParamsFmt').replace('{n}', String(extraKeys.length))) + '</summary>';
-            html += '<div class="sp-storable">';
-            for (let ek = 0; ek < extraKeys.length; ek++) {
-              const eKey = extraKeys[ek];
-              const spec = schema.params[eKey];
-              const defVal = spec && spec.default !== undefined ? String(spec.default) : '';
-              html += '<div class="sp-param-row"><span class="sp-param-name">' + escapeHtml(eKey) + '</span>' +
-                '<div class="sp-param-ctrl">' + buildParamControlHtml(i, 0, eKey, defVal, spec) + '</div></div>';
-            }
-            html += '</div></details>';
+          if (isKeybindingsPlugin) {
+            html += buildKeybindingsUiHtml(i);
           }
           html += '</div>';
         }
@@ -4385,15 +5311,85 @@
       return p.storables[stIdx] || p.storables[0];
     }
 
-    document.getElementById('btnLaunchPanel').addEventListener('click', async () => {
-      const p = document.getElementById('launchPanel');
-      p.classList.toggle('visible');
-      if (p.classList.contains('visible')) {
-        await Promise.all([loadLaunchers(), loadSessionPresetsList(), loadAvailablePlugins('', false)]);
-        await loadSessionPreset(document.getElementById('presetEditSelect').value);
+    async function openLaunchPage(fromPlayUid) {
+      state.inLaunchView = true;
+      document.getElementById('inboxPanel').classList.remove('visible');
+      document.getElementById('libDepsPanel').classList.remove('visible');
+      document.getElementById('maintPanel').classList.remove('visible');
+      document.getElementById('settingsPanel').classList.remove('visible');
+      document.body.classList.add('view-launch');
+      document.getElementById('launchPanel').classList.add('visible');
+      const notice = document.getElementById('launchFromPlayNotice');
+      if (fromPlayUid) {
+        notice.style.display = 'block';
+        notice.textContent = t('launchFromPlayNoticeFmt').replace('{uid}', fromPlayUid);
+      } else {
+        notice.style.display = 'none';
+      }
+      window.scrollTo(0, 0);
+      await Promise.all([loadLaunchers(), loadSessionPresetsList(), loadAvailablePlugins('', false)]);
+      await loadSessionPreset(document.getElementById('presetEditSelect').value);
+    }
+
+    function closeLaunchPage() {
+      state.inLaunchView = false;
+      document.body.classList.remove('view-launch');
+      document.getElementById('launchPanel').classList.remove('visible');
+      document.getElementById('launchFromPlayNotice').style.display = 'none';
+    }
+
+    document.getElementById('btnLaunchPanel').addEventListener('click', () => {
+      if (state.inLaunchView) closeLaunchPage();
+      else openLaunchPage('');
+    });
+    document.getElementById('btnBackFromLaunch').addEventListener('click', closeLaunchPage);
+    document.getElementById('btnCloseLaunchPanel').addEventListener('click', closeLaunchPage);
+
+    document.getElementById('cfgCloseActionSelect').addEventListener('change', async (e) => {
+      state.closeAction = e.target.value;
+      try { await api('/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ close_action: state.closeAction }) }); } catch (err) {}
+    });
+
+    function openExitModal() {
+      document.getElementById('chkExitRemember').checked = false;
+      document.getElementById('exitModalBg').classList.add('visible');
+    }
+    function closeExitModal() {
+      document.getElementById('exitModalBg').classList.remove('visible');
+    }
+    document.getElementById('btnExitApp').addEventListener('click', openExitModal);
+    document.getElementById('btnCloseExitModal').addEventListener('click', closeExitModal);
+    document.getElementById('btnExitCancel').addEventListener('click', closeExitModal);
+    document.getElementById('exitModalBg').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeExitModal(); });
+    document.getElementById('btnExitKeepTray').addEventListener('click', async () => {
+      const rem = document.getElementById('chkExitRemember').checked;
+      closeExitModal();
+      if (rem) {
+        state.closeAction = 'tray';
+        document.getElementById('cfgCloseActionSelect').value = 'tray';
+        try { await api('/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ close_action: 'tray' }) }); } catch (e) {}
+      }
+      window._vamaExplicitShutdown = true;
+      window.close();
+    });
+    document.getElementById('btnExitStopServer').addEventListener('click', async () => {
+      const rem = document.getElementById('chkExitRemember').checked;
+      closeExitModal();
+      if (rem) {
+        state.closeAction = 'quit';
+        document.getElementById('cfgCloseActionSelect').value = 'quit';
+        try { await api('/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ close_action: 'quit' }) }); } catch (e) {}
+      }
+      window._vamaExplicitShutdown = true;
+      try { await api('/api/shutdown', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch (e) {}
+      window.close();
+    });
+    window.addEventListener('pagehide', () => {
+      if (window._vamaExplicitShutdown) return;
+      if (navigator && navigator.sendBeacon) {
+        try { navigator.sendBeacon('/api/window_closing', '{}'); } catch (e) {}
       }
     });
-    document.getElementById('btnCloseLaunchPanel').addEventListener('click', () => document.getElementById('launchPanel').classList.remove('visible'));
     document.getElementById('btnRefreshLaunchers').addEventListener('click', () => { loadLaunchers(); loadSessionPresetsList(); loadAvailablePlugins(document.getElementById('pluginSearchInput').value, true); });
     document.getElementById('chkShowBenchBats').addEventListener('change', renderLaunchersUI);
     document.getElementById('launchBatSelect').addEventListener('change', renderLaunchersUI);
@@ -4401,7 +5397,7 @@
     document.getElementById('btnLaunchVamNow').addEventListener('click', async (ev) => {
       const btn = ev.currentTarget;
       const bat = document.getElementById('launchBatSelect').value;
-      const preset = document.getElementById('launchPresetSelect').value || 'Plugins_default.vap';
+      const preset = document.getElementById('launchPresetSelect').value || DEFAULT_SESSION_PRESET;
       const autoInject = document.getElementById('chkAutoInjectBridge').checked;
       if (!bat) { toast('No .bat launcher found in VaM folder.'); return; }
       btn.disabled = true;
@@ -4417,8 +5413,8 @@
         }
         toast(t('launchStartedToast').replace('{bat}', r.bat).replace('{bridge}', r.bridge_status), 5500);
         await Promise.all([loadLaunchers(), loadSessionPresetsList(state.currentPresetName)]);
-        if (state.currentPresetName.toLowerCase() === 'plugins_default.vap') {
-          await loadSessionPreset('Plugins_default.vap');
+        if (state.currentPresetName.toLowerCase() === DEFAULT_SESSION_PRESET.toLowerCase()) {
+          await loadSessionPreset(DEFAULT_SESSION_PRESET);
         }
       } catch (e) { toast('Launch failed: ' + e.message, 5000); }
       finally { btn.disabled = false; }
@@ -4461,6 +5457,16 @@
           body: JSON.stringify({ name: state.currentPresetName, plugins: state.currentPresetPlugins, set_as_default: false })
         });
         if (!r.ok) { toast(r.error || 'Save failed'); return; }
+        if (state.keybindingsDirty && state.keybindingsData) {
+          try {
+            await api('/api/save_keybindings_data', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ data: state.keybindingsData })
+            });
+            state.keybindingsDirty = false;
+          } catch (kbErr) {}
+        }
         toast(t('presetSavedToast').replace('{name}', r.name).replace('{n}', String(r.plugin_count)));
         await loadSessionPresetsList(r.name);
         await loadSessionPreset(r.name);
@@ -4492,8 +5498,8 @@
           });
           if (!r.ok) { toast(r.error || 'Delete failed'); return; }
           toast(t('presetDeletedToast').replace('{name}', r.deleted));
-          await loadSessionPresetsList('Plugins_default.vap');
-          await loadSessionPreset('Plugins_default.vap');
+          await loadSessionPresetsList(DEFAULT_SESSION_PRESET);
+          await loadSessionPreset(DEFAULT_SESSION_PRESET);
         } catch (e) { toast(e.message); }
       });
     });
@@ -4549,11 +5555,75 @@
       if (!el || !el.closest) return;
       const btn = el.closest('button');
       if (!btn) return;
+      if (btn.id === 'btnSaveKeybindings') {
+        if (!state.keybindingsData) return;
+        btn.disabled = true;
+        api('/api/save_keybindings_data', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ data: state.keybindingsData })
+        }).then((r) => {
+          if (r.ok) {
+            state.keybindingsDirty = false;
+            toast('Saved Keybindings (' + r.binding_count + ' bindings)!');
+            renderSessionPluginList();
+          } else {
+            toast(r.error || 'Save failed');
+          }
+        }).catch(err => toast(err.message));
+        return;
+      }
+      if (btn.classList.contains('kb-sens-nudge')) {
+        if (!state.keybindingsData) return;
+        if (!state.keybindingsData.settings) state.keybindingsData.settings = {};
+        let cur = isNaN(parseFloat(state.keybindingsData.settings.MouseSensitivity)) ? 0.7 : parseFloat(state.keybindingsData.settings.MouseSensitivity);
+        if (btn.getAttribute('data-reset') !== null) cur = parseFloat(btn.getAttribute('data-reset'));
+        else cur += parseFloat(btn.getAttribute('data-delta') || '0');
+        cur = Math.max(0, Math.min(1, Math.round(cur * 1000) / 1000));
+        state.keybindingsData.settings.MouseSensitivity = String(cur);
+        state.keybindingsDirty = true;
+        renderSessionPluginList();
+        return;
+      }
+      if (btn.classList.contains('kb-slot-btn')) {
+        const act = btn.getAttribute('data-kb-action');
+        const slot = btn.getAttribute('data-kb-slot') || '0';
+        state.kbRecording = { action: act, slot: slot };
+        renderSessionPluginList();
+        return;
+      }
+      if (btn.classList.contains('kb-clear-btn')) {
+        if (!state.keybindingsData) return;
+        const act = btn.getAttribute('data-kb-action');
+        state.keybindingsData.keybindings = (state.keybindingsData.keybindings || []).filter(x => x.action !== act);
+        state.keybindingsDirty = true;
+        renderSessionPluginList();
+        return;
+      }
+
       const pIdx = parseInt(btn.getAttribute('data-pidx'), 10);
       if (isNaN(pIdx)) return;
 
       if (btn.classList.contains('sp-toggle-drawer')) {
         state.expandedPluginIdx[pIdx] = !state.expandedPluginIdx[pIdx];
+        const pp = String((state.currentPresetPlugins[pIdx] || {}).path || '').toLowerCase();
+        if (state.expandedPluginIdx[pIdx] && pp.indexOf('keybindings.cslist') !== -1 && !state.keybindingsLoaded) {
+          loadKeybindingsData();
+        }
+        renderSessionPluginList();
+      } else if (btn.classList.contains('sp-nudge-btn')) {
+        const stIdx = parseInt(btn.getAttribute('data-stidx'), 10) || 0;
+        const key = btn.getAttribute('data-key');
+        const delta = parseFloat(btn.getAttribute('data-delta') || '0');
+        const mn = parseFloat(btn.getAttribute('data-min'));
+        const mx = parseFloat(btn.getAttribute('data-max'));
+        const st = ensureStorableZero(pIdx, stIdx);
+        let cur = parseFloat(st[key]);
+        if (isNaN(cur)) cur = isNaN(mn) ? 0 : mn;
+        cur = Math.round((cur + delta) * 1000) / 1000;
+        if (!isNaN(mn) && cur < mn) cur = mn;
+        if (!isNaN(mx) && cur > mx) cur = mx;
+        st[key] = String(cur);
         renderSessionPluginList();
       } else if (btn.classList.contains('sp-up-btn') && pIdx > 0) {
         const tmp = state.currentPresetPlugins[pIdx - 1];
@@ -4594,6 +5664,28 @@
     document.getElementById('sessionPluginList').addEventListener('input', (e) => {
       const el = e.target;
       if (!el) return;
+      if (el.id === 'kbSearchInput') {
+        state.kbSearch = el.value;
+        clearTimeout(pluginSearchTimer);
+        pluginSearchTimer = setTimeout(() => {
+          renderSessionPluginList();
+          const ni = document.getElementById('kbSearchInput');
+          if (ni) { ni.focus(); ni.setSelectionRange(ni.value.length, ni.value.length); }
+        }, 120);
+        return;
+      }
+      if (el.id === 'kbMouseSensRange' || el.id === 'kbMouseSensNum') {
+        if (!state.keybindingsData) return;
+        if (!state.keybindingsData.settings) state.keybindingsData.settings = {};
+        const v = Math.max(0, Math.min(1, parseFloat(el.value) || 0));
+        state.keybindingsData.settings.MouseSensitivity = String(v);
+        state.keybindingsDirty = true;
+        const rEl = document.getElementById('kbMouseSensRange');
+        const nEl = document.getElementById('kbMouseSensNum');
+        if (rEl && el !== rEl) rEl.value = v.toFixed(3);
+        if (nEl && el !== nEl) nEl.value = v.toFixed(3);
+        return;
+      }
       const pIdx = parseInt(el.getAttribute('data-pidx'), 10);
       if (isNaN(pIdx)) return;
       if (el.classList.contains('sp-label-input')) {
@@ -4624,6 +5716,20 @@
     document.getElementById('sessionPluginList').addEventListener('change', (e) => {
       const el = e.target;
       if (!el) return;
+      if (el.id === 'kbBoundOnly') {
+        state.kbBoundOnly = el.checked;
+        renderSessionPluginList();
+        return;
+      }
+      if (el.id === 'kbShowKeypresses') {
+        if (!state.keybindingsData) return;
+        if (!state.keybindingsData.settings) state.keybindingsData.settings = {};
+        state.keybindingsData.settings.ShowKeypresses = el.checked ? 'true' : 'false';
+        state.keybindingsDirty = true;
+        const span = el.parentNode.querySelector('span');
+        if (span) span.textContent = el.checked ? 'ON' : 'OFF';
+        return;
+      }
       const pIdx = parseInt(el.getAttribute('data-pidx'), 10);
       if (isNaN(pIdx)) return;
       if (el.classList.contains('sp-enabled-toggle')) {
@@ -4654,8 +5760,44 @@
       }
     });
 
+    document.addEventListener('keydown', (e) => {
+      if (!state.kbRecording) return;
+      if (['Control', 'Shift', 'Alt', 'Meta'].indexOf(e.key) !== -1) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const rec = state.kbRecording;
+      state.kbRecording = null;
+      if (e.key === 'Escape') {
+        renderSessionPluginList();
+        return;
+      }
+      const unityKey = domKeyToUnityKey(e);
+      if (!unityKey || !state.keybindingsData) {
+        renderSessionPluginList();
+        return;
+      }
+      const chord = { key: unityKey };
+      if (e.ctrlKey) chord.ctrl = 'true';
+      if (e.altKey) chord.alt = 'true';
+      if (e.shiftKey) chord.shift = 'true';
+      const kbs = state.keybindingsData.keybindings || [];
+      let found = null;
+      for (let i = 0; i < kbs.length; i++) {
+        if (kbs[i].action === rec.action && String(kbs[i].slot || '0') === rec.slot) {
+          found = kbs[i];
+          break;
+        }
+      }
+      if (found) found.chords = [chord];
+      else kbs.push({ chords: [chord], action: rec.action, slot: rec.slot });
+      state.keybindingsData.keybindings = kbs;
+      state.keybindingsDirty = true;
+      renderSessionPluginList();
+    }, true);
+
     // Panels & actions
     document.getElementById('btnInboxPanel').addEventListener('click', () => {
+      if (state.inLaunchView) closeLaunchPage();
       const p = document.getElementById('inboxPanel'); p.classList.toggle('visible'); if (p.classList.contains('visible')) loadInbox();
     });
     document.getElementById('btnCloseInboxPanel').addEventListener('click', () => document.getElementById('inboxPanel').classList.remove('visible'));
@@ -4685,6 +5827,7 @@
     });
 
     document.getElementById('btnLibDepsPanel').addEventListener('click', () => {
+      if (state.inLaunchView) closeLaunchPage();
       const p = document.getElementById('libDepsPanel'); p.classList.toggle('visible'); if (p.classList.contains('visible')) loadLibraryDeps();
     });
     document.getElementById('btnCloseLibDepsPanel').addEventListener('click', () => document.getElementById('libDepsPanel').classList.remove('visible'));
@@ -4714,6 +5857,7 @@
     });
 
     document.getElementById('btnMaintPanel').addEventListener('click', () => {
+      if (state.inLaunchView) closeLaunchPage();
       const p = document.getElementById('maintPanel');
       p.classList.toggle('visible');
       if (p.classList.contains('visible')) loadStats().catch(() => {});
@@ -4721,6 +5865,7 @@
     document.getElementById('btnCloseMaintPanel').addEventListener('click', () => document.getElementById('maintPanel').classList.remove('visible'));
 
     document.getElementById('btnSettingsPanel').addEventListener('click', () => {
+      if (state.inLaunchView) closeLaunchPage();
       const p = document.getElementById('settingsPanel'); p.classList.toggle('visible'); if (p.classList.contains('visible')) loadConfig();
     });
     document.getElementById('btnCloseSettingsPanel').addEventListener('click', () => document.getElementById('settingsPanel').classList.remove('visible'));
@@ -4840,7 +5985,7 @@
 
     document.getElementById('btnRescanVam').addEventListener('click', () => api('/api/rescan_vam', { method: 'POST' }).then(() => toast('Sent Rescan to VaM Bridge!')).catch(e => toast(e.message)));
     document.getElementById('btnUnmountAll').addEventListener('click', (ev) => {
-      requireTwoClick(ev.currentTarget, 'Click again to unmount all hardlinks in _VaultMounted.', async () => {
+      requireTwoClick(ev.currentTarget, t('unmountAllWarnHint'), async () => {
         try {
           const r = await api('/api/unmount_all', { method: 'POST' });
           toast('Unmounted ' + r.unmounted_count + ' hardlinks.');
@@ -5125,9 +6270,13 @@
 
     function renderUpdateBanner(info) {
       const banner = document.getElementById('updateBanner');
+      const suBtn = document.getElementById('btnSelfUpdate');
+      const suCfgBtn = document.getElementById('btnSettingsSelfUpdate');
       if (!banner) return;
       if (!info || !info.ok || !info.has_update) {
         banner.style.display = 'none';
+        if (suBtn) suBtn.style.display = 'none';
+        if (suCfgBtn) suCfgBtn.style.display = 'none';
         return;
       }
       banner.style.display = 'block';
@@ -5137,9 +6286,120 @@
       const dl = document.getElementById('btnUpdateDownload');
       dl.href = info.download_url || info.release_url || state.githubReleasesUrl;
       dl.textContent = t('updateDownloadBtn') + (info.asset_name ? ' (' + info.asset_name + ')' : '');
+      const canSelf = !!(info.can_self_update && info.asset_name && info.asset_name.toLowerCase().slice(-4) === '.exe');
+      if (suBtn) {
+        suBtn.style.display = canSelf ? 'inline-block' : 'none';
+        if (!suBtn.disabled) suBtn.textContent = t('selfUpdateBtn');
+      }
+      if (suCfgBtn) {
+        suCfgBtn.style.display = canSelf ? 'inline-block' : 'none';
+        if (!suCfgBtn.disabled) suCfgBtn.textContent = t('selfUpdateBtn');
+      }
+      dl.style.display = canSelf ? 'none' : 'inline-block';
       const rel = document.getElementById('btnUpdateOpenRelease');
       rel.href = info.release_url || state.githubReleasesUrl;
       rel.textContent = t('updateReleasePageBtn');
+    }
+
+    function stopSelfUpdatePoll() {
+      if (state.selfUpdateTimer) {
+        clearInterval(state.selfUpdateTimer);
+        state.selfUpdateTimer = null;
+      }
+    }
+
+    function setSelfUpdateButtonsDisabled(disabled) {
+      const suBtn = document.getElementById('btnSelfUpdate');
+      const suCfgBtn = document.getElementById('btnSettingsSelfUpdate');
+      if (suBtn) suBtn.disabled = disabled;
+      if (suCfgBtn) suCfgBtn.disabled = disabled;
+    }
+
+    function showSelfUpdateStatus(msg, color) {
+      const line = document.getElementById('updateProgressLine');
+      if (line) {
+        line.style.display = 'block';
+        line.style.color = color || '#86efac';
+        line.textContent = msg;
+      }
+      const st = document.getElementById('updateStatusText');
+      if (st) {
+        st.style.color = color || 'var(--ok)';
+        st.textContent = msg;
+      }
+    }
+
+    function finishSelfUpdateAndClose() {
+      stopSelfUpdatePoll();
+      state.selfUpdateActive = false;
+      window._vamaExplicitShutdown = true;
+      showSelfUpdateStatus(t('selfUpdateApplying'), '#86efac');
+      setTimeout(() => { try { window.close(); } catch (e) {} }, 1200);
+    }
+
+    async function pollSelfUpdateProgress() {
+      try {
+        const p = await api('/api/self_update_progress');
+        if (!p) return;
+        if (p.phase === 'downloading') {
+          const doneMb = ((p.downloaded_bytes || 0) / (1024 * 1024)).toFixed(1);
+          const totBytes = p.total_bytes || 0;
+          const ver = p.target_version || (state.latestUpdateInfo && state.latestUpdateInfo.latest_version) || '';
+          const msg = totBytes > 0
+            ? t('selfUpdateDownloadingFmt').replace('{ver}', ver).replace('{pct}', String(p.percent || 0)).replace('{done}', doneMb).replace('{total}', (totBytes / (1024 * 1024)).toFixed(1))
+            : t('selfUpdateDownloadingNoTotalFmt').replace('{ver}', ver).replace('{done}', doneMb);
+          showSelfUpdateStatus(msg, '#86efac');
+        } else if (p.phase === 'verifying') {
+          showSelfUpdateStatus(t('selfUpdateVerifying'), '#93c5fd');
+        } else if (p.phase === 'applying') {
+          finishSelfUpdateAndClose();
+        } else if (p.phase === 'error') {
+          stopSelfUpdatePoll();
+          state.selfUpdateActive = false;
+          setSelfUpdateButtonsDisabled(false);
+          const dl = document.getElementById('btnUpdateDownload');
+          if (dl) dl.style.display = 'inline-block';
+          const errMsg = t('selfUpdateErrFmt').replace('{err}', p.error || 'unknown');
+          showSelfUpdateStatus(errMsg, 'var(--warn)');
+          toast(errMsg, 6000);
+        }
+      } catch (e) {
+        if (state.selfUpdateActive) {
+          finishSelfUpdateAndClose();
+        }
+      }
+    }
+
+    async function startSelfUpdate() {
+      const info = state.latestUpdateInfo || {};
+      setSelfUpdateButtonsDisabled(true);
+      state.selfUpdateActive = true;
+      showSelfUpdateStatus(t('selfUpdateDownloadingNoTotalFmt').replace('{ver}', info.latest_version || '').replace('{done}', '0.0'), '#86efac');
+      try {
+        const res = await api('/api/self_update', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            download_url: info.download_url || '',
+            asset_name: info.asset_name || '',
+            target_version: info.latest_version || ''
+          })
+        });
+        if (!res || !res.ok) {
+          throw new Error((res && res.error) || 'Failed to start updater');
+        }
+        stopSelfUpdatePoll();
+        state.selfUpdateTimer = setInterval(pollSelfUpdateProgress, 400);
+        pollSelfUpdateProgress();
+      } catch (e) {
+        state.selfUpdateActive = false;
+        setSelfUpdateButtonsDisabled(false);
+        const dl = document.getElementById('btnUpdateDownload');
+        if (dl) dl.style.display = 'inline-block';
+        const errMsg = t('selfUpdateErrFmt').replace('{err}', e.message || 'error');
+        showSelfUpdateStatus(errMsg, 'var(--warn)');
+        toast(errMsg, 6000);
+      }
     }
 
     async function checkForUpdates(manual) {
@@ -5220,6 +6480,8 @@
     }
 
     document.getElementById('btnCheckUpdate').addEventListener('click', () => checkForUpdates(true));
+    document.getElementById('btnSelfUpdate').addEventListener('click', startSelfUpdate);
+    document.getElementById('btnSettingsSelfUpdate').addEventListener('click', startSelfUpdate);
     document.getElementById('btnChangelogCheckUpdate').addEventListener('click', () => checkForUpdates(true));
     document.getElementById('btnViewChangelog').addEventListener('click', () => openChangelogModal(false));
     document.getElementById('btnAppVersion').addEventListener('click', () => openChangelogModal(false));
