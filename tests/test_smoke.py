@@ -1,0 +1,237 @@
+"""Smoke tests for VAM Assistant v1.1."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import socket
+import sys
+import threading
+import urllib.parse
+import urllib.request
+
+PROJ_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC_DIR = os.path.join(PROJ_ROOT, "src")
+if SRC_DIR not in sys.path:
+    sys.path.insert(0, SRC_DIR)
+
+import server as srv  # noqa: E402
+
+
+def test_old_chromium_compat() -> None:
+    html_path = os.path.join(SRC_DIR, "web", "index.html")
+    html = open(html_path, "r", encoding="utf-8").read()
+    for bad in ("??", "?.", "confirm(", "aspect-ratio"):
+        assert html.count(bad) == 0, f"Found incompatible token {bad!r} in index.html"
+    for required in (
+        "<title>VAM Assistant</title>",
+        'id="categorySelect"',
+        'id="pageJumpSelect"',
+        'id="btnBackTop"',
+        'id="btnLangToggle"',
+        'id="scanProgressBanner"',
+        'id="onboardingCard"',
+        'id="btnOnboardFullVault"',
+        'id="btnOnboardSceneVault"',
+        'id="btnOnboardIntegrate"',
+        'id="obStep1Wrap"',
+        'id="obStep2Wrap"',
+        'id="btnTutorialModal"',
+        'id="tourBackdrop"',
+        'id="tourSpotlight"',
+        'id="tourPopover"',
+        'id="btnTourNext"',
+        'id="btnBatchMode"',
+        'id="batchBar"',
+        'id="btnBatchApply"',
+        'id="btnRefreshApp"',
+        'id="viewModeSelect"',
+        'id="cfgThemeSelect"',
+        'id="cfgScaleSelect"',
+        'id="cfgVaultDir"',
+        'id="cfgInboxDir"',
+        'id="btnRelocateDirs"',
+        'id="obVaultDir"',
+        'id="obInboxDir"',
+        'id="obAutoOffload"',
+        'id="btnPickInboxFiles"',
+        'id="btnSettingsTabFeatures"',
+        'id="btnSettingsTabUI"',
+        'id="settingsTabFeatures"',
+        'id="settingsTabUI"',
+        'id="btnMaintPanel"',
+        'id="maintPanel"',
+        'href="/favicon.ico"',
+        'class="app-logo"',
+        'id="imgModalBg"',
+        'id="imgModalEl"',
+        'id="btnImgZoom"',
+        'id="inboxDlProgress"',
+        'id="hubConsentModalBg"',
+        'id="btnHubConsentAgree"',
+    ):
+        assert required in html, f"Missing required element {required!r}"
+    print("PASS: old-Chromium compatibility & v1.1 UI elements check")
+
+
+def test_endpoints() -> None:
+    httpd = srv.ThreadingHTTPServer(("127.0.0.1", 0), srv.VaultHandler)
+    port = httpd.server_address[1]
+    t = threading.Thread(target=httpd.serve_forever, daemon=True)
+    t.start()
+    try:
+        checks = [
+            ("/", "text/html"),
+            ("/favicon.ico", "image/x-icon"),
+            ("/assets/icon.png", "image/png"),
+            ("/api/config", "application/json"),
+            ("/api/download_progress", "application/json"),
+            ("/api/stats", "application/json"),
+        ]
+        if srv.vm.is_configured():
+            checks.extend([
+                ("/api/inbox", "application/json"),
+                ("/api/scenes?tag=scene&page=1&page_size=12", "application/json"),
+                ("/api/scenes?tag=character&page=1&page_size=12", "application/json"),
+                ("/api/scenes?tag=clothing&page=1&page_size=12", "application/json"),
+                ("/api/scenes?tag=hair&page=1&page_size=12", "application/json"),
+                ("/api/scenes?tag=assets&page=1&page_size=12", "application/json"),
+                ("/api/scenes?tag=favorites&page=1&page_size=12", "application/json"),
+                ("/api/creators?tag=all_vault", "application/json"),
+                ("/api/profiles?page=1&page_size=12", "application/json"),
+                ("/api/library_deps?page=1&page_size=10", "application/json"),
+                ("/api/maintenance/scan", "application/json"),
+            ])
+        for path, expected_ct in checks:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=20) as r:
+                body = r.read()
+                ct = r.headers.get("Content-Type", "")
+                assert r.status == 200, f"{path} returned {r.status}"
+                assert expected_ct in ct, f"{path} unexpected Content-Type: {ct}"
+                if expected_ct == "application/json":
+                    data = json.loads(body.decode("utf-8"))
+                    if path == "/api/config":
+                        assert "detected_vam_root" in data, "Missing detected_vam_root in /api/config"
+                        assert "tutorial_seen" in data, "Missing tutorial_seen in /api/config"
+                        for ck in ("theme", "ui_scale", "view_mode", "vault_dir", "inbox_dir", "vamhub_consent"):
+                            assert ck in data, f"Missing {ck!r} in /api/config"
+                    elif path == "/api/download_progress":
+                        assert data.get("ok") is True and "running" in data, "Invalid /api/download_progress payload"
+                    elif path == "/api/stats" and data.get("is_configured"):
+                        for k in ("scan_progress", "active_vaultable_count", "active_scene_count", "tutorial_seen"):
+                            assert k in data, f"Missing {k!r} in /api/stats"
+                    elif path == "/api/scenes?tag=scene&page=1&page_size=12" and data.get("items"):
+                        first_uid = data["items"][0]["uid"]
+                        dep_url = f"http://127.0.0.1:{port}/api/package_deps?uid={urllib.parse.quote(first_uid, safe='')}"
+                        with urllib.request.urlopen(dep_url, timeout=20) as dr:
+                            dbody = dr.read()
+                            assert dr.status == 200, f"/api/package_deps returned {dr.status}"
+                            ddata = json.loads(dbody.decode("utf-8"))
+                            assert ddata.get("ok") is True
+                            print(f"PASS: GET /api/package_deps -> 200 ({len(dbody)} bytes)")
+                    elif path == "/api/profiles?page=1&page_size=12" and data.get("items"):
+                        first_rel = data["items"][0]["rel_path"]
+                        pdep_url = f"http://127.0.0.1:{port}/api/profile_deps?rel={urllib.parse.quote(first_rel, safe='')}"
+                        with urllib.request.urlopen(pdep_url, timeout=20) as pr:
+                            pbody = pr.read()
+                            assert pr.status == 200, f"/api/profile_deps returned {pr.status}"
+                            pdata = json.loads(pbody.decode("utf-8"))
+                            assert pdata.get("ok") is True
+                            for pk in ("active", "vault_mounted", "vault_unmounted", "missing", "older"):
+                                assert pk in pdata, f"Missing {pk!r} in /api/profile_deps"
+                            print(f"PASS: GET /api/profile_deps -> 200 ({len(pbody)} bytes)")
+                print(f"PASS: GET {path} -> 200 ({len(body)} bytes)")
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def test_port_fallback() -> None:
+    blocker = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        blocker.bind(("127.0.0.1", 0))
+        blocker.listen(1)
+        busy_port = blocker.getsockname()[1]
+        httpd, actual_port = srv.bind_http_server("127.0.0.1", busy_port)
+        try:
+            assert actual_port != busy_port, f"Expected fallback port different from {busy_port}"
+            assert srv.vm.get_active_port() == actual_port, "vm.get_active_port() did not match bound port"
+            print(f"PASS: port fallback ({busy_port} busy -> {actual_port})")
+        finally:
+            httpd.server_close()
+    finally:
+        blocker.close()
+        srv.vm.set_active_port(0)
+
+
+def test_i18n_hygiene() -> None:
+    html_path = os.path.join(SRC_DIR, "web", "index.html")
+    vm_path = os.path.join(SRC_DIR, "vault_manager.py")
+    bad_tokens = ("嘅", "唔", "喺", "撳", "睇", "搵", "揀", "慳", "呢個", "搬返", "玩完", "一次過")
+    for p in (html_path, vm_path):
+        txt = open(p, "r", encoding="utf-8").read()
+        for tok in bad_tokens:
+            assert tok not in txt, f"Found Cantonese token {tok!r} in {p}"
+
+    html = open(html_path, "r", encoding="utf-8").read()
+    m_zh = re.search(r"const I18N = \{\s*zh: \{(.*?)\n      \},\s*en: \{(.*?)\n      \}\s*\};", html, re.S)
+    assert m_zh is not None, "Could not parse I18N blocks in index.html"
+    zh_keys = set(re.findall(r"^\s*([a-zA-Z0-9_]+)\s*:", m_zh.group(1), re.M))
+    en_keys = set(re.findall(r"^\s*([a-zA-Z0-9_]+)\s*:", m_zh.group(2), re.M))
+    only_zh = sorted(zh_keys - en_keys)
+    only_en = sorted(en_keys - zh_keys)
+    assert not only_zh and not only_en, f"I18N mismatch: only_zh={only_zh}, only_en={only_en}"
+    print(f"PASS: I18N hygiene (0 Cantonese tokens, {len(zh_keys)}/{len(en_keys)} keys in sync)")
+
+
+def test_hub_download_guards() -> None:
+    import tempfile
+
+    vm = srv.vm
+    ok_url = "https://hub.virtamate.com/resources/94/version/81668/download?file=519338"
+    assert vm._validate_hub_download_url(ok_url) == ok_url
+    for bad_url in (
+        "http://hub.virtamate.com/resources/94/version/81668/download?file=519338",
+        "https://example.com/a.var",
+        "file:///C:/Windows/System32/cmd.exe",
+    ):
+        try:
+            vm._validate_hub_download_url(bad_url)
+            raise AssertionError(f"Expected ValueError for {bad_url!r}")
+        except ValueError:
+            pass
+
+    assert vm._sanitize_var_filename("AcidBubbles.Timeline.291.var") == "AcidBubbles.Timeline.291.var"
+    assert vm._sanitize_var_filename("作者.中文場景.1.var") == "作者.中文場景.1.var"
+    assert vm._sanitize_var_filename("../../evil/Creator.Pkg.1.var") == "Creator.Pkg.1.var"
+    for bad_fn in ("not_a_var.exe", "..var", ".var", ""):
+        try:
+            vm._sanitize_var_filename(bad_fn)
+            raise AssertionError(f"Expected ValueError for {bad_fn!r}")
+        except ValueError:
+            pass
+
+    prev_consent = vm.CONFIG.get("vamhub_consent", False)
+    try:
+        vm.CONFIG["vamhub_consent"] = False
+        with tempfile.TemporaryDirectory() as tmp:
+            res = vm.download_hub_dep_to_inbox(
+                dep="AcidBubbles.Timeline.latest",
+                download_url=ok_url,
+                confirm_consent=False,
+                target_dir=tmp,
+            )
+            assert res.get("ok") is False and res.get("needs_consent") is True, f"Unexpected result: {res}"
+    finally:
+        vm.CONFIG["vamhub_consent"] = prev_consent
+    print("PASS: hub download URL/filename/consent guards")
+
+
+if __name__ == "__main__":
+    test_old_chromium_compat()
+    test_i18n_hygiene()
+    test_port_fallback()
+    test_hub_download_guards()
+    test_endpoints()
+    print("ALL VAM ASSISTANT v1.1 SMOKE TESTS PASSED!")

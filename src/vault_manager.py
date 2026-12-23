@@ -1,0 +1,3266 @@
+"""Core engine for VaM Vault Manager (NTFS hardlink on-demand scene & character loader)."""
+
+from __future__ import annotations
+
+import ctypes
+import json
+import os
+import re
+import shutil
+import sqlite3
+import sys
+import threading
+import time
+import urllib.request
+import zipfile
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any
+from urllib.parse import quote, unquote, urlparse
+
+PROJ_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if getattr(sys, "frozen", False):
+    APP_DIR = os.path.dirname(os.path.abspath(sys.executable))
+    BUNDLE_DIR = getattr(sys, "_MEIPASS", APP_DIR)
+else:
+    APP_DIR = PROJ_ROOT
+    BUNDLE_DIR = PROJ_ROOT
+
+CONFIG_DEFAULT_PATH = os.path.join(BUNDLE_DIR, "config.json")
+CONFIG_LOCAL_PATH = os.path.join(APP_DIR, "config.local.json")
+
+
+def _load_config() -> dict[str, Any]:
+    merged: dict[str, Any] = {
+        "vam_root": "",
+        "data_dir": "",
+        "vault_dir": "",
+        "inbox_dir": "",
+        "host": "127.0.0.1",
+        "port": 8765,
+        "lang": "zh",
+        "theme": "dark",
+        "ui_scale": "md",
+        "view_mode": "md",
+        "auto_offload_on_vam_exit": False,
+        "tutorial_seen": False,
+        "vamhub_consent": False,
+    }
+    for path in (CONFIG_DEFAULT_PATH, CONFIG_LOCAL_PATH):
+        try:
+            if os.path.isfile(path):
+                with open(path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                    if isinstance(data, dict):
+                        merged.update(data)
+        except Exception:
+            pass
+    return merged
+
+
+CONFIG: dict[str, Any] = {}
+VAM_ROOT = ""
+DATA_DIR = ""
+ACTIVE_DIR = ""
+MOUNTED_DIR = ""
+VAULT_DIR = ""
+INBOX_DIR = ""
+DB_PATH = ""
+LAST_INSTALL_REPORT_PATH = ""
+LAST_LIBRARY_DEPS_REPORT_PATH = ""
+IPC_DIR = ""
+CMD_PATH = ""
+STATUS_PATH = ""
+PROFILE_DIRS: list[str] = []
+ACTIVE_PORT: int = 0
+
+
+def get_active_port() -> int:
+    return ACTIVE_PORT if ACTIVE_PORT > 0 else int(CONFIG.get("port", 8765))
+
+
+def set_active_port(port: int) -> None:
+    global ACTIVE_PORT
+    ACTIVE_PORT = int(port) if port and int(port) > 0 else 0
+
+
+def reload_paths() -> None:
+    global CONFIG, VAM_ROOT, DATA_DIR, ACTIVE_DIR, MOUNTED_DIR, VAULT_DIR, INBOX_DIR
+    global DB_PATH, LAST_INSTALL_REPORT_PATH, LAST_LIBRARY_DEPS_REPORT_PATH
+    global IPC_DIR, CMD_PATH, STATUS_PATH, PROFILE_DIRS
+
+    CONFIG = _load_config()
+    VAM_ROOT = str(CONFIG.get("vam_root") or "").strip()
+    DATA_DIR = str(CONFIG.get("data_dir") or "").strip() or (os.path.join(VAM_ROOT, "VaMVaultManager") if VAM_ROOT else os.path.join(PROJ_ROOT, "data"))
+    ACTIVE_DIR = os.path.join(VAM_ROOT, "AddonPackages") if VAM_ROOT else ""
+    MOUNTED_DIR = os.path.join(ACTIVE_DIR, "_VaultMounted") if ACTIVE_DIR else ""
+    VAULT_DIR = str(CONFIG.get("vault_dir") or "").strip() or (os.path.join(VAM_ROOT, "AddonPackages_Vault") if VAM_ROOT else "")
+    INBOX_DIR = str(CONFIG.get("inbox_dir") or "").strip() or (os.path.join(VAM_ROOT, "Install_New_Mods") if VAM_ROOT else "")
+    DB_PATH = os.path.join(DATA_DIR, "vault.db")
+    LAST_INSTALL_REPORT_PATH = os.path.join(DATA_DIR, "last_install_report.json")
+    LAST_LIBRARY_DEPS_REPORT_PATH = os.path.join(DATA_DIR, "last_library_deps_report.json")
+    IPC_DIR = os.path.join(VAM_ROOT, "Saves", "PluginData", "VaMVaultBridge") if VAM_ROOT else ""
+    CMD_PATH = os.path.join(IPC_DIR, "cmd.json") if IPC_DIR else ""
+    STATUS_PATH = os.path.join(IPC_DIR, "status.json") if IPC_DIR else ""
+    PROFILE_DIRS = (
+        [
+            os.path.join(VAM_ROOT, "Custom", "Atom", "Person", "Appearance"),
+            os.path.join(VAM_ROOT, "Saves", "Person", "appearance"),
+        ]
+        if VAM_ROOT
+        else []
+    )
+
+
+reload_paths()
+
+
+def is_configured() -> bool:
+    return bool(VAM_ROOT and os.path.isfile(os.path.join(VAM_ROOT, "VaM.exe")))
+
+
+def is_ntfs_path(path: str) -> bool:
+    if not path:
+        return False
+    drive = os.path.splitdrive(os.path.abspath(path))[0]
+    if not drive:
+        return False
+    root = drive + "\\"
+    try:
+        fs_buf = ctypes.create_unicode_buffer(64)
+        ok = ctypes.windll.kernel32.GetVolumeInformationW(
+            ctypes.c_wchar_p(root), None, 0, None, None, None, fs_buf, len(fs_buf)
+        )
+        return bool(ok) and fs_buf.value.upper() == "NTFS"
+    except Exception:
+        return False
+
+
+def _validate_vault_dir(path: str, vam_root: str = "") -> str:
+    root = vam_root or VAM_ROOT
+    cleaned = os.path.abspath(path.strip().strip('"'))
+    if not cleaned:
+        raise ValueError("Vault folder path cannot be empty.")
+    if not is_ntfs_path(cleaned):
+        raise ValueError(f"Vault folder must be on an NTFS drive: {cleaned}")
+    if root:
+        root_abs = os.path.abspath(root)
+        active_abs = os.path.join(root_abs, "AddonPackages")
+        d_vam = os.path.splitdrive(root_abs)[0].upper()
+        d_vault = os.path.splitdrive(cleaned)[0].upper()
+        if d_vam and d_vault and d_vam != d_vault:
+            raise ValueError(
+                f"Vault folder ({d_vault}) must be on the same NTFS drive as VaM ({d_vam}) to support 0-byte hardlinks."
+            )
+        if os.path.normcase(cleaned) == os.path.normcase(root_abs):
+            raise ValueError("Vault folder cannot be the VaM root folder itself.")
+        try:
+            if os.path.commonpath([active_abs, cleaned]) in (active_abs, cleaned):
+                raise ValueError("Vault folder cannot overlap with AddonPackages.")
+        except ValueError as e:
+            if "overlap" in str(e):
+                raise
+    return cleaned
+
+
+def _validate_inbox_dir(path: str, vam_root: str = "", vault_dir: str = "") -> str:
+    root = vam_root or VAM_ROOT
+    vdir = vault_dir or VAULT_DIR
+    cleaned = os.path.abspath(path.strip().strip('"'))
+    if not cleaned:
+        raise ValueError("Install Mods inbox path cannot be empty.")
+    if root:
+        root_abs = os.path.abspath(root)
+        active_abs = os.path.join(root_abs, "AddonPackages")
+        if os.path.normcase(cleaned) == os.path.normcase(root_abs):
+            raise ValueError("Inbox folder cannot be the VaM root folder itself.")
+        try:
+            if os.path.commonpath([active_abs, cleaned]) in (active_abs, cleaned):
+                raise ValueError("Inbox folder cannot overlap with AddonPackages.")
+        except ValueError as e:
+            if "overlap" in str(e):
+                raise
+    if vdir and os.path.normcase(cleaned) == os.path.normcase(os.path.abspath(vdir)):
+        raise ValueError("Inbox folder cannot be the same as the Vault folder.")
+    return cleaned
+
+
+def get_config_status() -> dict[str, Any]:
+    plugin_dst = os.path.join(VAM_ROOT, "Custom", "Scripts", "VaMVaultBridge", "VaMVaultBridge.cs") if VAM_ROOT else ""
+    browse_path = os.path.join(VAM_ROOT, "browse_sites.json") if VAM_ROOT else ""
+    bookmark_ok = False
+    if browse_path and os.path.isfile(browse_path):
+        try:
+            txt = open(browse_path, "r", encoding="utf-8-sig").read()
+            port = get_active_port()
+            bookmark_ok = f"127.0.0.1:{port}" in txt
+        except Exception:
+            bookmark_ok = False
+    detected_root = APP_DIR if os.path.isfile(os.path.join(APP_DIR, "VaM.exe")) else ""
+    default_vault = os.path.join(VAM_ROOT, "AddonPackages_Vault") if VAM_ROOT else ""
+    default_inbox = os.path.join(VAM_ROOT, "Install_New_Mods") if VAM_ROOT else ""
+    return {
+        "vam_root": VAM_ROOT,
+        "detected_vam_root": detected_root,
+        "data_dir": DATA_DIR,
+        "vault_dir": VAULT_DIR,
+        "inbox_dir": INBOX_DIR,
+        "default_vault_dir": default_vault,
+        "default_inbox_dir": default_inbox,
+        "host": str(CONFIG.get("host", "127.0.0.1")),
+        "port": get_active_port(),
+        "lang": str(CONFIG.get("lang", "zh")),
+        "theme": str(CONFIG.get("theme", "dark")),
+        "ui_scale": str(CONFIG.get("ui_scale", "md")),
+        "view_mode": str(CONFIG.get("view_mode", "md")),
+        "auto_offload_on_vam_exit": bool(CONFIG.get("auto_offload_on_vam_exit", False)),
+        "is_configured": is_configured(),
+        "is_ntfs": is_ntfs_path(VAM_ROOT) if VAM_ROOT else False,
+        "plugin_installed": bool(plugin_dst and os.path.isfile(plugin_dst)),
+        "bookmark_installed": bookmark_ok,
+        "tutorial_seen": bool(CONFIG.get("tutorial_seen", False)),
+        "vamhub_consent": bool(CONFIG.get("vamhub_consent", False)),
+    }
+
+
+def configure_vam_root(
+    vam_root: str | None = None,
+    auto_offload: bool | None = None,
+    lang: str | None = None,
+    tutorial_seen: bool | None = None,
+    theme: str | None = None,
+    ui_scale: str | None = None,
+    view_mode: str | None = None,
+    vault_dir: str | None = None,
+    inbox_dir: str | None = None,
+    vamhub_consent: bool | None = None,
+) -> dict[str, Any]:
+    cur = _load_config()
+    if vam_root is not None:
+        cleaned = vam_root.strip().strip('"')
+        if not cleaned or not os.path.isfile(os.path.join(cleaned, "VaM.exe")):
+            raise ValueError(f"VaM.exe not found in: {cleaned}")
+        cur["vam_root"] = cleaned
+        if not cur.get("data_dir") or not os.path.isdir(str(cur.get("data_dir"))):
+            cur["data_dir"] = os.path.join(cleaned, "VaMVaultManager")
+    eff_root = str(cur.get("vam_root") or VAM_ROOT).strip()
+    if vault_dir is not None:
+        vd = str(vault_dir).strip().strip('"')
+        if not vd:
+            cur["vault_dir"] = ""
+        else:
+            valid_vd = _validate_vault_dir(vd, eff_root)
+            def_vd = os.path.join(eff_root, "AddonPackages_Vault") if eff_root else ""
+            cur["vault_dir"] = "" if (def_vd and os.path.normcase(valid_vd) == os.path.normcase(os.path.abspath(def_vd))) else valid_vd
+    eff_vault = str(cur.get("vault_dir") or "").strip() or (os.path.join(eff_root, "AddonPackages_Vault") if eff_root else "")
+    if inbox_dir is not None:
+        ib = str(inbox_dir).strip().strip('"')
+        if not ib:
+            cur["inbox_dir"] = ""
+        else:
+            valid_ib = _validate_inbox_dir(ib, eff_root, eff_vault)
+            def_ib = os.path.join(eff_root, "Install_New_Mods") if eff_root else ""
+            cur["inbox_dir"] = "" if (def_ib and os.path.normcase(valid_ib) == os.path.normcase(os.path.abspath(def_ib))) else valid_ib
+    if auto_offload is not None:
+        cur["auto_offload_on_vam_exit"] = bool(auto_offload)
+    if lang is not None and lang in ("zh", "en"):
+        cur["lang"] = lang
+    if tutorial_seen is not None:
+        cur["tutorial_seen"] = bool(tutorial_seen)
+    if theme is not None and theme in ("dark", "light", "system"):
+        cur["theme"] = theme
+    if ui_scale is not None and ui_scale in ("sm", "md", "lg", "xl"):
+        cur["ui_scale"] = ui_scale
+    if view_mode is not None and view_mode in ("list", "sm", "md", "lg"):
+        cur["view_mode"] = view_mode
+    if vamhub_consent is not None:
+        cur["vamhub_consent"] = bool(vamhub_consent)
+
+    with open(CONFIG_LOCAL_PATH, "w", encoding="utf-8") as f:
+        json.dump(cur, f, indent=2, ensure_ascii=False)
+    reload_paths()
+    if VAM_ROOT:
+        for d in (VAULT_DIR, MOUNTED_DIR, INBOX_DIR, IPC_DIR, DATA_DIR):
+            if d:
+                os.makedirs(d, exist_ok=True)
+    invalidate_profiles_cache()
+    return get_config_status()
+
+
+def _move_tree_files(src_root: str, dst_root: str) -> int:
+    if not os.path.isdir(src_root):
+        os.makedirs(dst_root, exist_ok=True)
+        return 0
+    src_abs = os.path.abspath(src_root)
+    dst_abs = os.path.abspath(dst_root)
+    try:
+        if os.path.commonpath([src_abs, dst_abs]) == src_abs:
+            raise ValueError(f"Cannot move folder into a subdirectory of itself: {dst_abs}")
+    except ValueError as e:
+        if "subdirectory" in str(e):
+            raise
+    os.makedirs(dst_abs, exist_ok=True)
+    to_move: list[tuple[str, str]] = []
+    for dp, _, fns in os.walk(src_abs):
+        for fn in fns:
+            sfp = os.path.join(dp, fn)
+            rel = os.path.relpath(sfp, src_abs)
+            dfp = os.path.join(dst_abs, rel)
+            if os.path.exists(dfp):
+                raise ValueError(f"Destination already contains file: {rel}")
+            to_move.append((sfp, dfp))
+    moved = 0
+    for sfp, dfp in to_move:
+        os.makedirs(os.path.dirname(dfp), exist_ok=True)
+        shutil.move(sfp, dfp)
+        moved += 1
+    for dp, dns, fns in os.walk(src_abs, topdown=False):
+        if dp == src_abs:
+            continue
+        try:
+            if not dns and not fns:
+                os.rmdir(dp)
+            elif not os.listdir(dp):
+                os.rmdir(dp)
+        except OSError:
+            pass
+    try:
+        if os.path.isdir(src_abs) and not os.listdir(src_abs):
+            os.rmdir(src_abs)
+    except OSError:
+        pass
+    return moved
+
+
+def relocate_directories(
+    new_vault_dir: str | None = None,
+    new_inbox_dir: str | None = None,
+) -> dict[str, Any]:
+    if not is_configured():
+        raise ValueError("Please configure a valid VaM folder first.")
+    default_vault = os.path.abspath(os.path.join(VAM_ROOT, "AddonPackages_Vault"))
+    default_inbox = os.path.abspath(os.path.join(VAM_ROOT, "Install_New_Mods"))
+    cur_vault = os.path.abspath(VAULT_DIR)
+    cur_inbox = os.path.abspath(INBOX_DIR)
+
+    target_vault = cur_vault
+    if new_vault_dir is not None:
+        raw_v = str(new_vault_dir).strip().strip('"')
+        target_vault = default_vault if not raw_v else _validate_vault_dir(raw_v, VAM_ROOT)
+
+    target_inbox = cur_inbox
+    if new_inbox_dir is not None:
+        raw_i = str(new_inbox_dir).strip().strip('"')
+        target_inbox = default_inbox if not raw_i else _validate_inbox_dir(raw_i, VAM_ROOT, target_vault)
+
+    moved_vault = 0
+    moved_inbox = 0
+
+    if os.path.normcase(target_vault) != os.path.normcase(cur_vault):
+        if os.path.isdir(MOUNTED_DIR) and os.listdir(MOUNTED_DIR):
+            unmount_all()
+        moved_vault = _move_tree_files(cur_vault, target_vault)
+
+    if os.path.normcase(target_inbox) != os.path.normcase(cur_inbox):
+        moved_inbox = _move_tree_files(cur_inbox, target_inbox)
+
+    cfg = configure_vam_root(
+        vault_dir=target_vault if new_vault_dir is not None else None,
+        inbox_dir=target_inbox if new_inbox_dir is not None else None,
+    )
+    return {
+        "ok": True,
+        "moved_vault": moved_vault,
+        "moved_inbox": moved_inbox,
+        "config": cfg,
+        "stats": get_stats(),
+    }
+
+
+def integrate_vam() -> dict[str, Any]:
+    if not is_configured():
+        raise ValueError("Please configure a valid VaM folder first.")
+    host = str(CONFIG.get("host", "127.0.0.1"))
+    port = get_active_port()
+    url = f"http://{host}:{port}"
+
+    # 1. Deploy VaMVaultBridge.cs
+    src_plugin = os.path.join(BUNDLE_DIR, "plugin", "VaMVaultBridge.cs")
+    dst_plugin_dir = os.path.join(VAM_ROOT, "Custom", "Scripts", "VaMVaultBridge")
+    dst_plugin = os.path.join(dst_plugin_dir, "VaMVaultBridge.cs")
+    os.makedirs(dst_plugin_dir, exist_ok=True)
+    shutil.copy2(src_plugin, dst_plugin)
+
+    # 2. Backup & update browse_sites.json
+    browse_path = os.path.join(VAM_ROOT, "browse_sites.json")
+    sites: list[list[str]] = []
+    if os.path.isfile(browse_path):
+        bak = browse_path + ".bak"
+        if not os.path.exists(bak):
+            shutil.copy2(browse_path, bak)
+        try:
+            data = json.loads(open(browse_path, "r", encoding="utf-8-sig").read())
+            if isinstance(data, dict) and isinstance(data.get("sites"), list):
+                sites = [
+                    s for s in data["sites"]
+                    if isinstance(s, list)
+                    and len(s) >= 2
+                    and str(s[0]).strip().lower() != "vam assistant"
+                    and url not in str(s[1])
+                ]
+        except Exception:
+            sites = []
+    sites.insert(0, ["VAM Assistant", url])
+    with open(browse_path, "w", encoding="utf-8") as f:
+        json.dump({"sites": sites}, f, indent=3, ensure_ascii=False)
+
+    # 3. Backup & update whitelist_domains.json
+    wl_path = os.path.join(VAM_ROOT, "whitelist_domains.json")
+    needed_domains = [host, f"{host}:{port}", "localhost", f"localhost:{port}"]
+    if os.path.isfile(wl_path):
+        bak = wl_path + ".bak"
+        if not os.path.exists(bak):
+            shutil.copy2(wl_path, bak)
+        txt = open(wl_path, "r", encoding="utf-8-sig").read()
+        missing_domains = [d for d in needed_domains if f'"{d}"' not in txt]
+        if missing_domains:
+            add_str = "".join(f'      "{d}",\n' for d in missing_domains)
+            new_txt = re.sub(r'(\]\s*\}\s*)$', add_str + r'\1', txt, count=1)
+            with open(wl_path, "w", encoding="utf-8") as f:
+                f.write(new_txt)
+
+    return {"ok": True, "plugin_path": dst_plugin, "bookmark_url": url, "config": get_config_status()}
+
+
+def sync_vam_port_if_integrated() -> bool:
+    if not is_configured():
+        return False
+    plugin_dst = os.path.join(VAM_ROOT, "Custom", "Scripts", "VaMVaultBridge", "VaMVaultBridge.cs")
+    browse_path = os.path.join(VAM_ROOT, "browse_sites.json")
+    if not (os.path.isfile(plugin_dst) and os.path.isfile(browse_path)):
+        return False
+    try:
+        btxt = open(browse_path, "r", encoding="utf-8-sig").read()
+    except Exception:
+        return False
+    if "vam assistant" not in btxt.lower():
+        return False
+    host = str(CONFIG.get("host", "127.0.0.1"))
+    port = get_active_port()
+    target_hostport = f"{host}:{port}"
+    wl_path = os.path.join(VAM_ROOT, "whitelist_domains.json")
+    wl_ok = True
+    if os.path.isfile(wl_path):
+        try:
+            wtxt = open(wl_path, "r", encoding="utf-8-sig").read()
+            wl_ok = f'"{target_hostport}"' in wtxt and f'"localhost:{port}"' in wtxt
+        except Exception:
+            wl_ok = True
+    if target_hostport in btxt and wl_ok:
+        return False
+    integrate_vam()
+    return True
+
+CORE_CREATORS = {"vamx", "meshedvr"}
+ANIM_ATOM_TYPES = {"AnimationPattern", "AudioSource", "UIButton", "SubScene"}
+ANIM_PLUGIN_KEYWORDS = (
+    "timeline", "vammoan", "vamsync", "logicbrick", "vamstory", "story",
+    "dollmaster", "vrhand", "subscene", "dance", "idle",
+)
+
+_SCAN_LOCK = threading.Lock()
+_SCAN_STATE: dict[str, Any] = {
+    "running": False,
+    "phase": "idle",
+    "done": 0,
+    "total": 0,
+    "error": "",
+}
+
+
+def get_scan_progress() -> dict[str, Any]:
+    with _SCAN_LOCK:
+        return dict(_SCAN_STATE)
+
+
+def set_scan_progress(**kwargs: Any) -> None:
+    with _SCAN_LOCK:
+        _SCAN_STATE.update(kwargs)
+OTHER_ASSET_CATEGORIES = ("Morphs", "Skin/Texture", "AssetBundle", "Other/Preset", "Audio")
+
+VAR_NAME_RE = re.compile(r"^([^.]+)\.(.+?)\.(\d+)(?:\s*\(\d+\))?\.var$", re.IGNORECASE)
+VAR_REF_RE = re.compile(r'"([^"\/\\:]+?\.[^"\/\\:]+?\.(?:\d+|latest)):\/', re.IGNORECASE)
+IMAGE_EXTS = (".jpg", ".jpeg", ".png")
+LOOK_NAME_KEYWORDS = ("look", "[looks]", "appearance", "preset_")
+TOGGLEABLE_CATEGORIES = (
+    "Clothing",
+    "Hair",
+    "Morphs",
+    "Skin/Texture",
+    "AssetBundle",
+    "Look/Character",
+    "Other/Preset",
+    "Audio",
+)
+TEXTURE_MAP_HINTS = ("normal", "_n.", "_nm.", "_d.", "rough", "spec", "bump", "alpha", "mask", "metal", "gloss", "_ao.", "occlusion")
+
+
+def get_conn() -> sqlite3.Connection:
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    conn = sqlite3.connect(DB_PATH, timeout=30.0)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA synchronous=NORMAL;")
+    init_db(conn)
+    return conn
+
+
+def init_db(conn: sqlite3.Connection) -> None:
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS packages (
+            uid TEXT PRIMARY KEY,
+            creator TEXT NOT NULL,
+            pkg_name TEXT NOT NULL,
+            version INTEGER NOT NULL,
+            pkg_key TEXT NOT NULL,
+            location TEXT NOT NULL,
+            rel_path TEXT NOT NULL,
+            size_bytes INTEGER NOT NULL,
+            mtime REAL NOT NULL,
+            category TEXT NOT NULL,
+            scenes_json TEXT NOT NULL,
+            deps_json TEXT NOT NULL,
+            is_mounted INTEGER NOT NULL DEFAULT 0,
+            tag TEXT NOT NULL DEFAULT 'scene',
+            tag_locked INTEGER NOT NULL DEFAULT 0,
+            category_locked INTEGER NOT NULL DEFAULT 0,
+            thumb_entry TEXT,
+            is_favorite INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS idx_pkg_key ON packages(pkg_key);
+        CREATE INDEX IF NOT EXISTS idx_category ON packages(category);
+        CREATE INDEX IF NOT EXISTS idx_location ON packages(location);
+        CREATE INDEX IF NOT EXISTS idx_creator ON packages(creator);
+        CREATE INDEX IF NOT EXISTS idx_is_mounted ON packages(is_mounted);
+        """
+    )
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(packages)").fetchall()}
+    if "tag" not in cols:
+        conn.execute("ALTER TABLE packages ADD COLUMN tag TEXT NOT NULL DEFAULT 'scene'")
+    if "tag_locked" not in cols:
+        conn.execute("ALTER TABLE packages ADD COLUMN tag_locked INTEGER NOT NULL DEFAULT 0")
+    if "category_locked" not in cols:
+        conn.execute("ALTER TABLE packages ADD COLUMN category_locked INTEGER NOT NULL DEFAULT 0")
+    if "thumb_entry" not in cols:
+        conn.execute("ALTER TABLE packages ADD COLUMN thumb_entry TEXT")
+    if "is_favorite" not in cols:
+        conn.execute("ALTER TABLE packages ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_tag ON packages(tag)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_is_favorite ON packages(is_favorite)")
+    conn.commit()
+
+
+def parse_var_filename(filename: str) -> tuple[str, str, str, int, str]:
+    uid = filename[:-4] if filename.lower().endswith(".var") else filename
+    m = VAR_NAME_RE.match(filename)
+    if m:
+        creator = m.group(1)
+        pkg_name = m.group(2)
+        version = int(m.group(3))
+        pkg_key = f"{creator}.{pkg_name}".lower()
+        return uid, creator, pkg_name, version, pkg_key
+    parts = uid.split(".", 1)
+    if len(parts) == 2:
+        creator, rest = parts
+        pkg_key = f"{creator}.{rest}".lower()
+        return uid, creator, rest, 0, pkg_key
+    return uid, "Unknown", uid, 0, uid.lower()
+
+
+def _collect_deps(dep_dict: Any, out: set[str]) -> None:
+    if not isinstance(dep_dict, dict):
+        return
+    for k, v in dep_dict.items():
+        if isinstance(k, str) and "." in k:
+            out.add(k)
+        if isinstance(v, dict) and "dependencies" in v:
+            _collect_deps(v["dependencies"], out)
+
+
+def _find_profile_thumb(full_path: str) -> str | None:
+    # VaM commonly saves thumbnails as Preset_2b.vap.jpg or Preset_2b.jpg
+    stem, _ = os.path.splitext(full_path)
+    candidates = [full_path + ext for ext in IMAGE_EXTS] + [stem + ext for ext in IMAGE_EXTS]
+    for c in candidates:
+        if os.path.isfile(c):
+            return os.path.relpath(c, VAM_ROOT).replace("\\", "/")
+    return None
+
+
+_CACHE_LOCK = threading.Lock()
+_PROFILE_FILE_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_PROFILES_GRAPH_CACHE: tuple[Any, list[dict[str, Any]], list[str], dict[str, int]] | None = None
+
+
+def invalidate_profiles_cache() -> None:
+    global _PROFILES_GRAPH_CACHE
+    with _CACHE_LOCK:
+        _PROFILES_GRAPH_CACHE = None
+
+
+def _count_profile_files() -> int:
+    seen: set[str] = set()
+    for base in PROFILE_DIRS:
+        if not os.path.isdir(base):
+            continue
+        for dp, _, fns in os.walk(base):
+            for fn in fns:
+                if fn.lower().endswith((".vap", ".json")):
+                    seen.add(os.path.normcase(os.path.join(dp, fn)))
+    return len(seen)
+
+
+def _scan_raw_profile_files() -> list[dict[str, Any]]:
+    seen: set[str] = set()
+    items: list[dict[str, Any]] = []
+    with _CACHE_LOCK:
+        for base in PROFILE_DIRS:
+            if not os.path.isdir(base):
+                continue
+            for dp, _, fns in os.walk(base):
+                for fn in fns:
+                    if not fn.lower().endswith((".vap", ".json")):
+                        continue
+                    fp = os.path.join(dp, fn)
+                    nfp = os.path.normcase(fp)
+                    if nfp in seen:
+                        continue
+                    seen.add(nfp)
+                    try:
+                        st = os.stat(fp)
+                    except OSError:
+                        continue
+                    cached = _PROFILE_FILE_CACHE.get(nfp)
+                    if cached is not None and abs(cached[0] - st.st_mtime) < 1e-3:
+                        items.append(cached[1])
+                        continue
+                    try:
+                        with open(fp, "r", encoding="utf-8", errors="ignore") as f:
+                            txt = f.read()
+                    except Exception:
+                        continue
+                    ref_keys: set[str] = set()
+                    for m in VAR_REF_RE.finditer(txt):
+                        ref = m.group(1).strip()
+                        parts = ref.rsplit(".", 1)
+                        if len(parts) == 2 and "." in parts[0]:
+                            ref_keys.add(parts[0].lower())
+                    entry = {
+                        "rel_path": os.path.relpath(fp, VAM_ROOT).replace("\\", "/"),
+                        "name": os.path.splitext(fn)[0],
+                        "filename": fn,
+                        "mtime": st.st_mtime,
+                        "thumb_rel": _find_profile_thumb(fp),
+                        "ref_keys": ref_keys,
+                    }
+                    _PROFILE_FILE_CACHE[nfp] = (st.st_mtime, entry)
+                    items.append(entry)
+        # Evict deleted files
+        stale = [k for k in _PROFILE_FILE_CACHE if k not in seen]
+        for k in stale:
+            del _PROFILE_FILE_CACHE[k]
+    return items
+
+
+def _var_has_appearance(full_path: str) -> bool:
+    try:
+        with zipfile.ZipFile(full_path, "r") as z:
+            for n in z.namelist():
+                nl = n.lower()
+                if ("saves/person/appearance/" in nl or "custom/atom/person/appearance/" in nl) and nl.endswith(
+                    (".json", ".vap")
+                ):
+                    return True
+    except Exception:
+        pass
+    return False
+
+
+_TYPE_PERSON_RE = re.compile(rb'"type"\s*:\s*"Person"')
+_TYPE_ANIM_RE = re.compile(rb'"type"\s*:\s*"(?:AnimationPattern|AudioSource|UIButton|SubScene)"')
+_PLUGIN_MGR_RE = re.compile(rb'"id"\s*:\s*"PluginManager"[\s\S]{0,6000}')
+_MOTION_STEPS_RE = re.compile(rb'"id"\s*:\s*"MotionAnimationMaster"[\s\S]{0,500}?"(?:steps|frames)"\s*:\s*\[\s*\{')
+
+
+def _classify_scene_structural(zf: zipfile.ZipFile, scene_entry: str) -> str:
+    """Fast creator-agnostic structural classifier using byte regex (no full JSON parse)."""
+    try:
+        info = zf.getinfo(scene_entry)
+        # Huge scene JSONs (> 15 MB uncompressed) are full animated/story scenes, never simple static look cards
+        if info.file_size > 15 * 1024 * 1024:
+            return "scene"
+        raw = zf.read(info)
+        persons = len(_TYPE_PERSON_RE.findall(raw))
+        if persons != 1:
+            return "scene"
+        anim_atoms = len(_TYPE_ANIM_RE.findall(raw))
+        if anim_atoms > 2:
+            return "scene"
+        if _MOTION_STEPS_RE.search(raw):
+            return "scene"
+        for m in _PLUGIN_MGR_RE.finditer(raw):
+            chunk = m.group(0).lower()
+            if any(kw.encode("ascii") in chunk for kw in ANIM_PLUGIN_KEYWORDS):
+                return "scene"
+        return "character"
+    except Exception:
+        return "scene"
+
+
+def classify_tag(
+    creator: str,
+    pkg_name: str,
+    pkg_key: str,
+    has_appearance: bool,
+    profile_ref_keys: set[str],
+) -> str:
+    # Fallback helper when structural scene JSON is unavailable
+    pnl = pkg_name.lower()
+    if pkg_key in profile_ref_keys:
+        return "character"
+    if any(kw in pnl for kw in LOOK_NAME_KEYWORDS):
+        return "character"
+    if has_appearance:
+        return "character"
+    return "scene"
+
+
+def _pick_asset_thumb(names: list[str]) -> str | None:
+    stem_imgs: dict[str, str] = {}
+    item_stems: list[str] = []
+    jpg_candidates: list[str] = []
+    png_candidates: list[str] = []
+
+    for name in names:
+        norm = name.replace("\\", "/")
+        nl = norm.lower()
+        if nl.endswith(IMAGE_EXTS):
+            stem = os.path.splitext(norm)[0].lower()
+            if stem not in stem_imgs or nl.endswith((".jpg", ".jpeg")):
+                stem_imgs[stem] = norm
+            base = os.path.basename(nl)
+            if not any(h in base for h in TEXTURE_MAP_HINTS):
+                if nl.endswith((".jpg", ".jpeg")):
+                    jpg_candidates.append(norm)
+                else:
+                    png_candidates.append(norm)
+        elif nl.endswith((".vam", ".vap", ".json")) and (
+            nl.startswith("custom/clothing/")
+            or nl.startswith("custom/hair/")
+            or nl.startswith("custom/atom/person/appearance/")
+            or nl.startswith("saves/person/appearance/")
+            or nl.startswith("saves/scene/")
+        ):
+            item_stems.append(os.path.splitext(norm)[0].lower())
+            item_stems.append(norm.lower())  # also match file.vap.jpg
+
+    for st in sorted(item_stems):
+        if st in stem_imgs:
+            return stem_imgs[st]
+    if jpg_candidates:
+        return sorted(jpg_candidates)[0]
+    if png_candidates:
+        return sorted(png_candidates)[0]
+    return None
+
+
+def inspect_var(full_path: str, filename: str, profile_ref_keys: set[str] | None = None) -> tuple[str, str, str, str, str | None]:
+    uid, creator, pkg_name, _, pkg_key = parse_var_filename(filename)
+    creator_l = creator.lower()
+    cats: set[str] = set()
+    scenes: list[dict[str, Any]] = []
+    deps: set[str] = set()
+    has_appearance = False
+    thumb_entry: str | None = None
+
+    try:
+        with zipfile.ZipFile(full_path, "r") as z:
+            names = z.namelist()
+            scene_entries: list[str] = []
+            scene_images: dict[str, str] = {}
+            fallback_scene_imgs: list[str] = []
+
+            for name in names:
+                norm = name.replace("\\", "/")
+                nl = norm.lower()
+                if nl == "meta.json":
+                    try:
+                        meta = json.loads(z.read(name).decode("utf-8", errors="replace"))
+                        _collect_deps(meta.get("dependencies", {}), deps)
+                    except Exception:
+                        pass
+                elif nl.startswith("saves/scene/") and nl.endswith(".json"):
+                    if nl == "saves/scene/meshedvr/default.json":
+                        continue
+                    base_name = os.path.basename(norm)
+                    if base_name.startswith("."):
+                        continue
+                    cats.add("Scene")
+                    scene_entries.append(norm)
+                elif nl.startswith("saves/scene/") and nl.endswith(IMAGE_EXTS):
+                    stem = os.path.splitext(norm)[0].lower()
+                    scene_images[stem] = norm
+                    fallback_scene_imgs.append(norm)
+                elif (
+                    nl.startswith("saves/person/appearance/")
+                    or nl.startswith("custom/atom/person/appearance/")
+                ) and (nl.endswith(".json") or nl.endswith(".vap")):
+                    cats.add("Look/Character")
+                    has_appearance = True
+                elif nl.startswith("custom/clothing/"):
+                    cats.add("Clothing")
+                elif nl.startswith("custom/hair/"):
+                    cats.add("Hair")
+                elif nl.startswith("custom/atom/person/morphs/"):
+                    cats.add("Morphs")
+                elif nl.startswith("custom/scripts/") or nl.endswith(".cs") or nl.endswith(".cslist"):
+                    cats.add("Plugin/Script")
+                elif nl.startswith("custom/assets/") or nl.endswith(".assetbundle"):
+                    cats.add("AssetBundle")
+                elif nl.startswith("custom/atom/person/textures/") or nl.startswith("custom/atom/person/skin/"):
+                    cats.add("Skin/Texture")
+                elif nl.startswith("custom/sounds/"):
+                    cats.add("Audio")
+
+            fallback_img = sorted(fallback_scene_imgs)[0] if fallback_scene_imgs else None
+            for se in sorted(scene_entries):
+                stem = os.path.splitext(se)[0].lower()
+                thumb = scene_images.get(stem) or fallback_img
+                sname = os.path.splitext(os.path.basename(se))[0]
+                scenes.append({"path": se, "name": sname, "thumb": thumb})
+
+            thumb_entry = (scenes[0]["thumb"] if scenes and scenes[0].get("thumb") else None) or _pick_asset_thumb(names)
+            structural_tag = _classify_scene_structural(z, scenes[0]["path"]) if scenes else None
+
+    except Exception:
+        return "Corrupt", "[]", "[]", "scene", None
+
+    if creator_l in CORE_CREATORS:
+        category = "Core/Framework"
+    elif "Scene" in cats:
+        category = "Scene"
+    else:
+        category = "Other/Preset"
+        for prio in [
+            "Look/Character",
+            "Clothing",
+            "Hair",
+            "Plugin/Script",
+            "Morphs",
+            "AssetBundle",
+            "Skin/Texture",
+            "Audio",
+        ]:
+            if prio in cats:
+                category = prio
+                break
+
+    if category == "Look/Character":
+        tag = "character"
+    elif structural_tag is not None:
+        tag = structural_tag
+    else:
+        tag = classify_tag(creator, pkg_name, pkg_key, has_appearance, profile_ref_keys or set())
+    return category, json.dumps(scenes, ensure_ascii=False), json.dumps(sorted(deps), ensure_ascii=False), tag, thumb_entry
+
+
+def _walk_location(
+    base_dir: str, location: str, skip_dir_name: str | None = None
+) -> list[tuple[str, str, str, int, float, str]]:
+    found: list[tuple[str, str, str, int, float, str]] = []
+    if not os.path.isdir(base_dir):
+        return found
+    for dirpath, dirnames, filenames in os.walk(base_dir):
+        if skip_dir_name and os.path.normcase(dirpath) == os.path.normcase(base_dir):
+            dirnames[:] = [d for d in dirnames if d.lower() != skip_dir_name.lower()]
+        for fn in filenames:
+            if not fn.lower().endswith(".var"):
+                continue
+            fp = os.path.join(dirpath, fn)
+            try:
+                st = os.stat(fp)
+            except OSError:
+                continue
+            rel = os.path.relpath(fp, base_dir)
+            found.append((fp, fn, rel, st.st_size, st.st_mtime, location))
+    return found
+
+
+def sync_mounted_flags(conn: sqlite3.Connection) -> set[str]:
+    mounted_uids: set[str] = set()
+    if os.path.isdir(MOUNTED_DIR):
+        for fn in os.listdir(MOUNTED_DIR):
+            if fn.lower().endswith(".var"):
+                mounted_uids.add(fn[:-4])
+    conn.execute("UPDATE packages SET is_mounted = 0 WHERE is_mounted != 0")
+    if mounted_uids:
+        conn.executemany(
+            "UPDATE packages SET is_mounted = 1 WHERE uid = ?",
+            [(u,) for u in mounted_uids],
+        )
+    conn.commit()
+    return mounted_uids
+
+
+def scan_all(max_workers: int = 16) -> dict[str, Any]:
+    set_scan_progress(running=True, phase="walking", done=0, total=0, error="")
+    conn: sqlite3.Connection | None = None
+    try:
+        os.makedirs(VAULT_DIR, exist_ok=True)
+        os.makedirs(MOUNTED_DIR, exist_ok=True)
+
+        profile_ref_keys: set[str] = set()
+        for p in _scan_raw_profile_files():
+            profile_ref_keys.update(p["ref_keys"])
+
+        conn = get_conn()
+        existing = {}
+        for row in conn.execute(
+            "SELECT uid, location, rel_path, size_bytes, mtime, category, scenes_json, deps_json, tag, tag_locked, thumb_entry FROM packages"
+        ):
+            existing[row["uid"]] = row
+
+        all_files = _walk_location(ACTIVE_DIR, "active", skip_dir_name="_VaultMounted")
+        all_files.extend(_walk_location(VAULT_DIR, "vault"))
+
+        to_inspect: list[tuple[str, str, str, int, float, str, str, str, str, int, str]] = []
+        rows_to_upsert: list[tuple[Any, ...]] = []
+        seen_uids: set[str] = set()
+        reused = 0
+
+        for fp, fn, rel, sz, mtime, loc in all_files:
+            uid, creator, pkg_name, ver, pkg_key = parse_var_filename(fn)
+            if uid in seen_uids:
+                continue
+            seen_uids.add(uid)
+            old = existing.get(uid)
+            if (
+                old is not None
+                and old["rel_path"] == rel
+                and old["size_bytes"] == sz
+                and abs(old["mtime"] - mtime) < 1e-3
+                and old["location"] == loc
+            ):
+                reused += 1
+                continue
+            if (
+                old is not None
+                and old["size_bytes"] == sz
+                and abs(old["mtime"] - mtime) < 1e-3
+                and old["location"] != loc
+            ):
+                rows_to_upsert.append(
+                    (
+                        uid, creator, pkg_name, ver, pkg_key, loc, rel, sz, mtime,
+                        old["category"], old["scenes_json"], old["deps_json"], 0,
+                        old["tag"], old["tag_locked"], old["thumb_entry"],
+                    )
+                )
+                reused += 1
+                continue
+            to_inspect.append((fp, fn, rel, sz, mtime, loc, uid, creator, pkg_name, ver, pkg_key))
+
+        total_inspect = len(to_inspect)
+        set_scan_progress(phase="inspecting", done=0, total=total_inspect)
+        done_count = 0
+
+        if to_inspect:
+            def _worker(item: tuple[str, str, str, int, float, str, str, str, str, int, str]) -> tuple[Any, ...]:
+                nonlocal done_count
+                fp, fn, rel, sz, mtime, loc, uid, creator, pkg_name, ver, pkg_key = item
+                cat, scenes_json, deps_json, tag, thumb_entry = inspect_var(fp, fn, profile_ref_keys)
+                with _SCAN_LOCK:
+                    done_count += 1
+                    _SCAN_STATE["done"] = done_count
+                return (uid, creator, pkg_name, ver, pkg_key, loc, rel, sz, mtime, cat, scenes_json, deps_json, 0, tag, 0, thumb_entry)
+
+            with ThreadPoolExecutor(max_workers=max_workers) as ex:
+                rows_to_upsert.extend(ex.map(_worker, to_inspect))
+
+        set_scan_progress(phase="saving", done=total_inspect, total=total_inspect)
+
+        if rows_to_upsert:
+            conn.executemany(
+                """
+                INSERT INTO packages (
+                    uid, creator, pkg_name, version, pkg_key, location, rel_path,
+                    size_bytes, mtime, category, scenes_json, deps_json, is_mounted, tag, tag_locked, thumb_entry
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(uid) DO UPDATE SET
+                    creator=excluded.creator,
+                    pkg_name=excluded.pkg_name,
+                    version=excluded.version,
+                    pkg_key=excluded.pkg_key,
+                    location=excluded.location,
+                    rel_path=excluded.rel_path,
+                    size_bytes=excluded.size_bytes,
+                    mtime=excluded.mtime,
+                    category=CASE WHEN packages.category_locked = 1 THEN packages.category ELSE excluded.category END,
+                    scenes_json=excluded.scenes_json,
+                    deps_json=excluded.deps_json,
+                    thumb_entry=excluded.thumb_entry,
+                    tag=CASE WHEN packages.tag_locked = 1 THEN packages.tag ELSE excluded.tag END
+                """,
+                rows_to_upsert,
+            )
+
+        stale_uids = set(existing.keys()) - seen_uids
+        if stale_uids:
+            conn.executemany("DELETE FROM packages WHERE uid = ?", [(u,) for u in stale_uids])
+
+        conn.commit()
+        sync_mounted_flags(conn)
+        invalidate_profiles_cache()
+        set_scan_progress(running=False, phase="idle", done=total_inspect, total=total_inspect, error="")
+        stats = get_stats(conn)
+        stats["inspected"] = total_inspect
+        stats["reused"] = reused
+        stats["removed_stale"] = len(stale_uids)
+        return stats
+    except Exception as e:
+        set_scan_progress(running=False, phase="error", error=str(e))
+        raise
+    finally:
+        if conn is not None:
+            conn.close()
+
+
+def refresh_tags(max_workers: int = 16) -> dict[str, Any]:
+    conn = get_conn()
+    rows = conn.execute(
+        "SELECT uid, creator, pkg_name, pkg_key, category, location, rel_path, scenes_json FROM packages WHERE tag_locked = 0 AND category IN ('Scene', 'Look/Character')"
+    ).fetchall()
+
+    def _worker(r: sqlite3.Row) -> tuple[str, str]:
+        if r["category"] == "Look/Character":
+            return ("character", r["uid"])
+        base = VAULT_DIR if r["location"] == "vault" else ACTIVE_DIR
+        fp = os.path.join(base, r["rel_path"])
+        try:
+            scenes = json.loads(r["scenes_json"])
+        except Exception:
+            scenes = []
+        if not scenes:
+            return ("scene", r["uid"])
+        try:
+            with zipfile.ZipFile(fp, "r") as z:
+                new_tag = _classify_scene_structural(z, scenes[0]["path"])
+                return (new_tag, r["uid"])
+        except Exception:
+            return ("scene", r["uid"])
+
+    with ThreadPoolExecutor(max_workers=max_workers) as ex:
+        updates = list(ex.map(_worker, rows))
+
+    if updates:
+        conn.executemany("UPDATE packages SET tag = ? WHERE uid = ?", updates)
+        conn.commit()
+
+    stats = get_stats(conn)
+    conn.close()
+    char_cnt = sum(1 for t, _ in updates if t == "character")
+    scene_cnt = sum(1 for t, _ in updates if t == "scene")
+    return {
+        "updated_rows": len(updates),
+        "tagged_character": char_cnt,
+        "tagged_scene": scene_cnt,
+        "stats": stats,
+    }
+
+
+def toggle_favorite(uid: str) -> dict[str, Any]:
+    conn = get_conn()
+    row = conn.execute("SELECT is_favorite FROM packages WHERE uid = ?", (uid,)).fetchone()
+    if row is None:
+        conn.close()
+        raise ValueError(f"Package not found: {uid}")
+    new_val = 0 if row["is_favorite"] else 1
+    conn.execute("UPDATE packages SET is_favorite = ? WHERE uid = ?", (new_val, uid))
+    conn.commit()
+    stats = get_stats(conn)
+    conn.close()
+    return {"uid": uid, "is_favorite": bool(new_val), "stats": stats}
+
+
+def get_package_deps_detail(uid: str) -> dict[str, Any]:
+    conn = get_conn()
+    all_rows = {
+        r["uid"]: r
+        for r in conn.execute("SELECT uid, pkg_key, version, location, is_mounted, size_bytes, deps_json FROM packages")
+    }
+    conn.close()
+    if uid not in all_rows:
+        raise ValueError(f"Package not found: {uid}")
+
+    by_key: dict[str, list[sqlite3.Row]] = {}
+    for r in all_rows.values():
+        by_key.setdefault(r["pkg_key"], []).append(r)
+    for k in by_key:
+        by_key[k].sort(key=lambda x: x["version"], reverse=True)
+
+    active_deps: set[str] = set()
+    vault_mounted: set[str] = set()
+    vault_unmounted: set[str] = set()
+    missing: set[str] = set()
+    older: dict[str, int] = {}
+
+    visited: set[str] = set()
+    q: deque[str] = deque([uid])
+    while q:
+        u = q.popleft()
+        if u in visited or u not in all_rows:
+            continue
+        visited.add(u)
+        try:
+            deps = json.loads(all_rows[u]["deps_json"])
+        except Exception:
+            deps = []
+        for d in deps:
+            parts = d.rsplit(".", 1)
+            if len(parts) != 2 or "." not in parts[0]:
+                continue
+            pk, ver_str = parts[0].lower(), parts[1]
+            cands = by_key.get(pk)
+            if not cands:
+                missing.add(d)
+                continue
+            best = cands[0]
+            if ver_str.isdigit() and best["version"] < int(ver_str):
+                older[d] = best["version"]
+            if best["location"] == "active":
+                active_deps.add(best["uid"])
+            elif best["is_mounted"]:
+                vault_mounted.add(best["uid"])
+            else:
+                vault_unmounted.add(best["uid"])
+            if best["uid"] not in visited:
+                q.append(best["uid"])
+
+    lookup_uids = sorted(missing | set(older.keys()))
+    hub_info = lookup_hub_packages(lookup_uids) if lookup_uids else {}
+
+    missing_list = []
+    for d in sorted(missing):
+        hi = hub_info.get(d, {})
+        missing_list.append({
+            "dep": d,
+            "on_hub": hi.get("on_hub"),
+            "hub_url": hi.get("hub_url", _google_search_url(d)),
+            "download_url": hi.get("download_url"),
+            "hub_size_mb": hi.get("hub_size_mb"),
+        })
+
+    older_list = []
+    for d, lmax in sorted(older.items()):
+        hi = hub_info.get(d, {})
+        older_list.append({
+            "dep": d,
+            "local_max": lmax,
+            "on_hub": hi.get("on_hub"),
+            "hub_url": hi.get("hub_url", _google_search_url(d)),
+            "download_url": hi.get("download_url"),
+            "hub_size_mb": hi.get("hub_size_mb"),
+        })
+
+    return {
+        "uid": uid,
+        "active": sorted(active_deps),
+        "vault_mounted": sorted(vault_mounted),
+        "vault_unmounted": sorted(vault_unmounted),
+        "missing": missing_list,
+        "older": older_list,
+    }
+
+
+def get_profile_deps_detail(rel_path: str) -> dict[str, Any]:
+    norm = rel_path.replace("/", os.sep).replace("\\", os.sep)
+    full = os.path.realpath(os.path.join(VAM_ROOT, norm))
+    valid_path = False
+    for base in PROFILE_DIRS:
+        base_real = os.path.realpath(base)
+        try:
+            if (
+                os.path.commonpath([base_real, full]) == base_real
+                and os.path.isfile(full)
+                and full.lower().endswith((".vap", ".json"))
+            ):
+                valid_path = True
+                break
+        except ValueError:
+            continue
+    if not valid_path:
+        raise ValueError(f"Profile not found: {rel_path}")
+
+    with open(full, "r", encoding="utf-8", errors="ignore") as f:
+        txt = f.read()
+
+    direct_refs: set[str] = set()
+    for m in VAR_REF_RE.finditer(txt):
+        ref = m.group(1).strip()
+        parts = ref.rsplit(".", 1)
+        if len(parts) == 2 and "." in parts[0]:
+            direct_refs.add(ref)
+
+    conn = get_conn()
+    all_rows = {
+        r["uid"]: r
+        for r in conn.execute("SELECT uid, pkg_key, version, location, is_mounted, size_bytes, deps_json FROM packages")
+    }
+    conn.close()
+
+    by_key: dict[str, list[sqlite3.Row]] = {}
+    for r in all_rows.values():
+        by_key.setdefault(r["pkg_key"], []).append(r)
+    for k in by_key:
+        by_key[k].sort(key=lambda x: x["version"], reverse=True)
+
+    active_deps: set[str] = set()
+    vault_mounted: set[str] = set()
+    vault_unmounted: set[str] = set()
+    missing: set[str] = set()
+    older: dict[str, int] = {}
+
+    visited: set[str] = set()
+    q: deque[str] = deque()
+
+    def _record_ref(dep_str: str) -> None:
+        parts = dep_str.rsplit(".", 1)
+        if len(parts) != 2 or "." not in parts[0]:
+            return
+        pk, ver_str = parts[0].lower(), parts[1]
+        cands = by_key.get(pk)
+        if not cands:
+            missing.add(dep_str)
+            return
+        best = cands[0]
+        if ver_str.isdigit() and best["version"] < int(ver_str):
+            older[dep_str] = best["version"]
+        if best["location"] == "active":
+            active_deps.add(best["uid"])
+        elif best["is_mounted"]:
+            vault_mounted.add(best["uid"])
+        else:
+            vault_unmounted.add(best["uid"])
+        if best["uid"] not in visited:
+            q.append(best["uid"])
+
+    for d in sorted(direct_refs):
+        _record_ref(d)
+
+    while q:
+        u = q.popleft()
+        if u in visited or u not in all_rows:
+            continue
+        visited.add(u)
+        try:
+            deps = json.loads(all_rows[u]["deps_json"])
+        except Exception:
+            deps = []
+        for d in deps:
+            _record_ref(d)
+
+    lookup_uids = sorted(missing | set(older.keys()))
+    hub_info = lookup_hub_packages(lookup_uids) if lookup_uids else {}
+
+    missing_list = []
+    for d in sorted(missing):
+        hi = hub_info.get(d, {})
+        missing_list.append({
+            "dep": d,
+            "on_hub": hi.get("on_hub"),
+            "hub_url": hi.get("hub_url", _google_search_url(d)),
+            "download_url": hi.get("download_url"),
+            "hub_size_mb": hi.get("hub_size_mb"),
+        })
+
+    older_list = []
+    for d, lmax in sorted(older.items()):
+        hi = hub_info.get(d, {})
+        older_list.append({
+            "dep": d,
+            "local_max": lmax,
+            "on_hub": hi.get("on_hub"),
+            "hub_url": hi.get("hub_url", _google_search_url(d)),
+            "download_url": hi.get("download_url"),
+            "hub_size_mb": hi.get("hub_size_mb"),
+        })
+
+    return {
+        "rel_path": os.path.relpath(full, VAM_ROOT).replace("\\", "/"),
+        "name": os.path.splitext(os.path.basename(full))[0],
+        "direct_count": len(direct_refs),
+        "active": sorted(active_deps),
+        "vault_mounted": sorted(vault_mounted),
+        "vault_unmounted": sorted(vault_unmounted),
+        "missing": missing_list,
+        "older": older_list,
+    }
+
+
+def scan_maintenance() -> dict[str, Any]:
+    groups: dict[str, list[dict[str, Any]]] = {}
+    corrupt_files: list[dict[str, Any]] = []
+
+    for base, loc in ((ACTIVE_DIR, "active"), (VAULT_DIR, "vault")):
+        if not os.path.isdir(base):
+            continue
+        for fp, fn, rel, sz, mtime, _ in _walk_location(base, loc, skip_dir_name="_VaultMounted"):
+            uid, creator, pkg_name, ver, pkg_key = parse_var_filename(fn)
+            if sz == 0:
+                corrupt_files.append({"uid": uid, "filename": fn, "location": loc, "rel_path": rel, "full_path": fp, "size_mb": 0.0, "reason": "0-byte empty file"})
+                continue
+            groups.setdefault(pkg_key, []).append({
+                "uid": uid,
+                "filename": fn,
+                "location": loc,
+                "rel_path": rel,
+                "full_path": fp,
+                "version": ver,
+                "size_bytes": sz,
+                "mtime": mtime,
+                "is_copy": bool(re.search(r"\(\d+\)\.var$", fn)),
+            })
+
+    old_versions: list[dict[str, Any]] = []
+    for pkg_key, items in groups.items():
+        if len(items) <= 1:
+            continue
+        items.sort(key=lambda x: (-x["version"], x["is_copy"], -x["mtime"]))
+        keep = items[0]
+        for old in items[1:]:
+            old_versions.append({
+                "uid": old["uid"],
+                "filename": old["filename"],
+                "location": old["location"],
+                "rel_path": old["rel_path"],
+                "full_path": old["full_path"],
+                "version": old["version"],
+                "kept_uid": keep["uid"],
+                "size_mb": round(old["size_bytes"] / (1024 ** 2), 2),
+                "size_bytes": old["size_bytes"],
+            })
+
+    # Include known corrupt packages from DB
+    conn = get_conn()
+    db_corrupt = conn.execute("SELECT uid, location, rel_path, size_bytes FROM packages WHERE category = 'Corrupt'").fetchall()
+    conn.close()
+    seen_corrupt = {c["full_path"].lower() for c in corrupt_files}
+    for r in db_corrupt:
+        base = VAULT_DIR if r["location"] == "vault" else ACTIVE_DIR
+        fp = os.path.join(base, r["rel_path"])
+        if os.path.exists(fp) and fp.lower() not in seen_corrupt:
+            corrupt_files.append({
+                "uid": r["uid"],
+                "filename": os.path.basename(fp),
+                "location": r["location"],
+                "rel_path": r["rel_path"],
+                "full_path": fp,
+                "size_mb": round(r["size_bytes"] / (1024 ** 2), 2),
+                "reason": "Unreadable/corrupt zip archive",
+            })
+
+    old_versions.sort(key=lambda x: -x["size_bytes"])
+    reclaim_gb = round(sum(x["size_bytes"] for x in old_versions) / (1024 ** 3), 2)
+    return {
+        "old_count": len(old_versions),
+        "reclaim_gb": reclaim_gb,
+        "old_versions": old_versions,
+        "corrupt_count": len(corrupt_files),
+        "corrupt_files": corrupt_files,
+    }
+
+
+def clean_old_versions() -> dict[str, Any]:
+    scan = scan_maintenance()
+    removed = 0
+    reclaimed_bytes = 0
+    errors: list[str] = []
+    for item in scan["old_versions"]:
+        fp = item["full_path"]
+        mp = os.path.join(MOUNTED_DIR, item["filename"])
+        if os.path.exists(mp):
+            try:
+                os.unlink(mp)
+            except OSError:
+                pass
+        if os.path.exists(fp):
+            if _send_to_recycle_bin(fp):
+                removed += 1
+                reclaimed_bytes += item["size_bytes"]
+                dep = fp + ".depend.txt"
+                if os.path.exists(dep):
+                    _send_to_recycle_bin(dep)
+            else:
+                errors.append(f"Failed to recycle: {item['filename']}")
+    stats = scan_all()
+    return {"ok": True, "removed": removed, "reclaimed_gb": round(reclaimed_bytes / (1024 ** 3), 2), "errors": errors, "stats": stats}
+
+
+def clean_corrupt_files() -> dict[str, Any]:
+    scan = scan_maintenance()
+    removed = 0
+    errors: list[str] = []
+    for item in scan["corrupt_files"]:
+        fp = item["full_path"]
+        if os.path.exists(fp):
+            if _send_to_recycle_bin(fp):
+                removed += 1
+            else:
+                errors.append(f"Failed to recycle: {item['filename']}")
+    stats = scan_all()
+    return {"ok": True, "removed": removed, "errors": errors, "stats": stats}
+
+
+def refresh_thumbs(max_workers: int = 16) -> dict[str, Any]:
+    conn = get_conn()
+    rows = conn.execute(
+        """
+        SELECT uid, location, rel_path, category
+        FROM packages
+        WHERE category IN ('Clothing', 'Hair', 'Look/Character')
+          AND (thumb_entry IS NULL OR thumb_entry = '')
+        """
+    ).fetchall()
+
+    def _worker(r: sqlite3.Row) -> tuple[str | None, str]:
+        base = VAULT_DIR if r["location"] == "vault" else ACTIVE_DIR
+        fp = os.path.join(base, r["rel_path"])
+        try:
+            with zipfile.ZipFile(fp, "r") as z:
+                th = _pick_asset_thumb(z.namelist())
+                return (th, r["uid"])
+        except Exception:
+            return (None, r["uid"])
+
+    with ThreadPoolExecutor(max_workers=max_workers) as ex:
+        results = list(ex.map(_worker, rows))
+
+    updates = [(th, uid) for th, uid in results if th]
+    if updates:
+        conn.executemany("UPDATE packages SET thumb_entry = ? WHERE uid = ?", updates)
+        conn.commit()
+    conn.close()
+    return {
+        "checked": len(rows),
+        "found_thumbs": len(updates),
+    }
+
+
+def move_category(category: str, target_location: str) -> dict[str, Any]:
+    if category not in TOGGLEABLE_CATEGORIES:
+        raise ValueError(f"Unsupported category: {category}")
+    if target_location not in ("active", "vault"):
+        raise ValueError(f"Invalid target_location: {target_location}")
+
+    src_loc = "vault" if target_location == "active" else "active"
+    src_base = VAULT_DIR if src_loc == "vault" else ACTIVE_DIR
+    dst_base = ACTIVE_DIR if target_location == "active" else VAULT_DIR
+    os.makedirs(dst_base, exist_ok=True)
+
+    conn = get_conn()
+    rows = conn.execute(
+        "SELECT uid, rel_path, size_bytes, is_mounted FROM packages WHERE category = ? AND location = ?",
+        (category, src_loc),
+    ).fetchall()
+
+    moved = 0
+    moved_bytes = 0
+    unmounted = 0
+    skipped: list[str] = []
+    errors: list[str] = []
+    updates: list[tuple[str]] = []
+
+    for row in rows:
+        uid = row["uid"]
+        rel = row["rel_path"]
+        src = os.path.join(src_base, rel)
+        dst = os.path.join(dst_base, rel)
+        if not os.path.exists(src):
+            skipped.append(f"{uid} (source missing)")
+            continue
+        if os.path.exists(dst):
+            skipped.append(f"{uid} (dest exists)")
+            continue
+
+        # Safely unlink mounted hardlink first when moving vault -> active
+        if target_location == "active":
+            mounted_path = os.path.join(MOUNTED_DIR, os.path.basename(rel))
+            if os.path.exists(mounted_path):
+                try:
+                    st = os.stat(mounted_path)
+                    if st.st_nlink >= 2 and os.path.samefile(mounted_path, src):
+                        os.unlink(mounted_path)
+                        unmounted += 1
+                    else:
+                        skipped.append(f"{uid} (unsafe file in _VaultMounted)")
+                        continue
+                except Exception as e:
+                    errors.append(f"{uid} (unmount): {e}")
+                    continue
+
+        try:
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.move(src, dst)
+            moved += 1
+            moved_bytes += row["size_bytes"]
+            updates.append((uid,))
+        except Exception as e:
+            errors.append(f"{uid}: {e}")
+
+    if updates:
+        if target_location == "active":
+            conn.executemany("UPDATE packages SET location = 'active', is_mounted = 0 WHERE uid = ?", updates)
+        else:
+            conn.executemany("UPDATE packages SET location = 'vault', is_mounted = 0 WHERE uid = ?", updates)
+        conn.commit()
+        invalidate_profiles_cache()
+
+    stats = get_stats(conn)
+    conn.close()
+    return {
+        "ok": True,
+        "category": category,
+        "target_location": target_location,
+        "moved": moved,
+        "moved_gb": round(moved_bytes / (1024 ** 3), 2),
+        "unmounted": unmounted,
+        "skipped_count": len(skipped),
+        "skipped_sample": skipped[:10],
+        "errors_count": len(errors),
+        "errors_sample": errors[:10],
+        "stats": stats,
+    }
+
+
+def set_package_tag(uid: str, tag: str) -> dict[str, Any]:
+    if tag not in ("scene", "character"):
+        raise ValueError(f"Invalid tag: {tag}")
+    conn = get_conn()
+    cur = conn.execute("UPDATE packages SET tag = ?, tag_locked = 1 WHERE uid = ?", (tag, uid))
+    conn.commit()
+    if cur.rowcount == 0:
+        conn.close()
+        raise ValueError(f"Package not found: {uid}")
+    stats = get_stats(conn)
+    conn.close()
+    return {"uid": uid, "tag": tag, "stats": stats}
+
+
+VALID_RECAT_TARGETS = (
+    "scene",
+    "character",
+    "Clothing",
+    "Hair",
+    "Morphs",
+    "Skin/Texture",
+    "AssetBundle",
+    "Other/Preset",
+    "Audio",
+    "Plugin/Script",
+)
+
+
+def set_packages_category(
+    target: str,
+    uids: list[str] | None = None,
+    creator: str = "",
+    only_current_tab: bool = False,
+    source_tab: str = "",
+    source_subcat: str = "",
+) -> dict[str, Any]:
+    if target not in VALID_RECAT_TARGETS:
+        raise ValueError(f"Invalid target category: {target}")
+
+    clean_uids = [str(u).strip() for u in (uids or []) if str(u).strip()]
+    clean_creator = (creator or "").strip()
+
+    conn = get_conn()
+    if clean_uids:
+        placeholders = ",".join("?" for _ in clean_uids)
+        rows = conn.execute(
+            f"SELECT uid, scenes_json FROM packages WHERE uid IN ({placeholders})",
+            clean_uids,
+        ).fetchall()
+    elif clean_creator:
+        where = ["location = 'vault'", "LOWER(creator) = LOWER(?)"]
+        params: list[Any] = [clean_creator]
+        if only_current_tab:
+            st = (source_tab or "all").strip().lower()
+            sc = (source_subcat or "").strip()
+            if st == "scene":
+                where.extend(["category = 'Scene'", "tag = 'scene'"])
+            elif st == "character":
+                where.append("((category = 'Scene' AND tag = 'character') OR category = 'Look/Character')")
+            elif st == "clothing":
+                where.append("category = 'Clothing'")
+            elif st == "hair":
+                where.append("category = 'Hair'")
+            elif st == "assets":
+                if sc in OTHER_ASSET_CATEGORIES:
+                    where.append("category = ?")
+                    params.append(sc)
+                else:
+                    where.append("category IN ('Morphs','Skin/Texture','AssetBundle','Other/Preset','Audio')")
+            elif st == "favorites":
+                where.append("is_favorite = 1")
+            else:
+                where.append("category IN ('Scene', 'Look/Character')")
+        rows = conn.execute(
+            f"SELECT uid, scenes_json FROM packages WHERE {' AND '.join(where)}",
+            params,
+        ).fetchall()
+    else:
+        conn.close()
+        raise ValueError("Must provide uids or creator")
+
+    updates: list[tuple[str, str, int, str]] = []
+    for r in rows:
+        if target == "scene":
+            updates.append(("Scene", "scene", 1, r["uid"]))
+        elif target == "character":
+            try:
+                scenes = json.loads(r["scenes_json"] or "[]")
+            except Exception:
+                scenes = []
+            new_cat = "Scene" if scenes else "Look/Character"
+            updates.append((new_cat, "character", 1, r["uid"]))
+        else:
+            updates.append((target, "scene", 0, r["uid"]))
+
+    if updates:
+        conn.executemany(
+            "UPDATE packages SET category = ?, tag = ?, tag_locked = ?, category_locked = 1 WHERE uid = ?",
+            updates,
+        )
+        conn.commit()
+        invalidate_profiles_cache()
+
+    stats = get_stats(conn)
+    conn.close()
+    return {"updated": len(updates), "target": target, "stats": stats}
+
+
+def vault_scenes() -> dict[str, Any]:
+    os.makedirs(VAULT_DIR, exist_ok=True)
+    conn = get_conn()
+    rows = conn.execute(
+        "SELECT uid, rel_path, size_bytes FROM packages WHERE location = 'active' AND category = 'Scene'"
+    ).fetchall()
+
+    moved = 0
+    moved_bytes = 0
+    skipped: list[str] = []
+    errors: list[str] = []
+    updates: list[tuple[str]] = []
+
+    for row in rows:
+        uid = row["uid"]
+        rel = row["rel_path"]
+        src = os.path.join(ACTIVE_DIR, rel)
+        dst = os.path.join(VAULT_DIR, rel)
+        if not os.path.exists(src):
+            skipped.append(f"{uid} (source missing)")
+            continue
+        if os.path.exists(dst):
+            skipped.append(f"{uid} (dest already exists)")
+            continue
+        try:
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.move(src, dst)
+            moved += 1
+            moved_bytes += row["size_bytes"]
+            updates.append((uid,))
+        except Exception as e:
+            errors.append(f"{uid}: {e}")
+
+    if updates:
+        conn.executemany("UPDATE packages SET location = 'vault' WHERE uid = ?", updates)
+        conn.commit()
+        invalidate_profiles_cache()
+
+    stats = get_stats(conn)
+    conn.close()
+    return {
+        "moved": moved,
+        "moved_gb": round(moved_bytes / (1024 ** 3), 2),
+        "skipped_count": len(skipped),
+        "skipped_sample": skipped[:10],
+        "errors_count": len(errors),
+        "errors_sample": errors[:10],
+        "stats": stats,
+    }
+
+
+def vault_all_assets() -> dict[str, Any]:
+    os.makedirs(VAULT_DIR, exist_ok=True)
+    conn = get_conn()
+    rows = conn.execute(
+        """
+        SELECT uid, rel_path, size_bytes, category
+        FROM packages
+        WHERE location = 'active'
+          AND category NOT IN ('Core/Framework', 'Plugin/Script', 'Corrupt')
+        """
+    ).fetchall()
+
+    moved = 0
+    moved_bytes = 0
+    skipped: list[str] = []
+    errors: list[str] = []
+    updates: list[tuple[str, str]] = []
+
+    for row in rows:
+        uid = row["uid"]
+        rel = row["rel_path"]
+        src = os.path.join(ACTIVE_DIR, rel)
+        dst = os.path.join(VAULT_DIR, rel)
+        if not os.path.exists(src):
+            skipped.append(f"{uid} (source missing)")
+            continue
+        if os.path.exists(dst):
+            skipped.append(f"{uid} (dest already exists)")
+            continue
+        try:
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.move(src, dst)
+            moved += 1
+            moved_bytes += row["size_bytes"]
+            if row["category"] == "Look/Character":
+                updates.append(("character", uid))
+            else:
+                updates.append((None, uid))
+        except Exception as e:
+            errors.append(f"{uid}: {e}")
+
+    if updates:
+        char_uids = [(u,) for t, u in updates if t == "character"]
+        other_uids = [(u,) for t, u in updates if t is None]
+        if char_uids:
+            conn.executemany("UPDATE packages SET location = 'vault', tag = 'character' WHERE uid = ?", char_uids)
+        if other_uids:
+            conn.executemany("UPDATE packages SET location = 'vault' WHERE uid = ?", other_uids)
+        conn.commit()
+        invalidate_profiles_cache()
+
+    stats = get_stats(conn)
+    conn.close()
+    return {
+        "moved": moved,
+        "moved_gb": round(moved_bytes / (1024 ** 3), 2),
+        "skipped_count": len(skipped),
+        "skipped_sample": skipped[:10],
+        "errors_count": len(errors),
+        "errors_sample": errors[:10],
+        "stats": stats,
+    }
+
+
+def _resolve_dep_row(conn: sqlite3.Connection, dep_uid: str, cache: dict[str, list[sqlite3.Row]]) -> sqlite3.Row | None:
+    parts = dep_uid.rsplit(".", 1)
+    if len(parts) != 2 or "." not in parts[0]:
+        return None
+    cp, ver_str = parts[0], parts[1]
+    pkg_key = cp.lower()
+    if pkg_key not in cache:
+        cache[pkg_key] = conn.execute(
+            "SELECT uid, version, location, rel_path, deps_json, is_mounted FROM packages WHERE pkg_key = ? ORDER BY version DESC",
+            (pkg_key,),
+        ).fetchall()
+    candidates = cache[pkg_key]
+    if not candidates:
+        return None
+    if ver_str.isdigit():
+        req = int(ver_str)
+        for c in candidates:
+            if c["version"] == req:
+                return c
+        ge = [c for c in candidates if c["version"] >= req]
+        if ge:
+            return ge[-1]
+    return candidates[0]
+
+
+def mount_package(uid: str, conn: sqlite3.Connection | None = None) -> dict[str, Any]:
+    os.makedirs(MOUNTED_DIR, exist_ok=True)
+    own_conn = conn is None
+    if own_conn:
+        conn = get_conn()
+    root_row = conn.execute(
+        "SELECT uid, version, location, rel_path, deps_json, is_mounted FROM packages WHERE uid = ?",
+        (uid,),
+    ).fetchone()
+    if root_row is None:
+        if own_conn:
+            conn.close()
+        raise ValueError(f"Package not found in index: {uid}")
+
+    pkg_cache: dict[str, list[sqlite3.Row]] = {}
+    visited_uids: set[str] = set()
+    queue: deque[sqlite3.Row] = deque([root_row])
+    mounted_now: list[str] = []
+    already_mounted: list[str] = []
+    active_deps: list[str] = []
+    missing_deps: list[str] = []
+    mark_mounted: list[tuple[str]] = []
+
+    while queue:
+        row = queue.popleft()
+        cur_uid = row["uid"]
+        if cur_uid in visited_uids:
+            continue
+        visited_uids.add(cur_uid)
+
+        if row["location"] == "vault":
+            src = os.path.join(VAULT_DIR, row["rel_path"])
+            dst = os.path.join(MOUNTED_DIR, os.path.basename(row["rel_path"]))
+            if not os.path.exists(src):
+                missing_deps.append(cur_uid)
+            elif os.path.exists(dst):
+                already_mounted.append(cur_uid)
+                mark_mounted.append((cur_uid,))
+            else:
+                os.link(src, dst)
+                mounted_now.append(cur_uid)
+                mark_mounted.append((cur_uid,))
+        else:
+            if cur_uid != uid:
+                active_deps.append(cur_uid)
+
+        try:
+            deps = json.loads(row["deps_json"])
+        except Exception:
+            deps = []
+        for dep_uid in deps:
+            dep_row = _resolve_dep_row(conn, dep_uid, pkg_cache)
+            if dep_row is None:
+                if dep_uid not in missing_deps:
+                    missing_deps.append(dep_uid)
+            elif dep_row["uid"] not in visited_uids:
+                queue.append(dep_row)
+
+    if mark_mounted:
+        conn.executemany("UPDATE packages SET is_mounted = 1 WHERE uid = ?", mark_mounted)
+        conn.commit()
+    if own_conn:
+        conn.close()
+    return {
+        "uid": uid,
+        "mounted_now": mounted_now,
+        "already_mounted": already_mounted,
+        "active_deps_count": len(active_deps),
+        "missing_deps": sorted(set(missing_deps)),
+    }
+
+
+def list_saved_profiles() -> dict[str, Any]:
+    global _PROFILES_GRAPH_CACHE
+    raw_profiles = _scan_raw_profile_files()
+    profile_sig = tuple(sorted((p["rel_path"], p["mtime"]) for p in raw_profiles))
+
+    conn = get_conn()
+    pkg_count, vault_count = conn.execute(
+        "SELECT COUNT(*), COALESCE(SUM(CASE WHEN location = 'vault' THEN 1 ELSE 0 END), 0) FROM packages"
+    ).fetchone()
+    mounted_uids = {
+        r["uid"] for r in conn.execute("SELECT uid FROM packages WHERE is_mounted = 1")
+    }
+    signature = (profile_sig, pkg_count, vault_count)
+
+    with _CACHE_LOCK:
+        cached = _PROFILES_GRAPH_CACHE if (_PROFILES_GRAPH_CACHE is not None and _PROFILES_GRAPH_CACHE[0] == signature) else None
+
+    if cached is not None:
+        conn.close()
+        _, cached_profiles, all_vault_uids, size_map = cached
+    else:
+        all_rows = {
+            r["uid"]: r
+            for r in conn.execute("SELECT uid, pkg_key, version, location, size_bytes, deps_json FROM packages")
+        }
+        conn.close()
+
+        by_key: dict[str, list[sqlite3.Row]] = {}
+        for r in all_rows.values():
+            by_key.setdefault(r["pkg_key"], []).append(r)
+        for k in by_key:
+            by_key[k].sort(key=lambda x: x["version"], reverse=True)
+
+        trans_cache: dict[str, set[str]] = {}
+
+        def get_transitive_vault(seed_uid: str) -> set[str]:
+            if seed_uid in trans_cache:
+                return trans_cache[seed_uid]
+            needed: set[str] = set()
+            q: deque[str] = deque([seed_uid])
+            visited: set[str] = set()
+            while q:
+                u = q.popleft()
+                if u in visited or u not in all_rows:
+                    continue
+                visited.add(u)
+                row = all_rows[u]
+                if row["location"] == "vault":
+                    needed.add(u)
+                try:
+                    deps = json.loads(row["deps_json"])
+                except Exception:
+                    deps = []
+                for d in deps:
+                    parts = d.rsplit(".", 1)
+                    if len(parts) == 2 and parts[0].lower() in by_key:
+                        q.append(by_key[parts[0].lower()][0]["uid"])
+            trans_cache[seed_uid] = needed
+            return needed
+
+        cached_profiles = []
+        all_vault_set: set[str] = set()
+        for p in raw_profiles:
+            direct_vault_uids: list[str] = []
+            seen_direct: set[str] = set()
+            for pk in p["ref_keys"]:
+                cands = by_key.get(pk)
+                if not cands:
+                    continue
+                for c in cands:
+                    if c["location"] == "vault" and c["uid"] not in seen_direct:
+                        seen_direct.add(c["uid"])
+                        direct_vault_uids.append(c["uid"])
+                        break
+
+            trans_vault: set[str] = set()
+            for u in direct_vault_uids:
+                trans_vault.update(get_transitive_vault(u))
+            all_vault_set.update(trans_vault)
+
+            cached_profiles.append(
+                {
+                    "rel_path": p["rel_path"],
+                    "name": p["name"],
+                    "filename": p["filename"],
+                    "mtime": p["mtime"],
+                    "thumb_rel": p["thumb_rel"],
+                    "vault_uids": sorted(direct_vault_uids),
+                    "trans_vault": tuple(sorted(trans_vault)),
+                }
+            )
+
+        all_vault_uids = sorted(all_vault_set)
+        size_map = {u: all_rows[u]["size_bytes"] for u in all_vault_uids}
+        with _CACHE_LOCK:
+            _PROFILES_GRAPH_CACHE = (signature, cached_profiles, all_vault_uids, size_map)
+
+    profiles: list[dict[str, Any]] = []
+    all_unmounted_uids: set[str] = set()
+    for cp in cached_profiles:
+        tv = cp["trans_vault"]
+        unmounted = [u for u in tv if u not in mounted_uids]
+        all_unmounted_uids.update(unmounted)
+        profiles.append(
+            {
+                "rel_path": cp["rel_path"],
+                "name": cp["name"],
+                "filename": cp["filename"],
+                "mtime": cp["mtime"],
+                "thumb_rel": cp["thumb_rel"],
+                "vault_uids": cp["vault_uids"],
+                "total_vault_deps": len(tv),
+                "unmounted_vault_count": len(unmounted),
+                "is_ready": len(unmounted) == 0,
+            }
+        )
+
+    return {
+        "profiles": profiles,
+        "all_vault_uids": all_vault_uids,
+        "total_vault_deps": len(all_vault_uids),
+        "total_vault_deps_gb": round(sum(size_map[u] for u in all_vault_uids) / (1024 ** 3), 2),
+        "unmounted_vault_deps": len(all_unmounted_uids),
+    }
+
+
+def mount_profile(rel_path: str) -> dict[str, Any]:
+    norm_rel = rel_path.replace("\\", "/")
+    data = list_saved_profiles()
+    target = next((p for p in data["profiles"] if p["rel_path"] == norm_rel), None)
+    if not target:
+        raise ValueError(f"Profile not found: {rel_path}")
+
+    mounted_now: set[str] = set()
+    already_mounted: set[str] = set()
+    missing_deps: set[str] = set()
+    conn = get_conn()
+    try:
+        for u in target["vault_uids"]:
+            res = mount_package(u, conn=conn)
+            mounted_now.update(res["mounted_now"])
+            already_mounted.update(res["already_mounted"])
+            missing_deps.update(res["missing_deps"])
+    finally:
+        conn.close()
+
+    return {
+        "profile": target["name"],
+        "rel_path": norm_rel,
+        "mounted_now": sorted(mounted_now),
+        "already_mounted": sorted(already_mounted),
+        "missing_deps": sorted(missing_deps),
+    }
+
+
+def mount_all_profiles() -> dict[str, Any]:
+    data = list_saved_profiles()
+    mounted_now: set[str] = set()
+    already_mounted: set[str] = set()
+    missing_deps: set[str] = set()
+
+    conn = get_conn()
+    try:
+        for u in data["all_vault_uids"]:
+            res = mount_package(u, conn=conn)
+            mounted_now.update(res["mounted_now"])
+            already_mounted.update(res["already_mounted"])
+            missing_deps.update(res["missing_deps"])
+    finally:
+        conn.close()
+
+    return {
+        "profiles_count": len(data["profiles"]),
+        "mounted_now_count": len(mounted_now),
+        "already_mounted_count": len(already_mounted),
+        "missing_deps_count": len(missing_deps),
+        "missing_deps_sample": sorted(missing_deps)[:20],
+    }
+
+
+def unmount_all() -> dict[str, Any]:
+    conn = get_conn()
+    vault_map = {
+        row["uid"]: row["rel_path"]
+        for row in conn.execute("SELECT uid, rel_path FROM packages WHERE location = 'vault'")
+    }
+    unmounted: list[str] = []
+    skipped_unsafe: list[str] = []
+    errors: list[str] = []
+
+    if os.path.isdir(MOUNTED_DIR):
+        for fn in os.listdir(MOUNTED_DIR):
+            if not fn.lower().endswith(".var"):
+                continue
+            uid = fn[:-4]
+            mounted_path = os.path.join(MOUNTED_DIR, fn)
+            rel = vault_map.get(uid)
+            if not rel:
+                skipped_unsafe.append(f"{fn} (no vault entry)")
+                continue
+            vault_path = os.path.join(VAULT_DIR, rel)
+            if not os.path.exists(vault_path):
+                skipped_unsafe.append(f"{fn} (vault file missing)")
+                continue
+            try:
+                st = os.stat(mounted_path)
+                if st.st_nlink < 2 or not os.path.samefile(mounted_path, vault_path):
+                    skipped_unsafe.append(f"{fn} (nlink={st.st_nlink}, not hardlink to vault)")
+                    continue
+                os.unlink(mounted_path)
+                unmounted.append(uid)
+            except Exception as e:
+                errors.append(f"{fn}: {e}")
+
+    sync_mounted_flags(conn)
+    conn.close()
+    return {
+        "unmounted_count": len(unmounted),
+        "skipped_unsafe": skipped_unsafe,
+        "errors": errors,
+    }
+
+
+def restore_all() -> dict[str, Any]:
+    unmount_res = unmount_all()
+    if unmount_res["skipped_unsafe"] or unmount_res["errors"]:
+        return {
+            "ok": False,
+            "error": "Refused to continue restore because some files in _VaultMounted could not be safely unmounted.",
+            "unmount": unmount_res,
+        }
+
+    conn = get_conn()
+    rows = conn.execute("SELECT uid, rel_path, size_bytes FROM packages WHERE location = 'vault'").fetchall()
+    restored = 0
+    restored_bytes = 0
+    skipped: list[str] = []
+    errors: list[str] = []
+    updates: list[tuple[str]] = []
+
+    for row in rows:
+        uid = row["uid"]
+        rel = row["rel_path"]
+        src = os.path.join(VAULT_DIR, rel)
+        dst = os.path.join(ACTIVE_DIR, rel)
+        if not os.path.exists(src):
+            skipped.append(f"{uid} (vault file missing)")
+            continue
+        if os.path.exists(dst):
+            skipped.append(f"{uid} (active dest exists)")
+            continue
+        try:
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.move(src, dst)
+            restored += 1
+            restored_bytes += row["size_bytes"]
+            updates.append((uid,))
+        except Exception as e:
+            errors.append(f"{uid}: {e}")
+
+    if updates:
+        conn.executemany("UPDATE packages SET location = 'active', is_mounted = 0 WHERE uid = ?", updates)
+        conn.commit()
+        invalidate_profiles_cache()
+    stats = get_stats(conn)
+    conn.close()
+    return {
+        "ok": True,
+        "unmounted": unmount_res["unmounted_count"],
+        "restored": restored,
+        "restored_gb": round(restored_bytes / (1024 ** 3), 2),
+        "skipped": skipped[:20],
+        "errors": errors[:20],
+        "stats": stats,
+    }
+
+
+def _send_to_recycle_bin(path: str) -> bool:
+    """Send a file to the Windows Recycle Bin via SHFileOperationW (no external deps)."""
+    class SHFILEOPSTRUCTW(ctypes.Structure):
+        _fields_ = [
+            ("hwnd", ctypes.c_void_p),
+            ("wFunc", ctypes.c_uint),
+            ("pFrom", ctypes.c_wchar_p),
+            ("pTo", ctypes.c_wchar_p),
+            ("fFlags", ctypes.c_ushort),
+            ("fAnyOperationsAborted", ctypes.c_bool),
+            ("hNameMappings", ctypes.c_void_p),
+            ("lpszProgressTitle", ctypes.c_wchar_p),
+        ]
+
+    FO_DELETE = 3
+    FOF_SILENT = 0x0004
+    FOF_NOCONFIRMATION = 0x0010
+    FOF_ALLOWUNDO = 0x0040
+    FOF_NOERRORUI = 0x0400
+
+    op = SHFILEOPSTRUCTW()
+    op.wFunc = FO_DELETE
+    op.pFrom = os.path.abspath(path) + "\0\0"
+    op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI
+    res = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+    return res == 0 and not op.fAnyOperationsAborted
+
+
+def _google_search_url(dep_uid: str) -> str:
+    return f"https://www.google.com/search?q={quote(dep_uid + ' vam')}"
+
+
+def _hub_search_url(dep_uid: str) -> str:
+    return _google_search_url(dep_uid)
+
+
+def lookup_hub_packages(dep_uids: list[str], batch_size: int = 80) -> dict[str, dict[str, Any]]:
+    """Batch-resolve package UIDs against the official VaM Hub findPackages API."""
+    unique = sorted({d for d in dep_uids if d and "." in d})
+    results: dict[str, dict[str, Any]] = {}
+    if not unique:
+        return results
+
+    def _query_batch(batch: list[str]) -> dict[str, Any]:
+        payload = json.dumps({
+            "source": "VaM",
+            "action": "findPackages",
+            "packages": ",".join(batch),
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://hub.virtamate.com/citizenx/api.php",
+            data=payload,
+            headers={"Content-Type": "application/json", "User-Agent": "VaMVaultManager/1.0"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=20) as r:
+            data = json.loads(r.read().decode("utf-8", errors="replace"))
+        return data.get("packages", {}) if isinstance(data, dict) else {}
+
+    for i in range(0, len(unique), batch_size):
+        batch = unique[i : i + batch_size]
+        try:
+            pkgs = _query_batch(batch)
+        except Exception:
+            for d in batch:
+                results[d] = {
+                    "on_hub": None,
+                    "hub_url": _google_search_url(d),
+                    "download_url": None,
+                    "hub_filename": None,
+                    "hub_size_mb": None,
+                }
+            continue
+
+        retry_latest_map: dict[str, list[str]] = {}
+        for d in batch:
+            info = pkgs.get(d) if isinstance(pkgs, dict) else None
+            rid = str(info.get("resource_id", "")).strip() if isinstance(info, dict) else ""
+            if rid and rid.lower() != "null":
+                dl = str(info.get("downloadUrl", "")).strip()
+                if not dl.startswith("http"):
+                    dl = None
+                fn = str(info.get("filename", "")).strip()
+                if not fn or fn.lower() == "null":
+                    fn = None
+                sz_raw = str(info.get("file_size", "")).strip()
+                sz_mb = round(int(sz_raw) / (1024 ** 2), 2) if sz_raw.isdigit() else None
+                results[d] = {
+                    "on_hub": True,
+                    "hub_url": f"https://hub.virtamate.com/resources/{rid}/",
+                    "download_url": dl,
+                    "hub_filename": fn,
+                    "hub_size_mb": sz_mb,
+                }
+            else:
+                parts = d.rsplit(".", 1)
+                if len(parts) == 2 and parts[1].isdigit():
+                    latest_key = f"{parts[0]}.latest"
+                    retry_latest_map.setdefault(latest_key, []).append(d)
+                results[d] = {
+                    "on_hub": False,
+                    "hub_url": _google_search_url(d),
+                    "download_url": None,
+                    "hub_filename": None,
+                    "hub_size_mb": None,
+                }
+
+        # Fallback: query .latest for pinned numeric versions not matched directly
+        if retry_latest_map:
+            try:
+                latest_pkgs = _query_batch(sorted(retry_latest_map.keys()))
+                for latest_key, orig_list in retry_latest_map.items():
+                    info = latest_pkgs.get(latest_key) if isinstance(latest_pkgs, dict) else None
+                    rid = str(info.get("resource_id", "")).strip() if isinstance(info, dict) else ""
+                    if rid and rid.lower() != "null":
+                        dl = str(info.get("downloadUrl", "")).strip()
+                        if not dl.startswith("http"):
+                            dl = None
+                        fn = str(info.get("filename", "")).strip()
+                        if not fn or fn.lower() == "null":
+                            fn = None
+                        sz_raw = str(info.get("file_size", "")).strip()
+                        sz_mb = round(int(sz_raw) / (1024 ** 2), 2) if sz_raw.isdigit() else None
+                        for d in orig_list:
+                            results[d] = {
+                                "on_hub": True,
+                                "hub_url": f"https://hub.virtamate.com/resources/{rid}/",
+                                "download_url": dl,
+                                "hub_filename": fn,
+                                "hub_size_mb": sz_mb,
+                            }
+            except Exception:
+                pass
+
+    return results
+
+
+_DL_LOCK = threading.Lock()
+_DL_STATE: dict[str, Any] = {
+    "running": False,
+    "cancel_requested": False,
+    "total": 0,
+    "done": 0,
+    "current_dep": "",
+    "current_filename": "",
+    "current_bytes": 0,
+    "current_total_bytes": 0,
+    "succeeded": 0,
+    "skipped": 0,
+    "failed": 0,
+    "errors": [],
+    "downloaded_files": [],
+    "finished_at": "",
+}
+
+
+def get_download_progress() -> dict[str, Any]:
+    with _DL_LOCK:
+        snap = dict(_DL_STATE)
+        snap["errors"] = list(_DL_STATE["errors"])
+        snap["downloaded_files"] = list(_DL_STATE["downloaded_files"])
+        return snap
+
+
+def cancel_hub_download() -> dict[str, Any]:
+    with _DL_LOCK:
+        running = bool(_DL_STATE["running"])
+        if running:
+            _DL_STATE["cancel_requested"] = True
+    return {"ok": True, "running": running}
+
+
+def _validate_hub_download_url(url: str) -> str:
+    cleaned = (url or "").strip()
+    parsed = urlparse(cleaned)
+    if parsed.scheme.lower() != "https" or (parsed.hostname or "").lower() != "hub.virtamate.com":
+        raise ValueError(f"Unsupported download URL (must be https://hub.virtamate.com/...): {cleaned}")
+    return cleaned
+
+
+def _sanitize_var_filename(name: str) -> str:
+    raw = (name or "").strip().strip('"').strip("'")
+    raw = os.path.basename(raw.replace("\\", "/"))
+    raw = re.sub(r'[\x00-\x1f<>:"/\\|?*]', "_", raw).strip(" .")
+    if not raw or ".." in raw or not raw.lower().endswith(".var"):
+        raise ValueError(f"Invalid .var filename: {name!r}")
+    stem = raw[:-4].strip(" .")
+    if not stem:
+        raise ValueError(f"Invalid .var filename: {name!r}")
+    return raw
+
+
+def _extract_cd_filename(cd_header: str) -> str:
+    if not cd_header:
+        return ""
+    m_star = re.search(r"filename\*\s*=\s*UTF-8''([^;\r\n]+)", cd_header, re.I)
+    if m_star:
+        return unquote(m_star.group(1).strip().strip('"').strip("'"))
+    m_quoted = re.search(r'filename\s*=\s*"([^"]+)"', cd_header, re.I)
+    if m_quoted:
+        return m_quoted.group(1).strip()
+    m_plain = re.search(r"filename\s*=\s*([^;\r\n]+)", cd_header, re.I)
+    if m_plain:
+        return m_plain.group(1).strip().strip('"').strip("'")
+    return ""
+
+
+def _is_valid_zip_file(path: str) -> bool:
+    try:
+        return os.path.isfile(path) and os.path.getsize(path) > 0 and zipfile.is_zipfile(path)
+    except OSError:
+        return False
+
+
+def download_hub_dep_to_inbox(
+    dep: str = "",
+    download_url: str = "",
+    hub_filename: str = "",
+    confirm_consent: bool = False,
+    target_dir: str = "",
+    progress_cb=None,
+    cancel_check=None,
+) -> dict[str, Any]:
+    dep = (dep or "").strip()
+    download_url = (download_url or "").strip()
+    hub_filename = (hub_filename or "").strip()
+    inbox_dir = (target_dir or INBOX_DIR).strip()
+    if not inbox_dir:
+        raise ValueError("Inbox directory is not configured.")
+
+    if not CONFIG.get("vamhub_consent", False):
+        if not confirm_consent:
+            return {
+                "ok": False,
+                "needs_consent": True,
+                "error": "VaM Hub 18+ Terms of Use consent is required before downloading.",
+            }
+        if not target_dir:
+            configure_vam_root(vamhub_consent=True)
+
+    if not download_url and dep:
+        info = lookup_hub_packages([dep]).get(dep, {})
+        download_url = str(info.get("download_url") or "").strip()
+        if not hub_filename:
+            hub_filename = str(info.get("hub_filename") or "").strip()
+    if not download_url:
+        return {"ok": False, "dep": dep, "error": f"No VaM Hub download URL found for {dep or 'package'}."}
+
+    safe_url = _validate_hub_download_url(download_url)
+    os.makedirs(inbox_dir, exist_ok=True)
+    inbox_abs = os.path.abspath(inbox_dir)
+
+    if hub_filename:
+        try:
+            early_fn = _sanitize_var_filename(hub_filename)
+            early_fp = os.path.abspath(os.path.join(inbox_abs, early_fn))
+            if os.path.commonpath([inbox_abs, early_fp]) == inbox_abs and _is_valid_zip_file(early_fp):
+                return {
+                    "ok": True,
+                    "skipped": True,
+                    "reason": "already_in_inbox",
+                    "dep": dep,
+                    "filename": early_fn,
+                    "path": early_fp,
+                    "size_mb": round(os.path.getsize(early_fp) / (1024 ** 2), 2),
+                }
+        except ValueError:
+            pass
+
+    req = urllib.request.Request(
+        safe_url,
+        headers={
+            "User-Agent": "VaMVaultManager/1.0",
+            "Cookie": "vamhubconsent=yes",
+        },
+    )
+
+    tmp_path = ""
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            final_url = resp.geturl() or ""
+            if not final_url.lower().startswith("https://"):
+                return {"ok": False, "dep": dep, "error": "Unexpected non-HTTPS redirect from VaM Hub."}
+
+            cd_name = _extract_cd_filename(resp.headers.get("Content-Disposition") or "")
+            fallback_name = f"{dep}.var" if dep and not dep.lower().endswith(".latest") else ""
+            candidate = cd_name or hub_filename or fallback_name
+            if not candidate:
+                return {"ok": False, "dep": dep, "error": "Could not determine .var filename from VaM Hub response."}
+
+            filename = _sanitize_var_filename(candidate)
+            dst_path = os.path.abspath(os.path.join(inbox_abs, filename))
+            if os.path.commonpath([inbox_abs, dst_path]) != inbox_abs:
+                return {"ok": False, "dep": dep, "error": "Blocked unsafe destination path."}
+
+            if _is_valid_zip_file(dst_path):
+                return {
+                    "ok": True,
+                    "skipped": True,
+                    "reason": "already_in_inbox",
+                    "dep": dep,
+                    "filename": filename,
+                    "path": dst_path,
+                    "size_mb": round(os.path.getsize(dst_path) / (1024 ** 2), 2),
+                }
+
+            cl_raw = str(resp.headers.get("Content-Length") or "").strip()
+            total_bytes = int(cl_raw) if cl_raw.isdigit() else 0
+            tmp_path = dst_path + ".downloading"
+            downloaded_bytes = 0
+            checked_magic = False
+
+            with open(tmp_path, "wb") as out_f:
+                while True:
+                    if cancel_check and cancel_check():
+                        out_f.close()
+                        if os.path.exists(tmp_path):
+                            os.remove(tmp_path)
+                        tmp_path = ""
+                        return {
+                            "ok": False,
+                            "cancelled": True,
+                            "dep": dep,
+                            "filename": filename,
+                            "error": "Download cancelled.",
+                        }
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    if not checked_magic:
+                        if chunk[:4] not in (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08"):
+                            out_f.close()
+                            if os.path.exists(tmp_path):
+                                os.remove(tmp_path)
+                            tmp_path = ""
+                            return {
+                                "ok": False,
+                                "dep": dep,
+                                "error": "VaM Hub did not return a valid .var file (may require login or be unavailable).",
+                            }
+                        checked_magic = True
+                    out_f.write(chunk)
+                    downloaded_bytes += len(chunk)
+                    if progress_cb:
+                        progress_cb(downloaded_bytes, total_bytes, filename)
+
+        if not _is_valid_zip_file(tmp_path):
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+            tmp_path = ""
+            return {"ok": False, "dep": dep, "error": "Downloaded file is not a valid .var archive."}
+
+        os.replace(tmp_path, dst_path)
+        tmp_path = ""
+        return {
+            "ok": True,
+            "skipped": False,
+            "dep": dep,
+            "filename": filename,
+            "path": dst_path,
+            "size_mb": round(os.path.getsize(dst_path) / (1024 ** 2), 2),
+        }
+    except Exception as e:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+        return {"ok": False, "dep": dep, "error": str(e)}
+
+
+def start_batch_hub_download(items: list[dict[str, Any]], confirm_consent: bool = False) -> dict[str, Any]:
+    if not is_configured() or not INBOX_DIR:
+        return {"ok": False, "error": "Please configure a valid VaM folder first."}
+
+    if not CONFIG.get("vamhub_consent", False):
+        if not confirm_consent:
+            return {
+                "ok": False,
+                "needs_consent": True,
+                "error": "VaM Hub 18+ Terms of Use consent is required before downloading.",
+            }
+        configure_vam_root(vamhub_consent=True)
+
+    deduped: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        dep = str(it.get("dep") or "").strip()
+        dl_url = str(it.get("download_url") or "").strip()
+        fn = str(it.get("hub_filename") or "").strip()
+        key = (dl_url or dep).lower()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        deduped.append({"dep": dep, "download_url": dl_url, "hub_filename": fn})
+
+    if not deduped:
+        return {"ok": False, "error": "No downloadable VaM Hub dependencies provided."}
+
+    with _DL_LOCK:
+        if _DL_STATE["running"]:
+            return {"ok": False, "error": "A dependency download batch is already in progress."}
+        _DL_STATE.update({
+            "running": True,
+            "cancel_requested": False,
+            "total": len(deduped),
+            "done": 0,
+            "current_dep": "",
+            "current_filename": "",
+            "current_bytes": 0,
+            "current_total_bytes": 0,
+            "succeeded": 0,
+            "skipped": 0,
+            "failed": 0,
+            "errors": [],
+            "downloaded_files": [],
+            "finished_at": "",
+        })
+
+    def _worker() -> None:
+        try:
+            for item in deduped:
+                with _DL_LOCK:
+                    if _DL_STATE["cancel_requested"]:
+                        break
+                    _DL_STATE["current_dep"] = item["dep"]
+                    _DL_STATE["current_filename"] = item["hub_filename"]
+                    _DL_STATE["current_bytes"] = 0
+                    _DL_STATE["current_total_bytes"] = 0
+
+                def _on_progress(cur_b: int, tot_b: int, fname: str) -> None:
+                    with _DL_LOCK:
+                        _DL_STATE["current_bytes"] = cur_b
+                        _DL_STATE["current_total_bytes"] = tot_b
+                        if fname:
+                            _DL_STATE["current_filename"] = fname
+
+                def _is_cancelled() -> bool:
+                    with _DL_LOCK:
+                        return bool(_DL_STATE["cancel_requested"])
+
+                res = download_hub_dep_to_inbox(
+                    dep=item["dep"],
+                    download_url=item["download_url"],
+                    hub_filename=item["hub_filename"],
+                    confirm_consent=False,
+                    progress_cb=_on_progress,
+                    cancel_check=_is_cancelled,
+                )
+
+                with _DL_LOCK:
+                    if res.get("cancelled"):
+                        break
+                    _DL_STATE["done"] += 1
+                    if res.get("ok"):
+                        if res.get("skipped"):
+                            _DL_STATE["skipped"] += 1
+                        else:
+                            _DL_STATE["succeeded"] += 1
+                            _DL_STATE["downloaded_files"].append(res.get("filename") or item["dep"])
+                    else:
+                        _DL_STATE["failed"] += 1
+                        _DL_STATE["errors"].append(f"{item['dep'] or item['hub_filename']}: {res.get('error', 'Unknown error')}")
+        finally:
+            with _DL_LOCK:
+                _DL_STATE["running"] = False
+                _DL_STATE["current_dep"] = ""
+                _DL_STATE["current_filename"] = ""
+                _DL_STATE["current_bytes"] = 0
+                _DL_STATE["current_total_bytes"] = 0
+                _DL_STATE["finished_at"] = time.strftime("%H:%M:%S")
+
+    threading.Thread(target=_worker, daemon=True).start()
+    return {"ok": True, "started": True, "total": len(deduped)}
+
+
+def _count_inbox_vars() -> int:
+    if not os.path.isdir(INBOX_DIR):
+        return 0
+    cnt = 0
+    for _, _, fns in os.walk(INBOX_DIR):
+        for fn in fns:
+            if fn.lower().endswith(".var"):
+                cnt += 1
+    return cnt
+
+
+def check_inbox() -> dict[str, Any]:
+    os.makedirs(INBOX_DIR, exist_ok=True)
+    pending: list[dict[str, Any]] = []
+    other_files: list[str] = []
+    for dp, _, fns in os.walk(INBOX_DIR):
+        for fn in fns:
+            fp = os.path.join(dp, fn)
+            rel = os.path.relpath(fp, INBOX_DIR).replace("\\", "/")
+            if fn.lower().endswith(".var"):
+                try:
+                    st = os.stat(fp)
+                    pending.append({
+                        "filename": fn,
+                        "rel_path": rel,
+                        "size_mb": round(st.st_size / (1024 ** 2), 2),
+                        "mtime": st.st_mtime,
+                    })
+                except OSError:
+                    continue
+            else:
+                other_files.append(rel)
+
+    pending.sort(key=lambda x: x["mtime"], reverse=True)
+    last_report = None
+    if os.path.isfile(LAST_INSTALL_REPORT_PATH):
+        try:
+            with open(LAST_INSTALL_REPORT_PATH, "r", encoding="utf-8") as f:
+                last_report = json.load(f)
+        except Exception:
+            last_report = None
+
+    return {
+        "inbox_dir": INBOX_DIR,
+        "pending_count": len(pending),
+        "pending_mb": round(sum(x["size_mb"] for x in pending), 2),
+        "pending": pending,
+        "other_files": other_files[:20],
+        "last_report": last_report,
+    }
+
+
+def _check_deps_for_uids(uids: list[str]) -> dict[str, Any]:
+    conn = get_conn()
+    all_rows = {
+        r["uid"]: r
+        for r in conn.execute("SELECT uid, pkg_key, version, location, deps_json FROM packages")
+    }
+    conn.close()
+
+    by_key: dict[str, list[sqlite3.Row]] = {}
+    for r in all_rows.values():
+        by_key.setdefault(r["pkg_key"], []).append(r)
+    for k in by_key:
+        by_key[k].sort(key=lambda x: x["version"], reverse=True)
+
+    per_mod: list[dict[str, Any]] = []
+    master_missing: dict[str, set[str]] = {}
+    master_older: dict[str, dict[str, Any]] = {}
+
+    for root_uid in uids:
+        if root_uid not in all_rows:
+            continue
+        missing: set[str] = set()
+        older: dict[str, int] = {}
+        visited: set[str] = set()
+        q: deque[str] = deque([root_uid])
+        while q:
+            u = q.popleft()
+            if u in visited or u not in all_rows:
+                continue
+            visited.add(u)
+            r = all_rows[u]
+            try:
+                deps = json.loads(r["deps_json"])
+            except Exception:
+                deps = []
+            for d in deps:
+                parts = d.rsplit(".", 1)
+                if len(parts) != 2 or "." not in parts[0]:
+                    continue
+                pk, ver_str = parts[0].lower(), parts[1]
+                cands = by_key.get(pk)
+                if not cands:
+                    missing.add(d)
+                    master_missing.setdefault(d, set()).add(root_uid)
+                    continue
+                best = cands[0]
+                if ver_str.isdigit():
+                    req = int(ver_str)
+                    if best["version"] < req:
+                        older[d] = best["version"]
+                        entry = master_older.setdefault(
+                            d,
+                            {"dep": d, "local_max": best["version"], "required_by": set(), "hub_url": _hub_search_url(d)},
+                        )
+                        entry["required_by"].add(root_uid)
+                if best["uid"] not in visited:
+                    q.append(best["uid"])
+
+        per_mod.append({
+            "uid": root_uid,
+            "missing": sorted(missing),
+            "older": [{"dep": k, "local_max": v, "hub_url": _hub_search_url(k)} for k, v in sorted(older.items())],
+        })
+
+    all_lookup_uids = sorted(set(master_missing.keys()) | set(master_older.keys()))
+    hub_info = lookup_hub_packages(all_lookup_uids)
+
+    missing_list = []
+    for d, reqs in sorted(master_missing.items()):
+        hi = hub_info.get(d, {})
+        missing_list.append({
+            "dep": d,
+            "required_by": sorted(reqs),
+            "on_hub": hi.get("on_hub"),
+            "hub_url": hi.get("hub_url", _google_search_url(d)),
+            "download_url": hi.get("download_url"),
+            "hub_filename": hi.get("hub_filename"),
+            "hub_size_mb": hi.get("hub_size_mb"),
+        })
+
+    older_list = []
+    for _, e in sorted(master_older.items()):
+        d = e["dep"]
+        hi = hub_info.get(d, {})
+        older_list.append({
+            "dep": d,
+            "local_max": e["local_max"],
+            "required_by": sorted(e["required_by"]),
+            "on_hub": hi.get("on_hub"),
+            "hub_url": hi.get("hub_url", _google_search_url(d)),
+            "download_url": hi.get("download_url"),
+            "hub_filename": hi.get("hub_filename"),
+            "hub_size_mb": hi.get("hub_size_mb"),
+        })
+
+    return {
+        "per_mod": per_mod,
+        "missing_deps": missing_list,
+        "older_deps": older_list,
+    }
+
+
+def install_inbox() -> dict[str, Any]:
+    os.makedirs(INBOX_DIR, exist_ok=True)
+    os.makedirs(ACTIVE_DIR, exist_ok=True)
+    os.makedirs(VAULT_DIR, exist_ok=True)
+
+    inbox_files: list[tuple[str, str]] = []
+    for dp, _, fns in os.walk(INBOX_DIR):
+        for fn in fns:
+            if fn.lower().endswith(".var"):
+                inbox_files.append((os.path.join(dp, fn), fn))
+
+    if not inbox_files:
+        return {
+            "ok": True,
+            "installed_count": 0,
+            "installed": [],
+            "replaced_old": [],
+            "skipped": [],
+            "errors": [],
+            "missing_deps": [],
+            "older_deps": [],
+            "per_mod": [],
+            "stats": get_stats(),
+        }
+
+    cur_stats = get_stats()
+    cat_locs = cur_stats.get("category_locations", {})
+
+    conn = get_conn()
+    existing_by_key: dict[str, list[sqlite3.Row]] = {}
+    for r in conn.execute("SELECT uid, pkg_key, version, location, rel_path FROM packages"):
+        existing_by_key.setdefault(r["pkg_key"], []).append(r)
+    for k in existing_by_key:
+        existing_by_key[k].sort(key=lambda x: x["version"], reverse=True)
+    conn.close()
+
+    profile_ref_keys: set[str] = set()
+    for p in _scan_raw_profile_files():
+        profile_ref_keys.update(p["ref_keys"])
+
+    installed: list[dict[str, Any]] = []
+    replaced_old: list[str] = []
+    skipped: list[str] = []
+    errors: list[str] = []
+    installed_uids: list[str] = []
+
+    for src_fp, fn in inbox_files:
+        uid, creator, pkg_name, ver, pkg_key = parse_var_filename(fn)
+        category, _, _, tag, _ = inspect_var(src_fp, fn, profile_ref_keys)
+        if category == "Corrupt":
+            errors.append(f"{fn}: 損壞或無法讀取的 .var 壓縮檔（已保留在 Install_New_Mods）")
+            continue
+
+        existing_list = existing_by_key.get(pkg_key, [])
+        if existing_list:
+            top = existing_list[0]
+            if top["version"] > ver:
+                skipped.append(f"{fn}: 本地已有更新版本 {top['uid']}（已跳過）")
+                continue
+            if top["version"] == ver and top["uid"].lower() == uid.lower():
+                skipped.append(f"{fn}: 本地已經安裝相同版本 {top['uid']}（已跳過）")
+                continue
+
+        if category in ("Core/Framework", "Plugin/Script"):
+            dest_loc = "active"
+        elif category == "Scene":
+            dest_loc = "vault"
+        else:
+            cinfo = cat_locs.get(category)
+            if cinfo and cinfo["active_count"] > 0 and cinfo["vault_count"] == 0:
+                dest_loc = "active"
+            else:
+                dest_loc = "vault"
+
+        dest_base = ACTIVE_DIR if dest_loc == "active" else VAULT_DIR
+        dest_dir = dest_base
+        if existing_list and existing_list[0]["location"] == dest_loc:
+            old_dir = os.path.dirname(os.path.join(dest_base, existing_list[0]["rel_path"]))
+            if os.path.isdir(old_dir):
+                dest_dir = old_dir
+
+        dst_fp = os.path.join(dest_dir, fn)
+        try:
+            os.makedirs(dest_dir, exist_ok=True)
+            shutil.move(src_fp, dst_fp)
+        except Exception as e:
+            errors.append(f"{fn}: 搬移失敗 ({e})")
+            continue
+
+        for old in existing_list:
+            if old["version"] < ver:
+                old_base = ACTIVE_DIR if old["location"] == "active" else VAULT_DIR
+                old_fp = os.path.join(old_base, old["rel_path"])
+                old_fn = os.path.basename(old_fp)
+                mp = os.path.join(MOUNTED_DIR, old_fn)
+                if os.path.exists(mp):
+                    try:
+                        os.unlink(mp)
+                    except OSError:
+                        pass
+                if os.path.exists(old_fp):
+                    if _send_to_recycle_bin(old_fp):
+                        replaced_old.append(old["uid"])
+
+        installed.append({
+            "uid": uid,
+            "filename": fn,
+            "category": category,
+            "tag": tag,
+            "location": dest_loc,
+            "dest_path": dst_fp,
+        })
+        installed_uids.append(uid)
+
+    stats = scan_all()
+    dep_report = _check_deps_for_uids(installed_uids)
+
+    report = {
+        "ok": True,
+        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "installed_count": len(installed),
+        "installed": installed,
+        "replaced_old": replaced_old,
+        "skipped": skipped,
+        "errors": errors,
+        "missing_deps": dep_report["missing_deps"],
+        "older_deps": dep_report["older_deps"],
+        "per_mod": dep_report["per_mod"],
+        "stats": stats,
+    }
+    try:
+        with open(LAST_INSTALL_REPORT_PATH, "w", encoding="utf-8") as f:
+            json.dump(report, f, indent=2, ensure_ascii=False)
+    except Exception:
+        pass
+    return report
+
+
+def get_library_deps_report() -> dict[str, Any] | None:
+    if not os.path.isfile(LAST_LIBRARY_DEPS_REPORT_PATH):
+        return None
+    try:
+        with open(LAST_LIBRARY_DEPS_REPORT_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+def scan_library_dependencies(scope: str = "all") -> dict[str, Any]:
+    if scope not in ("all", "scenes", "profiles"):
+        raise ValueError(f"Invalid scope: {scope}")
+
+    conn = get_conn()
+    all_rows = {
+        r["uid"]: r
+        for r in conn.execute("SELECT uid, pkg_key, version, location, category, deps_json FROM packages")
+    }
+    conn.close()
+
+    by_key: dict[str, list[sqlite3.Row]] = {}
+    parsed_deps: dict[str, list[str]] = {}
+    for uid, r in all_rows.items():
+        by_key.setdefault(r["pkg_key"], []).append(r)
+        try:
+            parsed_deps[uid] = json.loads(r["deps_json"])
+        except Exception:
+            parsed_deps[uid] = []
+    for k in by_key:
+        by_key[k].sort(key=lambda x: x["version"], reverse=True)
+
+    missing_map: dict[str, set[str]] = {}
+    older_map: dict[str, dict[str, Any]] = {}
+    pkgs_with_issues: set[str] = set()
+    total_checked = 0
+
+    def _scan_root_uid(root_uid: str, label: str) -> None:
+        visited: set[str] = set()
+        q: deque[str] = deque([root_uid])
+        has_issue = False
+        while q:
+            u = q.popleft()
+            if u in visited or u not in all_rows:
+                continue
+            visited.add(u)
+            for d in parsed_deps.get(u, []):
+                parts = d.rsplit(".", 1)
+                if len(parts) != 2 or "." not in parts[0]:
+                    continue
+                pk, ver_str = parts[0].lower(), parts[1]
+                cands = by_key.get(pk)
+                if not cands:
+                    missing_map.setdefault(d, set()).add(label)
+                    has_issue = True
+                    continue
+                best = cands[0]
+                if ver_str.isdigit():
+                    req = int(ver_str)
+                    if best["version"] < req:
+                        entry = older_map.setdefault(
+                            d,
+                            {"dep": d, "local_max": best["version"], "required_by": set()},
+                        )
+                        entry["required_by"].add(label)
+                        has_issue = True
+                if best["uid"] not in visited:
+                    q.append(best["uid"])
+        if has_issue:
+            pkgs_with_issues.add(label)
+
+    if scope == "all":
+        target_uids = [u for u, r in all_rows.items() if r["category"] != "Corrupt"]
+        total_checked = len(target_uids)
+        for uid in target_uids:
+            has_issue = False
+            for d in parsed_deps.get(uid, []):
+                parts = d.rsplit(".", 1)
+                if len(parts) != 2 or "." not in parts[0]:
+                    continue
+                pk, ver_str = parts[0].lower(), parts[1]
+                cands = by_key.get(pk)
+                if not cands:
+                    missing_map.setdefault(d, set()).add(uid)
+                    has_issue = True
+                elif ver_str.isdigit() and cands[0]["version"] < int(ver_str):
+                    entry = older_map.setdefault(
+                        d,
+                        {"dep": d, "local_max": cands[0]["version"], "required_by": set()},
+                    )
+                    entry["required_by"].add(uid)
+                    has_issue = True
+            if has_issue:
+                pkgs_with_issues.add(uid)
+    elif scope == "scenes":
+        scene_uids = [u for u, r in all_rows.items() if r["category"] == "Scene"]
+        total_checked = len(scene_uids)
+        for uid in scene_uids:
+            _scan_root_uid(uid, uid)
+    else:
+        raw_profiles = _scan_raw_profile_files()
+        total_checked = len(raw_profiles)
+        for p in raw_profiles:
+            label = p["name"]
+            has_issue = False
+            for pk in p["ref_keys"]:
+                cands = by_key.get(pk)
+                if not cands:
+                    missing_map.setdefault(f"{pk}.latest", set()).add(label)
+                    has_issue = True
+                else:
+                    _scan_root_uid(cands[0]["uid"], label)
+            if has_issue:
+                pkgs_with_issues.add(label)
+
+    all_lookup_uids = sorted(set(missing_map.keys()) | set(older_map.keys()))
+    hub_info = lookup_hub_packages(all_lookup_uids)
+
+    missing_list = []
+    for d, reqs in missing_map.items():
+        hi = hub_info.get(d, {})
+        missing_list.append({
+            "dep": d,
+            "required_by_count": len(reqs),
+            "required_by_sample": sorted(reqs)[:8],
+            "on_hub": hi.get("on_hub"),
+            "hub_url": hi.get("hub_url", _google_search_url(d)),
+            "download_url": hi.get("download_url"),
+            "hub_filename": hi.get("hub_filename"),
+            "hub_size_mb": hi.get("hub_size_mb"),
+        })
+    missing_list.sort(key=lambda x: (-x["required_by_count"], x["dep"].lower()))
+
+    older_list = []
+    for e in older_map.values():
+        d = e["dep"]
+        hi = hub_info.get(d, {})
+        older_list.append({
+            "dep": d,
+            "local_max": e["local_max"],
+            "required_by_count": len(e["required_by"]),
+            "required_by_sample": sorted(e["required_by"])[:8],
+            "on_hub": hi.get("on_hub"),
+            "hub_url": hi.get("hub_url", _google_search_url(d)),
+            "download_url": hi.get("download_url"),
+            "hub_filename": hi.get("hub_filename"),
+            "hub_size_mb": hi.get("hub_size_mb"),
+        })
+    older_list.sort(key=lambda x: (-x["required_by_count"], x["dep"].lower()))
+
+    on_hub_count = sum(1 for x in missing_list if x.get("on_hub") is True) + sum(1 for x in older_list if x.get("on_hub") is True)
+
+    report = {
+        "ok": True,
+        "scope": scope,
+        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "total_checked": total_checked,
+        "packages_with_issues": len(pkgs_with_issues),
+        "missing_unique_count": len(missing_list),
+        "older_unique_count": len(older_list),
+        "on_hub_count": on_hub_count,
+        "missing_deps": missing_list,
+        "older_deps": older_list,
+    }
+    tmp_path = LAST_LIBRARY_DEPS_REPORT_PATH + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(report, f, ensure_ascii=False)
+    os.replace(tmp_path, LAST_LIBRARY_DEPS_REPORT_PATH)
+    return report
+
+
+def get_stats(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
+    close = False
+    if conn is None:
+        conn = get_conn()
+        close = True
+
+    active_cnt, active_bytes = conn.execute(
+        "SELECT COUNT(*), COALESCE(SUM(size_bytes), 0) FROM packages WHERE location = 'active'"
+    ).fetchone()
+    active_vaultable_cnt, active_vaultable_bytes = conn.execute(
+        "SELECT COUNT(*), COALESCE(SUM(size_bytes), 0) FROM packages WHERE location = 'active' AND category NOT IN ('Core/Framework', 'Plugin/Script', 'Corrupt')"
+    ).fetchone()
+    active_scene_cnt, active_scene_bytes = conn.execute(
+        "SELECT COUNT(*), COALESCE(SUM(size_bytes), 0) FROM packages WHERE location = 'active' AND category = 'Scene'"
+    ).fetchone()
+    active_core_cnt, active_core_bytes = conn.execute(
+        "SELECT COUNT(*), COALESCE(SUM(size_bytes), 0) FROM packages WHERE location = 'active' AND category IN ('Core/Framework', 'Plugin/Script')"
+    ).fetchone()
+    vault_cnt, vault_bytes = conn.execute(
+        "SELECT COUNT(*), COALESCE(SUM(size_bytes), 0) FROM packages WHERE location = 'vault'"
+    ).fetchone()
+    vault_scene_cnt = conn.execute(
+        "SELECT COUNT(*) FROM packages WHERE location = 'vault' AND category = 'Scene' AND tag = 'scene'"
+    ).fetchone()[0]
+    vault_char_cnt = conn.execute(
+        "SELECT COUNT(*) FROM packages WHERE location = 'vault' AND ((category = 'Scene' AND tag = 'character') OR category = 'Look/Character')"
+    ).fetchone()[0]
+    vault_clothing_cnt = conn.execute(
+        "SELECT COUNT(*) FROM packages WHERE location = 'vault' AND category = 'Clothing'"
+    ).fetchone()[0]
+    vault_hair_cnt = conn.execute(
+        "SELECT COUNT(*) FROM packages WHERE location = 'vault' AND category = 'Hair'"
+    ).fetchone()[0]
+    vault_other_assets_cnt = conn.execute(
+        "SELECT COUNT(*) FROM packages WHERE location = 'vault' AND category IN ('Morphs','Skin/Texture','AssetBundle','Other/Preset','Audio')"
+    ).fetchone()[0]
+    favorites_cnt = conn.execute(
+        "SELECT COUNT(*) FROM packages WHERE is_favorite = 1"
+    ).fetchone()[0]
+    vault_browseable_cnt = vault_scene_cnt + vault_char_cnt
+    vault_assets_cnt = max(0, vault_cnt - vault_browseable_cnt)
+    mounted_cnt, mounted_bytes = conn.execute(
+        "SELECT COUNT(*), COALESCE(SUM(size_bytes), 0) FROM packages WHERE is_mounted = 1"
+    ).fetchone()
+    cats = {
+        r["category"]: {"count": r["cnt"], "gb": round(r["sz"] / (1024 ** 3), 2)}
+        for r in conn.execute(
+            "SELECT category, COUNT(*) AS cnt, COALESCE(SUM(size_bytes), 0) AS sz FROM packages GROUP BY category ORDER BY sz DESC"
+        )
+    }
+    cat_locs: dict[str, dict[str, Any]] = {}
+    for tc in TOGGLEABLE_CATEGORIES:
+        cat_locs[tc] = {"active_count": 0, "active_gb": 0.0, "vault_count": 0, "vault_gb": 0.0}
+    for r in conn.execute(
+        "SELECT category, location, COUNT(*) AS cnt, COALESCE(SUM(size_bytes), 0) AS sz FROM packages GROUP BY category, location"
+    ):
+        c = r["category"]
+        if c in cat_locs:
+            if r["location"] == "active":
+                cat_locs[c]["active_count"] = r["cnt"]
+                cat_locs[c]["active_gb"] = round(r["sz"] / (1024 ** 3), 2)
+            elif r["location"] == "vault":
+                cat_locs[c]["vault_count"] = r["cnt"]
+                cat_locs[c]["vault_gb"] = round(r["sz"] / (1024 ** 3), 2)
+
+    if close:
+        conn.close()
+
+    bridge_status = None
+    if os.path.exists(STATUS_PATH):
+        try:
+            with open(STATUS_PATH, "r", encoding="utf-8") as f:
+                bridge_status = json.load(f)
+        except Exception:
+            bridge_status = {"status": "unreadable"}
+
+    saved_profiles_count = _count_profile_files()
+    inbox_count = _count_inbox_vars()
+    cfg_status = get_config_status()
+
+    return {
+        "active_count": active_cnt,
+        "active_gb": round(active_bytes / (1024 ** 3), 2),
+        "active_vaultable_count": active_vaultable_cnt,
+        "active_vaultable_gb": round(active_vaultable_bytes / (1024 ** 3), 2),
+        "active_scene_count": active_scene_cnt,
+        "active_scene_gb": round(active_scene_bytes / (1024 ** 3), 2),
+        "active_core_count": active_core_cnt,
+        "active_core_gb": round(active_core_bytes / (1024 ** 3), 2),
+        "vault_count": vault_cnt,
+        "vault_gb": round(vault_bytes / (1024 ** 3), 2),
+        "vault_scene_count": vault_scene_cnt,
+        "vault_character_count": vault_char_cnt,
+        "vault_clothing_count": vault_clothing_cnt,
+        "vault_hair_count": vault_hair_cnt,
+        "vault_other_assets_count": vault_other_assets_cnt,
+        "favorites_count": favorites_cnt,
+        "vault_browseable_count": vault_browseable_cnt,
+        "vault_assets_count": vault_assets_cnt,
+        "saved_profiles_count": saved_profiles_count,
+        "inbox_count": inbox_count,
+        "mounted_count": mounted_cnt,
+        "mounted_gb": round(mounted_bytes / (1024 ** 3), 2),
+        "categories": cats,
+        "category_locations": cat_locs,
+        "bridge": bridge_status,
+        "is_configured": is_configured(),
+        "vam_root": VAM_ROOT,
+        "vault_dir": VAULT_DIR,
+        "inbox_dir": INBOX_DIR,
+        "theme": str(CONFIG.get("theme", "dark")),
+        "ui_scale": str(CONFIG.get("ui_scale", "md")),
+        "view_mode": str(CONFIG.get("view_mode", "md")),
+        "is_ntfs": cfg_status["is_ntfs"],
+        "plugin_installed": cfg_status["plugin_installed"],
+        "bookmark_installed": cfg_status["bookmark_installed"],
+        "scan_progress": get_scan_progress(),
+        "auto_offload_on_vam_exit": bool(CONFIG.get("auto_offload_on_vam_exit", False)),
+        "tutorial_seen": bool(CONFIG.get("tutorial_seen", False)),
+        "lang": str(CONFIG.get("lang", "zh")),
+    }
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) < 2:
+        print("Usage: vault_manager.py [scan|stats|refresh-tags|profiles-stats|vault-scenes|mount <uid>|unmount-all|restore-all]")
+        return 1
+    cmd = argv[1].lower()
+    if cmd == "scan":
+        print(json.dumps(scan_all(), indent=2, ensure_ascii=False))
+    elif cmd == "stats":
+        print(json.dumps(get_stats(), indent=2, ensure_ascii=False))
+    elif cmd == "refresh-tags":
+        print(json.dumps(refresh_tags(), indent=2, ensure_ascii=False))
+    elif cmd == "refresh-thumbs":
+        print(json.dumps(refresh_thumbs(), indent=2, ensure_ascii=False))
+    elif cmd == "move-category" and len(argv) >= 4:
+        print(json.dumps(move_category(argv[2], argv[3]), indent=2, ensure_ascii=False))
+    elif cmd == "check-inbox":
+        print(json.dumps(check_inbox(), indent=2, ensure_ascii=False))
+    elif cmd == "install-inbox":
+        print(json.dumps(install_inbox(), indent=2, ensure_ascii=False))
+    elif cmd == "scan-deps":
+        scope = argv[2].lower() if len(argv) >= 3 else "all"
+        r = scan_library_dependencies(scope)
+        print(json.dumps({
+            "scope": r["scope"],
+            "timestamp": r["timestamp"],
+            "total_checked": r["total_checked"],
+            "packages_with_issues": r["packages_with_issues"],
+            "missing_unique_count": r["missing_unique_count"],
+            "older_unique_count": r["older_unique_count"],
+            "top_missing": r["missing_deps"][:10],
+            "top_older": r["older_deps"][:10],
+        }, indent=2, ensure_ascii=False))
+    elif cmd == "profiles-stats":
+        d = list_saved_profiles()
+        print(json.dumps({
+            "profiles_count": len(d["profiles"]),
+            "total_vault_deps": d["total_vault_deps"],
+            "total_vault_deps_gb": d["total_vault_deps_gb"],
+            "unmounted_vault_deps": d["unmounted_vault_deps"],
+            "with_thumb": sum(1 for p in d["profiles"] if p["thumb_rel"]),
+            "sample_thumbs": [p["thumb_rel"] for p in d["profiles"] if p["thumb_rel"]][:5],
+        }, indent=2, ensure_ascii=False))
+    elif cmd == "vault-scenes":
+        print(json.dumps(vault_scenes(), indent=2, ensure_ascii=False))
+    elif cmd == "vault-assets":
+        print(json.dumps(vault_all_assets(), indent=2, ensure_ascii=False))
+    elif cmd == "mount" and len(argv) >= 3:
+        print(json.dumps(mount_package(argv[2]), indent=2, ensure_ascii=False))
+    elif cmd == "unmount-all":
+        print(json.dumps(unmount_all(), indent=2, ensure_ascii=False))
+    elif cmd == "restore-all":
+        print(json.dumps(restore_all(), indent=2, ensure_ascii=False))
+    else:
+        print(f"Unknown command: {cmd}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))

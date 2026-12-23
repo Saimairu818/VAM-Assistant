@@ -1,0 +1,49 @@
+name: Release & Checks
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ "v*" ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check Python syntax & Web UI old-Chromium compatibility
+        shell: pwsh
+        run: |
+          python -m py_compile src\vault_manager.py src\server.py src\desktop_app.py
+          @'
+          html = open(r"src\web\index.html", "r", encoding="utf-8").read()
+          for bad in ("??", "?.", "confirm(", "aspect-ratio"):
+              assert html.count(bad) == 0, f"Incompatible token {bad!r} found in index.html"
+          print("Web UI compatibility OK")
+          '@ | python -
+
+  build-windows-exe:
+    needs: check
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build dependencies
+        run: python -m pip install -r requirements-build.txt
+      - name: Build VAM-Assistant executable
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File scripts\build_exe.ps1 -Version ${{ github.ref_name }}
+      - name: Upload GitHub Release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist\VAM-Assistant-*.exe

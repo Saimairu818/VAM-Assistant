@@ -1,0 +1,4071 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VAM Assistant</title>
+  <link rel="icon" type="image/png" sizes="256x256" href="/assets/icon.png" />
+  <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+  <link rel="shortcut icon" href="/favicon.ico" />
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #181c26;
+      --surface-2: #222736;
+      --border: #2e3447;
+      --text: #eef1f7;
+      --muted: #98a2b8;
+      --accent: #4f8cff;
+      --accent-hover: #6ba0ff;
+      --purple: #8b5cf6;
+      --purple-hover: #a78bfa;
+      --ok: #31c48d;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(15, 17, 23, 0.96);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 18px;
+    }
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .title-wrap {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      margin: -3px;
+    }
+    .title-wrap > * { margin: 3px; }
+    h1 { margin: 3px 8px 3px 3px; font-size: 19px; letter-spacing: 0.2px; }
+    .app-brand {
+      display: inline-flex;
+      align-items: center;
+      margin: 3px 8px 3px 3px;
+    }
+    .app-brand h1 { margin: 0; }
+    .app-logo {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      margin-right: 8px;
+      display: block;
+      flex-shrink: 0;
+    }
+    .stat-pill {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .stat-pill strong { color: var(--text); }
+    .stat-pill.mounted strong { color: var(--ok); }
+    .stat-pill.bridge-ok strong { color: var(--ok); }
+    .stat-pill.bridge-off strong { color: var(--warn); }
+    .actions { display: flex; flex-wrap: wrap; margin: -3px; }
+    .actions > * { margin: 3px; }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+    }
+    button:hover:not(:disabled) { background: #2c3347; border-color: #424c68; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+    button.char-btn { background: var(--purple); border-color: var(--purple); color: #fff; }
+    button.char-btn:hover:not(:disabled) { background: var(--purple-hover); }
+    button.danger { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.45); color: #fca5a5; }
+    button.danger:hover:not(:disabled) { background: rgba(239,68,68,0.28); }
+    button.inbox-hot {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: var(--warn);
+      color: #fde68a;
+    }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      margin: -4px;
+    }
+    .filters > * { margin: 4px; }
+    input[type="search"], input[type="text"], select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 11px;
+      border-radius: 8px;
+      font-size: 13.5px;
+    }
+    input[type="search"] { flex: 1; min-width: 190px; }
+    select { min-width: 145px; }
+    #categorySelect {
+      background: #212b42;
+      border-color: #476094;
+      font-weight: 600;
+      min-width: 210px;
+    }
+    label.toggle {
+      display: inline-flex;
+      align-items: center;
+      font-size: 13px;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 6px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    label.toggle input { margin-right: 6px; }
+    .panel {
+      display: none;
+      margin-bottom: 16px;
+      padding: 14px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .panel.visible { display: block; }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .panel-head > div { display: flex; flex-wrap: wrap; margin: -3px; }
+    .panel-head > div > * { margin: 3px; }
+    .cat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      grid-gap: 10px;
+    }
+    .cat-row {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .cat-row-info { font-size: 12.5px; line-height: 1.45; }
+    .cat-row-info strong { font-size: 13.5px; color: var(--text); }
+    .cat-row-info span { color: var(--muted); }
+    .inbox-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 12px 14px;
+      margin-top: 10px;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .dep-list { list-style: none; padding: 0; margin: 8px 0 0 0; }
+    .dep-list li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .dep-list li:last-child { border-bottom: none; }
+    .dep-link {
+      color: #93c5fd;
+      text-decoration: none;
+      font-weight: 600;
+      padding: 4px 9px;
+      background: rgba(79, 140, 255, 0.16);
+      border: 1px solid rgba(79, 140, 255, 0.4);
+      border-radius: 6px;
+      font-size: 12px;
+    }
+    .dep-link:hover { background: rgba(79, 140, 255, 0.3); }
+    .profile-banner {
+      display: none;
+      margin-bottom: 16px;
+      padding: 14px 16px;
+      background: rgba(139, 92, 246, 0.12);
+      border: 1px solid rgba(139, 92, 246, 0.4);
+      border-radius: 12px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    .profile-banner.visible { display: flex; }
+    .profile-banner-info { font-size: 13px; color: #ddd6fe; line-height: 1.5; margin-right: 12px; }
+    main { padding: 16px 18px 80px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      grid-gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.15s;
+    }
+    .card:hover { border-color: #46547a; }
+    .card.mounted { border-color: rgba(49, 196, 141, 0.7); }
+    .thumb-wrap {
+      position: relative;
+      width: 100%;
+      height: 170px;
+      background: #0b0d12;
+      overflow: hidden;
+    }
+    .thumb-wrap.portrait { height: 220px; }
+    .thumb-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in; }
+    .thumb-placeholder {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #4a5368;
+      font-size: 13px;
+    }
+    .badge {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(49,196,141,0.92);
+      color: #062118;
+    }
+    .badge.warn { background: rgba(245,158,11,0.94); color: #1f1300; }
+    .tag-pill {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(24, 28, 38, 0.86);
+      color: #dbeafe;
+      cursor: pointer;
+    }
+    .tag-pill.character {
+      background: rgba(109, 40, 217, 0.88);
+      color: #f3e8ff;
+      border-color: rgba(196, 181, 253, 0.45);
+    }
+    .card-tools {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      display: flex;
+    }
+    .mini-btn {
+      padding: 3px 7px;
+      font-size: 13px;
+      border-radius: 6px;
+      background: rgba(15, 17, 23, 0.84);
+      border: 1px solid rgba(255,255,255,0.22);
+      color: #e2e8f0;
+      margin-left: 4px;
+    }
+    .mini-btn.fav-on { color: #fbbf24; border-color: rgba(251,191,36,0.7); }
+    .card-body {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+    .card-body > * { margin-bottom: 8px; }
+    .card-body > *:last-child { margin-bottom: 0; }
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .creator {
+      background: var(--surface-2);
+      padding: 2px 8px;
+      border-radius: 5px;
+      color: #b7c4e0;
+      max-width: 65%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .pkg-title { font-size: 14px; font-weight: 600; line-height: 1.3; word-break: break-word; }
+    .scene-select { width: 100%; padding: 6px 8px; font-size: 12px; min-width: 0; }
+    .card-actions {
+      margin-top: auto;
+      display: flex;
+      margin-left: -4px;
+      margin-right: -4px;
+      padding-top: 4px;
+    }
+    .card-actions > * { margin: 0 4px; }
+    .card-actions button { flex: 1; padding: 9px 10px; font-size: 12.5px; }
+    .pager {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 24px;
+    }
+    .pager > * { margin: 4px 5px; }
+    .empty { text-align: center; padding: 60px 20px; color: var(--muted); font-size: 15px; }
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--purple));
+      transition: width 0.25s ease;
+    }
+    #onboardingCard {
+      border-color: rgba(79, 140, 255, 0.55);
+      background: linear-gradient(180deg, rgba(79, 140, 255, 0.08), var(--surface));
+    }
+    .onboard-summary {
+      font-size: 13.5px;
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .onboard-warn {
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+    .onboard-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      grid-gap: 12px;
+      margin-top: 12px;
+    }
+    .onboard-opt {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+    }
+    .onboard-opt.recommended {
+      border-color: rgba(79, 140, 255, 0.65);
+    }
+    .onboard-opt.done {
+      border-color: rgba(49, 196, 141, 0.65);
+    }
+    .onboard-opt-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+    .onboard-opt-desc {
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.5;
+      margin-bottom: 8px;
+    }
+    .onboard-opt-meta {
+      font-size: 12px;
+      color: #93c5fd;
+      line-height: 1.45;
+      margin-bottom: 12px;
+    }
+    .onboard-opt.done .onboard-opt-meta {
+      color: var(--ok);
+    }
+    .onboard-opt button {
+      margin-top: auto;
+      width: 100%;
+    }
+    .onboard-step-tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      color: #fde68a;
+      margin-bottom: 8px;
+      align-self: flex-start;
+    }
+    .onboard-step-tag.done {
+      background: rgba(49, 196, 141, 0.18);
+      border-color: rgba(49, 196, 141, 0.55);
+      color: #86efac;
+    }
+    .onboard-step-tag.blue {
+      background: rgba(79, 140, 255, 0.18);
+      border-color: rgba(79, 140, 255, 0.55);
+      color: #93c5fd;
+    }
+    .onboard-step-locked {
+      opacity: 0.52;
+    }
+    .onboard-lock-hint {
+      margin: 6px 0 10px;
+      padding: 8px 11px;
+      border-radius: 8px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .tutorial-steps {
+      margin-top: 10px;
+    }
+    .tutorial-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 11px 13px;
+      margin-bottom: 10px;
+    }
+    .tutorial-item:last-child {
+      margin-bottom: 0;
+    }
+    .tutorial-item-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+    .tutorial-item-body {
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+    .tutorial-footer {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 14px;
+    }
+    #btnBackTop {
+      position: fixed;
+      right: 20px;
+      bottom: 22px;
+      z-index: 40;
+      display: none;
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-size: 13px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+    #btnBackTop.visible { display: inline-block; }
+    #toast {
+      position: fixed;
+      bottom: 72px;
+      right: 20px;
+      z-index: 50;
+      max-width: 440px;
+      background: #1f2536;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.45;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+      display: none;
+      white-space: pre-wrap;
+    }
+    .modal-bg {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 60;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-bg.visible { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 680px;
+      max-height: 82vh;
+      overflow-y: auto;
+      padding: 16px 18px;
+    }
+    .img-modal {
+      max-width: 94vw;
+      max-height: 92vh;
+      width: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+    }
+    .img-stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: auto;
+      background: #090b10;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      min-width: 300px;
+      min-height: 220px;
+      max-height: 78vh;
+    }
+    .img-stage img {
+      max-width: 88vw;
+      max-height: 76vh;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+      cursor: zoom-in;
+    }
+    .img-stage.zoomed {
+      align-items: flex-start;
+      justify-content: flex-start;
+    }
+    .img-stage.zoomed img {
+      max-width: none;
+      max-height: none;
+      cursor: zoom-out;
+    }
+    .card.batch-selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(79, 140, 255, 0.35);
+    }
+    .batch-check-wrap {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(15, 17, 23, 0.88);
+      border: 1px solid rgba(79, 140, 255, 0.65);
+      color: #dbeafe;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .batch-check-wrap input {
+      margin: 0 5px 0 0;
+      cursor: pointer;
+    }
+    #btnBatchMode.active {
+      background: rgba(79, 140, 255, 0.24);
+      border-color: var(--accent);
+      color: #dbeafe;
+    }
+    #batchBar {
+      border-color: rgba(79, 140, 255, 0.65);
+      background: linear-gradient(180deg, rgba(79, 140, 255, 0.1), var(--surface));
+    }
+    #tourBackdrop {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      z-index: 80;
+      display: none;
+      background: transparent;
+    }
+    #tourBackdrop.dim {
+      background: rgba(8, 10, 16, 0.78);
+    }
+    #tourSpotlight {
+      position: fixed;
+      z-index: 81;
+      display: none;
+      pointer-events: none;
+      border-radius: 10px;
+      border: 2px solid var(--accent);
+      box-shadow: 0 0 0 9999px rgba(8, 10, 16, 0.78), 0 0 24px rgba(79, 140, 255, 0.6);
+      transition: top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease;
+    }
+    #tourPopover {
+      position: fixed;
+      z-index: 82;
+      display: none;
+      width: 400px;
+      max-width: calc(100vw - 24px);
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      padding: 15px 17px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.72);
+    }
+    .tour-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(79, 140, 255, 0.2);
+      border: 1px solid rgba(79, 140, 255, 0.55);
+      color: #93c5fd;
+    }
+    #tourTitle {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      margin: 8px 0 6px;
+    }
+    #tourBody {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.58;
+    }
+    #tourBody strong { color: var(--text); }
+    #tourBody code {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 12px;
+      color: #dbeafe;
+    }
+    .tour-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 14px;
+    }
+    .tour-nav-btns {
+      display: flex;
+      margin: -3px;
+    }
+    .tour-nav-btns > * { margin: 3px; }
+    /* Light theme (manual or system follow-Windows) */
+    body.theme-light {
+      --bg: #f3f5f9;
+      --surface: #ffffff;
+      --surface-2: #e9edf5;
+      --border: #cfd6e3;
+      --text: #151b26;
+      --muted: #526077;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --purple: #7c3aed;
+      --purple-hover: #6d28d9;
+      --ok: #0f9f6e;
+      --warn: #d97706;
+      --danger: #dc2626;
+    }
+    body.theme-light header {
+      background: rgba(255, 255, 255, 0.96);
+    }
+    body.theme-light button:hover:not(:disabled) {
+      background: #dce3f0;
+      border-color: #aeb9ce;
+    }
+    body.theme-light #categorySelect {
+      background: #e5edff;
+      border-color: #93b4f5;
+      color: #151b26;
+    }
+    body.theme-light .creator { color: #334155; }
+    body.theme-light .dep-link {
+      color: #1d4ed8;
+      background: rgba(37, 99, 235, 0.1);
+      border-color: rgba(37, 99, 235, 0.35);
+    }
+    body.theme-light .onboard-warn,
+    body.theme-light .onboard-lock-hint {
+      background: rgba(217, 119, 6, 0.12);
+      border-color: rgba(217, 119, 6, 0.45);
+      color: #92400e;
+    }
+    body.theme-light .profile-banner {
+      background: rgba(124, 58, 237, 0.08);
+      border-color: rgba(124, 58, 237, 0.35);
+    }
+    body.theme-light .profile-banner-info { color: #4c1d95; }
+    body.theme-light #toast {
+      background: #1e293b;
+      color: #f8fafc;
+      border-color: #334155;
+    }
+    body.theme-light #tourBody code {
+      background: #e9edf5;
+      color: #1e293b;
+    }
+    body.theme-light .tag-pill {
+      background: rgba(255, 255, 255, 0.9);
+      color: #1e3a8a;
+      border-color: rgba(30, 58, 138, 0.2);
+    }
+    body.theme-light .tag-pill.character {
+      background: rgba(109, 40, 217, 0.92);
+      color: #f5f3ff;
+    }
+    body.theme-light .mini-btn {
+      background: rgba(255, 255, 255, 0.9);
+      color: #1e293b;
+      border-color: rgba(15, 23, 42, 0.2);
+    }
+    body.theme-light .batch-check-wrap {
+      background: rgba(255, 255, 255, 0.94);
+      color: #1e3a8a;
+    }
+    /* UI Scaling (no CSS zoom so getBoundingClientRect stays exact for spotlight tour) */
+    body.ui-sm button, body.ui-sm input[type="search"], body.ui-sm input[type="text"], body.ui-sm select { font-size: 12px; padding: 6px 9px; }
+    body.ui-sm .stat-pill { font-size: 11px; padding: 3px 8px; }
+    body.ui-sm .pkg-title { font-size: 12.5px; }
+    body.ui-sm .meta-row { font-size: 11px; }
+    body.ui-sm .inbox-box { font-size: 12px; }
+    body.ui-sm h1 { font-size: 17px; }
+
+    body.ui-lg button, body.ui-lg input[type="search"], body.ui-lg input[type="text"], body.ui-lg select { font-size: 14.5px; padding: 9px 14px; }
+    body.ui-lg .stat-pill { font-size: 13px; padding: 5px 12px; }
+    body.ui-lg .pkg-title { font-size: 15.5px; }
+    body.ui-lg .meta-row { font-size: 13px; }
+    body.ui-lg .inbox-box { font-size: 14px; }
+    body.ui-lg h1 { font-size: 21px; }
+
+    body.ui-xl button, body.ui-xl input[type="search"], body.ui-xl input[type="text"], body.ui-xl select { font-size: 16px; padding: 11px 16px; }
+    body.ui-xl .stat-pill { font-size: 14.5px; padding: 6px 13px; }
+    body.ui-xl .pkg-title { font-size: 17px; }
+    body.ui-xl .meta-row { font-size: 14px; }
+    body.ui-xl .inbox-box { font-size: 15px; }
+    body.ui-xl h1 { font-size: 23px; }
+
+    /* View modes: list / sm / md / lg */
+    .grid.view-sm {
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      grid-gap: 11px;
+    }
+    .grid.view-sm .thumb-wrap { height: 120px; }
+    .grid.view-sm .thumb-wrap.portrait { height: 155px; }
+    .grid.view-sm .card-body { padding: 8px 9px; }
+    .grid.view-sm .card-actions button { padding: 6px 7px; font-size: 11.5px; }
+    .grid.view-sm .pkg-title { font-size: 12.5px; }
+
+    .grid.view-lg {
+      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+      grid-gap: 18px;
+    }
+    .grid.view-lg .thumb-wrap { height: 240px; }
+    .grid.view-lg .thumb-wrap.portrait { height: 300px; }
+
+    .grid.view-list {
+      display: flex;
+      flex-direction: column;
+      grid-gap: 8px;
+    }
+    .grid.view-list .card {
+      flex-direction: row;
+      align-items: center;
+      padding: 8px 10px;
+    }
+    .grid.view-list .thumb-wrap {
+      width: 104px;
+      height: 70px;
+      flex-shrink: 0;
+      border-radius: 7px;
+      margin-right: 12px;
+    }
+    .grid.view-list .thumb-wrap.portrait {
+      width: 72px;
+      height: 86px;
+    }
+    .grid.view-list .thumb-wrap .tag-pill,
+    .grid.view-list .thumb-wrap .badge,
+    .grid.view-list .thumb-wrap .batch-check-wrap {
+      font-size: 10px;
+      padding: 2px 5px;
+    }
+    .grid.view-list .thumb-wrap .mini-btn {
+      font-size: 11px;
+      padding: 2px 5px;
+    }
+    .grid.view-list .card-body {
+      flex-direction: row;
+      align-items: center;
+      flex-wrap: wrap;
+      padding: 0;
+      flex: 1;
+      min-width: 0;
+    }
+    .grid.view-list .card-body > * {
+      margin-bottom: 0;
+      margin-right: 10px;
+    }
+    .grid.view-list .meta-row { min-width: 160px; max-width: 220px; }
+    .grid.view-list .pkg-title { flex: 1; min-width: 180px; }
+    .grid.view-list .scene-select { width: auto; max-width: 220px; }
+    .grid.view-list .card-actions {
+      margin-top: 0;
+      margin-left: auto;
+      margin-right: 0;
+      padding-top: 0;
+      min-width: 210px;
+    }
+    .settings-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+    }
+    .settings-tab-btn {
+      margin-right: 6px;
+      padding: 7px 14px;
+      font-size: 13px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .settings-tab-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-top">
+      <div class="title-wrap">
+        <div class="app-brand">
+          <img class="app-logo" src="/assets/icon.png" alt="VAM Assistant" />
+          <h1>VAM Assistant</h1>
+        </div>
+        <span class="stat-pill" id="statActive">常駐：<strong>-</strong></span>
+        <span class="stat-pill" id="statVault">已歸檔：<strong>-</strong></span>
+        <span class="stat-pill mounted" id="statMounted">已掛載：<strong>-</strong></span>
+        <span class="stat-pill bridge-off" id="statBridge">橋接：<strong>檢查中…</strong></span>
+      </div>
+      <div class="actions">
+        <button id="btnInboxPanel">📥 檢查新 Mod</button>
+        <button id="btnLibDepsPanel">🔍 全庫依賴</button>
+        <button id="btnMaintPanel">🧰 維護／管理</button>
+        <button id="btnSettingsPanel">⚙️ 設定</button>
+        <button id="btnRescanVam">🔄 重新掃描 VaM</button>
+        <button id="btnRefreshApp">⟳ 重新整理</button>
+        <button id="btnUnmountAll">🧹 全部卸載</button>
+        <button id="btnTutorialModal" title="快速導覽教學">❓ 教學</button>
+        <button id="btnLangToggle">EN</button>
+      </div>
+    </div>
+
+    <div class="filters">
+      <select id="categorySelect" aria-label="Category">
+        <option value="all">全部場景／角色</option>
+        <option value="scene">🎬 場景 Scene</option>
+        <option value="character">👤 角色 Character</option>
+        <option value="clothing">👗 服裝 Clothing</option>
+        <option value="hair">💇 頭髮 Hair</option>
+        <option value="assets">🧱 其他資產 Assets</option>
+        <option value="profiles">⭐ 已儲存人物 Profile</option>
+        <option value="favorites">❤️ 我的最愛 Favorites</option>
+      </select>
+      <select id="assetSubcatSelect" style="display:none;">
+        <option value="">所有其他資產</option>
+        <option value="Morphs">🧬 Morphs</option>
+        <option value="Skin/Texture">🎨 Skin/Texture</option>
+        <option value="AssetBundle">🧱 AssetBundle</option>
+        <option value="Other/Preset">🧩 Other/Preset</option>
+        <option value="Audio">🔊 Audio</option>
+      </select>
+      <input type="search" id="searchInput" placeholder="搜尋場景／角色名、作者、UID…" />
+      <select id="creatorSelect"><option value="">所有作者</option></select>
+      <select id="readySelect" style="display:none;">
+        <option value="all">全部人物</option>
+        <option value="needs_mount">未掛載依賴</option>
+        <option value="ready">已就緒</option>
+      </select>
+      <select id="sortSelect">
+        <option value="newest">最新修改</option>
+        <option value="name">名稱 A–Z</option>
+        <option value="creator">作者 A–Z</option>
+        <option value="size">檔案最大</option>
+      </select>
+      <select id="viewModeSelect" aria-label="View Mode">
+        <option value="list">☰ 列表</option>
+        <option value="sm">▦ 小圖示</option>
+        <option value="md">⊞ 中圖示</option>
+        <option value="lg">⬜ 大圖示</option>
+      </select>
+      <label class="toggle" id="mountedOnlyWrap"><input type="checkbox" id="mountedOnly" /> <span id="lblMountedOnly">只顯示已掛載</span></label>
+      <button id="btnBatchMode">☑️ 批次分類</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="setupBanner" class="panel visible" style="display:none;border-color:var(--warn);">
+      <div class="panel-head"><span id="txtSetupTitle">👋 首次使用設定：請輸入你的 VaM 安裝資料夾（包含 VaM.exe）</span></div>
+      <div class="filters">
+        <input type="text" id="setupVamRoot" placeholder="例如：D:\Games\VAM" style="flex:1;min-width:260px;" />
+        <button id="btnBrowseSetup">📂 瀏覽</button>
+        <button class="primary" id="btnSaveSetup">💾 儲存並驗證</button>
+      </div>
+    </div>
+
+    <div id="scanProgressBanner" class="panel" style="display:none;border-color:var(--accent);">
+      <div class="panel-head" style="margin-bottom:4px;">
+        <span id="txtScanStatus">🔎 正在掃描 VaM Mod 庫…</span>
+        <span id="txtScanMeta" style="font-size:12.5px;color:var(--muted);font-weight:600;"></span>
+      </div>
+      <div class="progress-track">
+        <div id="scanProgressFill" class="progress-fill"></div>
+      </div>
+    </div>
+
+    <div id="onboardingCard" class="panel" style="display:none;">
+      <div class="panel-head">
+        <span id="txtOnboardTitle">🚀 首次初始化：請先完成 VaM 整合</span>
+        <div>
+          <button id="btnDismissOnboard" style="display:none;">✕</button>
+        </div>
+      </div>
+      <div id="txtOnboardSummary" class="onboard-summary"></div>
+      <div id="txtOnboardNtfsWarn" class="onboard-warn" style="display:none;"></div>
+
+      <div id="obStep1Wrap" style="margin-top:12px;">
+        <div id="obCardInteg" class="onboard-opt recommended">
+          <span id="txtObStep1Badge" class="onboard-step-tag">步驟 1 / 2（必做）</span>
+          <div id="txtObIntegTitle" class="onboard-opt-title"></div>
+          <div id="txtObIntegDesc" class="onboard-opt-desc"></div>
+          <div id="txtObIntegStatus" class="onboard-opt-meta"></div>
+          <button class="char-btn" id="btnOnboardIntegrate"></button>
+        </div>
+      </div>
+
+      <div id="obStep2Wrap" style="margin-top:14px;">
+        <span id="txtObStep2Badge" class="onboard-step-tag blue">步驟 2 / 2：選擇 Vault 歸檔模式</span>
+        <div id="txtObStep2Lock" class="onboard-lock-hint" style="display:none;"></div>
+        <div id="obFolderPrefsBox" class="inbox-box" style="margin:8px 0 10px;">
+          <div style="font-weight:700;margin-bottom:8px;" id="txtObPrefsTitle">📁 儲存位置與卸載設定（預設為遊戲資料夾）</div>
+          <div class="filters" style="margin-bottom:6px;">
+            <span id="lblObVaultDir" style="font-size:12.5px;min-width:110px;">Vault 資料夾：</span>
+            <input type="text" id="obVaultDir" style="flex:1;min-width:220px;" />
+            <button id="btnBrowseObVault">📂 瀏覽</button>
+          </div>
+          <div id="txtObVaultHint" style="font-size:11.5px;color:var(--muted);margin-bottom:8px;"></div>
+          <div class="filters" style="margin-bottom:8px;">
+            <span id="lblObInboxDir" style="font-size:12.5px;min-width:110px;">新 Mod 收件匣：</span>
+            <input type="text" id="obInboxDir" style="flex:1;min-width:220px;" />
+            <button id="btnBrowseObInbox">📂 瀏覽</button>
+          </div>
+          <label class="toggle"><input type="checkbox" id="obAutoOffload" /> <span id="lblObAutoOffload">關閉 VaM 時自動卸載</span></label>
+        </div>
+        <div class="onboard-grid" style="margin-top:6px;">
+          <div id="obCardFull" class="onboard-opt recommended">
+            <div id="txtObFullTitle" class="onboard-opt-title"></div>
+            <div id="txtObFullDesc" class="onboard-opt-desc"></div>
+            <div id="txtObFullEst" class="onboard-opt-meta"></div>
+            <button class="primary" id="btnOnboardFullVault"></button>
+          </div>
+          <div id="obCardScene" class="onboard-opt">
+            <div id="txtObSceneTitle" class="onboard-opt-title"></div>
+            <div id="txtObSceneDesc" class="onboard-opt-desc"></div>
+            <div id="txtObSceneEst" class="onboard-opt-meta"></div>
+            <button id="btnOnboardSceneVault"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="inboxPanel" class="panel">
+      <div class="panel-head">
+        <span id="txtInboxTitle">📥 安裝新 Mod 專區（<code>Install_New_Mods</code>）</span>
+        <div>
+          <button id="btnPickInboxFiles">📦 選擇 .var 並搬移</button>
+          <button id="btnOpenInbox">📂 打開資料夾</button>
+          <button id="btnRefreshInbox">🔄 重新檢查</button>
+          <button class="primary" id="btnInstallInbox">⚡ 安裝並掃描依賴</button>
+          <button id="btnCloseInboxPanel">✕</button>
+        </div>
+      </div>
+      <div id="inboxPendingBox" class="inbox-box">Checking Install_New_Mods…</div>
+      <div id="inboxDlProgress" class="inbox-box" style="display:none;border-color:rgba(79,140,255,0.45);"></div>
+      <div id="inboxReportBox" class="inbox-box" style="display:none;"></div>
+    </div>
+
+    <div id="libDepsPanel" class="panel">
+      <div class="panel-head">
+        <span id="txtLibDepsTitle">🔍 全庫 Dependency 掃描</span>
+        <div>
+          <select id="libDepsScope" style="padding:6px 10px;font-size:13px;">
+            <option value="all">全部 Mod</option>
+            <option value="scenes">全部場景 (Scenes)</option>
+            <option value="profiles">已儲存人物 (Profiles)</option>
+          </select>
+          <button class="primary" id="btnRunLibDeps">⚡ 開始掃描</button>
+          <button id="btnCloseLibDepsPanel">✕</button>
+        </div>
+      </div>
+      <div id="libDepsSummary" class="inbox-box">點擊「⚡ 開始掃描」檢查全庫缺少或過舊的依賴。</div>
+      <div class="filters" style="margin-top:10px;">
+        <input type="search" id="libDepsSearch" placeholder="搜尋缺少的 Dependency 或來源 Mod…" />
+        <select id="libDepsKind">
+          <option value="all">全部（缺少 + 舊版）</option>
+          <option value="missing">只看缺少</option>
+          <option value="older">只看舊版</option>
+        </select>
+        <label class="toggle"><input type="checkbox" id="libDepsHubOnly" /> <span id="lblHubOnly">只看 VaM Hub 可下載</span></label>
+        <button id="btnCopyAllLibDeps">📋 複製全部清單</button>
+      </div>
+      <div id="libDepsListBox" class="inbox-box" style="display:none;"></div>
+      <div class="pager" id="libDepsPager" style="display:none;margin-top:12px;">
+        <button id="libDepsPrev">←</button>
+        <select id="libDepsPageJump" style="min-width:110px;padding:6px 8px;font-size:12.5px;"></select>
+        <span id="libDepsPageInfo" style="font-size:12.5px;color:var(--muted);">1 / 1</span>
+        <button id="libDepsNext">→</button>
+      </div>
+    </div>
+
+    <div id="maintPanel" class="panel">
+      <div class="panel-head">
+        <span id="txtMaintPanelTitle">🧰 檔案庫維護與類別管理</span>
+        <div>
+          <button id="btnCloseMaintPanel">✕</button>
+        </div>
+      </div>
+
+      <div class="inbox-box">
+        <div style="font-weight:700;margin-bottom:8px;" id="txtMaintTitle">🧹 舊版 `.var` 去重清理 &amp; 壞檔偵測</div>
+        <div class="actions">
+          <button id="btnScanMaint">🔎 掃描舊版與壞檔</button>
+          <button class="danger" id="btnCleanOld" disabled>🗑 清理舊版（移至資源回收筒）</button>
+          <button class="danger" id="btnCleanCorrupt" disabled>🩺 清理壞檔（移至資源回收筒）</button>
+        </div>
+        <div id="maintResult" style="margin-top:8px;font-size:12.5px;color:var(--muted);">尚未掃描。</div>
+      </div>
+
+      <div class="inbox-box">
+        <div style="font-weight:700;margin-bottom:8px;" id="txtCatMgrTitle">類別常駐／歸檔管理</div>
+        <div id="catGrid" class="cat-grid"></div>
+      </div>
+    </div>
+
+    <div id="settingsPanel" class="panel">
+      <div class="panel-head">
+        <span id="txtSettingsTitle">⚙️ 系統與介面設定</span>
+        <div>
+          <button id="btnCloseSettingsPanel">✕</button>
+        </div>
+      </div>
+
+      <div class="settings-tabs">
+        <button class="settings-tab-btn active" id="btnSettingsTabFeatures">⚙️ 功能設定</button>
+        <button class="settings-tab-btn" id="btnSettingsTabUI">🎨 介面設定</button>
+      </div>
+
+      <div id="settingsTabFeatures">
+        <div class="inbox-box">
+          <div style="font-weight:700;margin-bottom:8px;" id="txtBasicCfg">基本設定與 VaM 整合</div>
+          <div class="filters">
+            <input type="text" id="cfgVamRoot" placeholder="D:\Games\VAM" style="flex:1;min-width:240px;" />
+            <button id="btnBrowseCfg">📂 瀏覽</button>
+            <button class="primary" id="btnCfgSave">💾 儲存路徑</button>
+            <button id="btnIntegrateVam">🔌 整合 VaM 插件與書籤</button>
+            <button id="btnRefreshTags">🏷️ 重新通用結構分類</button>
+            <button id="btnVaultNew">📦 掃描並歸檔新檔案</button>
+            <button class="danger" id="btnRestoreAll">↩ 全部還原</button>
+          </div>
+          <div style="margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;">
+            <label class="toggle" style="margin-right:10px;"><input type="checkbox" id="cfgAutoOffload" /> <span id="lblAutoOffload">關閉 VaM 時自動卸載</span></label>
+            <span id="cfgStatusText" style="font-size:12.5px;color:var(--muted);"></span>
+          </div>
+        </div>
+
+        <div class="inbox-box">
+          <div style="font-weight:700;margin-bottom:8px;" id="txtDirCfgTitle">📁 搬移 Vault 與新 Mod 收件匣資料夾</div>
+          <div class="filters" style="margin-bottom:6px;">
+            <span id="lblCfgVaultDir" style="font-size:12.5px;min-width:110px;">Vault 資料夾：</span>
+            <input type="text" id="cfgVaultDir" style="flex:1;min-width:220px;" />
+            <button id="btnBrowseCfgVault">📂 瀏覽</button>
+          </div>
+          <div id="txtCfgVaultHint" style="font-size:11.5px;color:var(--muted);margin-bottom:8px;"></div>
+          <div class="filters" style="margin-bottom:8px;">
+            <span id="lblCfgInboxDir" style="font-size:12.5px;min-width:110px;">新 Mod 收件匣：</span>
+            <input type="text" id="cfgInboxDir" style="flex:1;min-width:220px;" />
+            <button id="btnBrowseCfgInbox">📂 瀏覽</button>
+          </div>
+          <div class="actions">
+            <button class="primary" id="btnRelocateDirs">📦 套用並搬移資料夾</button>
+            <button id="btnResetDefaultDirs">↩ 恢復預設遊戲目錄</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="settingsTabUI" style="display:none;">
+        <div class="inbox-box">
+          <div style="font-weight:700;margin-bottom:8px;" id="txtUiCfgTitle">🎨 外觀與介面設定</div>
+          <div class="filters">
+            <span id="lblThemeCfg" style="font-size:12.5px;">主題顏色：</span>
+            <select id="cfgThemeSelect">
+              <option value="dark">🌙 深色模式</option>
+              <option value="light">☀️ 淺色模式</option>
+              <option value="system">🖥 跟隨 Windows</option>
+            </select>
+            <span id="lblScaleCfg" style="font-size:12.5px;margin-left:8px;">介面大小：</span>
+            <select id="cfgScaleSelect">
+              <option value="sm">小（90%）</option>
+              <option value="md">標準（100%）</option>
+              <option value="lg">大（112%）</option>
+              <option value="xl">特大（125%）</option>
+            </select>
+            <span id="lblViewCfg" style="font-size:12.5px;margin-left:8px;">預設檢視：</span>
+            <select id="cfgViewModeSelect">
+              <option value="list">☰ 列表</option>
+              <option value="sm">▦ 小圖示</option>
+              <option value="md">⊞ 中圖示</option>
+              <option value="lg">⬜ 大圖示</option>
+            </select>
+            <span id="lblLangCfg" style="font-size:12.5px;margin-left:8px;">介面語言：</span>
+            <select id="cfgLangSelect">
+              <option value="zh">繁體中文</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="inbox-box">
+          <div style="font-weight:700;margin-bottom:8px;" id="txtUiHelpTitle">❓ 導覽與提示</div>
+          <div class="actions">
+            <button id="btnCfgStartTour">❓ 重新觀看按鈕導覽</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="profileBanner" class="profile-banner">
+      <div class="profile-banner-info" id="profileBannerInfo">正在掃描已儲存人物依賴…</div>
+      <button class="char-btn" id="btnMountAllProfiles">⚡ 一鍵掛載全部人物依賴並重新掃描</button>
+    </div>
+
+    <div id="batchBar" class="panel" style="display:none;">
+      <div class="panel-head" style="margin-bottom:8px;">
+        <span id="txtBatchTitle">☑️ 批次修改分類</span>
+        <div>
+          <button id="btnCloseBatchBar">✕</button>
+        </div>
+      </div>
+      <div class="filters">
+        <select id="batchScopeSelect">
+          <option value="selected">多選項目</option>
+          <option value="creator">依作者批次修改</option>
+        </select>
+        <span id="batchSelectedControls" style="display:inline-flex;align-items:center;flex-wrap:wrap;">
+          <span id="txtBatchCount" class="stat-pill" style="margin-right:6px;">已選 0 項</span>
+          <button id="btnBatchSelectPage" style="margin-right:4px;">全選本頁</button>
+          <button id="btnBatchClear">清除選取</button>
+        </span>
+        <span id="batchCreatorControls" style="display:none;align-items:center;flex-wrap:wrap;">
+          <select id="batchCreatorSelect" style="margin-right:6px;"></select>
+          <label class="toggle"><input type="checkbox" id="batchOnlyCurrentTab" /> <span id="lblBatchOnlyTab">僅套用於目前分類</span></label>
+        </span>
+        <select id="batchTargetCategory">
+          <option value="scene">🎬 場景</option>
+          <option value="character">👤 角色</option>
+          <option value="Clothing">👗 服裝</option>
+          <option value="Hair">💇 頭髮</option>
+          <option value="Morphs">🧬 體型／臉型 (Morphs)</option>
+          <option value="Skin/Texture">🎨 皮膚／貼圖</option>
+          <option value="AssetBundle">🧱 資源包 (AssetBundle)</option>
+          <option value="Other/Preset">🧩 其他／預設</option>
+          <option value="Audio">🔊 音訊</option>
+          <option value="Plugin/Script">🔌 插件／腳本</option>
+        </select>
+        <button class="primary" id="btnBatchApply">✅ 套用分類</button>
+      </div>
+    </div>
+
+    <div id="grid" class="grid"></div>
+    <div id="empty" class="empty" style="display:none;">找不到符合條件的項目。</div>
+    <div class="pager">
+      <button id="prevPage">← 上一頁</button>
+      <select id="pageJumpSelect" style="min-width:120px;padding:7px 10px;font-size:13px;"></select>
+      <span id="pageInfo" style="font-size:13px;color:var(--muted);">1 / 1</span>
+      <button id="nextPage">下一頁 →</button>
+    </div>
+  </main>
+
+  <div id="depsModalBg" class="modal-bg">
+    <div class="modal">
+      <div class="panel-head">
+        <span id="depsModalTitle">依賴詳情</span>
+        <button id="btnCloseDepsModal">✕</button>
+      </div>
+      <div id="depsModalBody" class="inbox-box" style="margin-top:0;">Loading…</div>
+    </div>
+  </div>
+
+  <div id="hubConsentModalBg" class="modal-bg">
+    <div class="modal" style="max-width:520px;">
+      <div class="panel-head">
+        <span id="hubConsentTitle">🔞 VaM Hub 使用條款與年齡確認</span>
+        <button id="btnCloseHubConsent">✕</button>
+      </div>
+      <div id="hubConsentBody" class="inbox-box" style="margin-top:0;line-height:1.65;"></div>
+      <div class="actions" style="margin-top:14px;justify-content:flex-end;">
+        <button id="btnHubConsentCancel">取消</button>
+        <button class="primary" id="btnHubConsentAgree">✅ 我已年滿 18 歲並同意下載</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="tourBackdrop"></div>
+  <div id="tourSpotlight"></div>
+  <div id="tourPopover">
+    <div class="panel-head" style="margin-bottom:4px;">
+      <span id="tourStepBadge" class="tour-badge">1 / 12</span>
+      <button id="btnTourClose" style="padding:4px 8px;font-size:12px;">✕</button>
+    </div>
+    <div id="tourTitle"></div>
+    <div id="tourBody"></div>
+    <div class="tour-footer">
+      <button id="btnTourSkip" style="font-size:12.5px;padding:6px 10px;">略過導覽</button>
+      <div class="tour-nav-btns">
+        <button id="btnTourPrev" style="font-size:12.5px;padding:6px 10px;">← 上一步</button>
+        <button class="primary" id="btnTourNext" style="font-size:12.5px;padding:6px 12px;">下一步 →</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="imgModalBg" class="modal-bg" style="z-index:70;background:rgba(0,0,0,0.86);">
+    <div class="img-modal">
+      <div class="panel-head" style="margin-bottom:8px;">
+        <span id="imgModalTitle" style="margin-right:12px;">Image Preview</span>
+        <div>
+          <button id="btnImgZoom">🔍 1:1</button>
+          <button id="btnCloseImgModal">✕</button>
+        </div>
+      </div>
+      <div id="imgStage" class="img-stage">
+        <img id="imgModalEl" src="" alt="" />
+      </div>
+      <div class="img-nav-row" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-top:8px;">
+        <span id="imgModalMeta" style="font-size:12px;color:var(--muted);"></span>
+        <div id="imgGalleryNav" style="display:none;align-items:center;">
+          <button id="btnImgPrev" style="padding:5px 10px;">←</button>
+          <span id="imgCounter" style="font-size:12.5px;color:var(--muted);margin:0 8px;">1 / 1</span>
+          <button id="btnImgNext" style="padding:5px 10px;">→</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <button id="btnBackTop" title="Back to top">↑ 頂部</button>
+  <div id="toast"></div>
+
+  <script>
+    const I18N = {
+      zh: {
+        inboxBtn: '📥 檢查新 Mod',
+        libDepsBtn: '🔍 全庫依賴',
+        maintPanelBtn: '🧰 維護／管理',
+        maintPanelTitle: '🧰 檔案庫維護與類別管理',
+        settingsBtn: '⚙️ 設定',
+        rescanBtn: '🔄 重新掃描 VaM',
+        unmountBtn: '🧹 全部卸載',
+        langBtn: 'EN',
+        allCreators: '所有作者',
+        mountedOnly: '只顯示已掛載',
+        searchPkg: '搜尋場景／角色名稱、作者、UID…',
+        searchProfile: '搜尋已儲存人物名稱…',
+        prev: '← 上一頁',
+        next: '下一頁 →',
+        backTop: '↑ 頂部',
+        empty: '找不到符合條件的項目。',
+        catAll: '全部場景／角色',
+        catScene: '🎬 場景',
+        catChar: '👤 角色',
+        catCloth: '👗 服裝',
+        catHair: '💇 頭髮',
+        catAssets: '🧱 其他資產',
+        catProfiles: '⭐ 已儲存人物',
+        catFavs: '❤️ 我的最愛',
+        confirmArm: '⚠️ 請再點擊一次確認',
+        hubOnly: '只看 VaM Hub 可下載',
+        autoOffload: '關閉 VaM 時自動卸載',
+        noHub: '非 Hub 資源',
+        googleSearch: '🔎 Google 搜尋',
+        hubPage: '🔗 VaM Hub 頁面',
+        hubUpdate: '🔗 VaM Hub 更新頁',
+        directDl: '⬇️ 直接下載',
+        statActiveLabel: '常駐',
+        statVaultLabel: '已歸檔',
+        statMountedLabel: '已掛載',
+        statBridgeLabel: '橋接',
+        cfgNtfsOk: 'NTFS ✓',
+        cfgNtfsWarn: '非 NTFS ⚠️',
+        cfgPluginLabel: '插件',
+        cfgBookmarkLabel: '書籤',
+        vaultNewBtn: '📦 掃描並歸檔新檔案',
+        restoreAllBtn: '↩ 全部還原',
+        noPreview: '無預覽圖',
+        badgeMounted: '已掛載',
+        badgeReady: '已就緒',
+        badgeDeps: '+{n} 依賴',
+        btnPlayInVam: '▶ 在 VaM 中遊玩',
+        btnPlay: '▶ 遊玩',
+        btnMount: '📌 掛載',
+        btnMountRescan: '📌 掛載並重掃',
+        btnCharMountRescan: '👤 掛載並重掃',
+        btnNoVaultDeps: '無需掛載',
+        btnRescanMini: '↻ 重新掃描 VaM',
+        profileLabel: '人物預設',
+        vaultDepsLabel: 'Vault 依賴',
+        tagScene: '🎬 場景',
+        tagCharacter: '👤 角色',
+        catClothing: '👗 服裝',
+        catHairName: '💇 頭髮',
+        catMorphs: '🧬 體型／臉型 (Morphs)',
+        catSkin: '🎨 皮膚／貼圖',
+        catBundle: '🧱 資源包 (AssetBundle)',
+        catLookChar: '👤 外觀／角色',
+        catOtherPreset: '🧩 其他／預設',
+        catAudio: '🔊 音訊',
+        catPlugin: '🔌 插件／腳本',
+        inboxEmpty: '<code>{dir}</code> 中目前沒有待安裝的 <code>.var</code> 檔案。',
+        inboxPending: '待安裝 <strong>{n}</strong> 個（{mb} MB）：',
+        lastInstallLabel: '上次安裝',
+        installedCountLabel: '已安裝',
+        depsSatisfied: '🎉 所有依賴套件皆已具備！',
+        libDepsNoReport: '尚無掃描報告，請點擊「⚡ 開始掃描」。',
+        libDepsSummaryFmt: '已檢查 <strong>{checked}</strong> · 有問題：<strong>{issues}</strong> · 缺少：<strong style="color:var(--warn);">{missing}</strong> · 舊版：<strong style="color:#93c5fd;">{older}</strong> · VaM Hub 可下載：<strong style="color:var(--ok);">{hub}</strong>',
+        libDepsNone: '沒有符合條件的項目！',
+        profileBannerFmt: '<strong>{total}</strong> 個人物預設 · Vault 依賴：<strong>{deps}</strong>（{gb} GB）· 待掛載：<strong>{unmounted}</strong>',
+        catRowActive: '常駐',
+        catRowVault: '歸檔',
+        batchBtn: '☑️ 批次分類',
+        batchTitle: '☑️ 批次修改分類（將鎖定避免重新掃描覆蓋）',
+        batchScopeSelected: '多選項目',
+        batchScopeCreator: '依作者批次修改',
+        batchCountFmt: '已選 {n} 項',
+        batchSelectPage: '全選本頁',
+        batchClear: '清除選取',
+        batchOnlyCurrentTab: '僅套用於目前分類',
+        batchApplyBtn: '✅ 套用分類',
+        batchAllCreatorsPlaceholder: '請選擇作者…',
+        batchSelectLabel: '選取',
+        batchNeedSelect: '請先勾選至少一個項目，或選擇一個作者。',
+        batchConfirmHint: '請再點擊一次確認將 {scope} 改為「{cat}」（將鎖定分類）。',
+        batchUpdatedToast: '已將 {n} 個套件改為「{cat}」並鎖定分類！',
+        setupTitle: '👋 首次使用設定：請輸入你的 VaM 安裝資料夾（包含 VaM.exe）',
+        setupPlaceholder: '例如：D:\\Games\\VAM',
+        browseBtn: '📂 瀏覽',
+        saveSetupBtn: '💾 儲存並驗證',
+        inboxTitle: '📥 安裝新 Mod 專區（<code>Install_New_Mods</code>）',
+        openInboxBtn: '📂 打開資料夾',
+        refreshInboxBtn: '🔄 重新檢查',
+        installInboxBtn: '⚡ 安裝並掃描依賴',
+        libDepsTitle: '🔍 全庫 Dependency 掃描',
+        runLibDepsBtn: '⚡ 開始掃描',
+        libDepsPlaceholder: '搜尋缺少的 Dependency 或來源 Mod…',
+        libDepsSummaryEmpty: '點擊「⚡ 開始掃描」檢查全庫缺少或過舊的依賴。',
+        copyAllDepsBtn: '📋 複製全部清單',
+        scopeAll: '全部 Mod',
+        scopeScenes: '全部場景 (Scenes)',
+        scopeProfiles: '已儲存人物 (Profiles)',
+        kindAll: '全部（缺少 + 舊版）',
+        kindMissing: '只看缺少',
+        kindOlder: '只看舊版',
+        settingsTitle: '⚙️ 系統與介面設定',
+        basicCfgTitle: '基本設定與 VaM 整合',
+        savePathBtn: '💾 儲存路徑',
+        integrateBtn: '🔌 整合 VaM 插件與書籤',
+        refreshTagsBtn: '🏷️ 重新通用結構分類',
+        maintTitle: '🧹 舊版 .var 去重清理 & 壞檔偵測',
+        scanMaintBtn: '🔎 掃描舊版與壞檔',
+        cleanOldBtn: '🗑 清理舊版（移至資源回收筒）',
+        cleanCorruptBtn: '🩺 清理壞檔（移至資源回收筒）',
+        catMgrTitle: '類別常駐／歸檔管理',
+        mountAllProfilesBtn: '⚡ 一鍵掛載全部人物依賴並重新掃描',
+        profileReady: '已就緒',
+        profileNeeds: '未掛載依賴',
+        profileAll: '全部人物',
+        allOtherAssets: '所有其他資產',
+        sortNewest: '最新修改',
+        sortName: '名稱 A–Z',
+        sortCreator: '作者 A–Z',
+        sortSize: '檔案最大',
+        sortDeps: '待掛載依賴最多',
+        moveActive: '📤 移回常駐',
+        moveVault: '📥 歸檔至 Vault',
+        maintEmpty: '尚未掃描。',
+        bridgeWaiting: '等待連線',
+        scanWalking: '🔎 正在建立檔案清單…',
+        scanInspecting: '🔎 正在分析 .var 檔案與縮圖…',
+        scanSaving: '💾 正在寫入資料庫…',
+        scanDoneToast: '✅ 掃描完成！共索引 {n} 個套件。',
+        scanErrToast: '❌ 掃描失敗：',
+        setupSavedScanning: '已儲存路徑，正在背景掃描 Mod 庫…',
+        onboardTitle: '🚀 首次初始化完成！請選擇你的 Vault 整理方案',
+        onboardSummary: '目前 AddonPackages 有 {count} 個 .var（{gb} GB），尚未歸檔任何檔案至 Vault。',
+        onboardNtfsWarn: '⚠️ 偵測到此磁碟不是 NTFS 格式，Hardlink 按需掛載可能無法正常運作。',
+        obFullTitle: '📦 全量 Vault 模式（推薦）',
+        obFullDesc: '保留核心框架／插件／壞檔常駐，其餘場景、角色、服裝、頭髮與資產全部移入 Vault 按需掛載，啟動 VaM 最快且最節省記憶體。',
+        obFullBtn: '📦 全量歸檔至 Vault',
+        obFullHint: '請再點擊一次確認將 {n} 個套件移入 AddonPackages_Vault（可隨時 Restore All 還原）。',
+        obFullEst: '預計歸檔：{n} 個（{gb} GB）· 保留常駐：{core} 個核心／插件',
+        obSceneTitle: '🎬 僅歸檔場景 (Scene Only)',
+        obSceneDesc: '只將 Scene 套件移入 Vault，角色資產、服裝、頭髮等繼續保留在 AddonPackages。',
+        obSceneBtn: '🎬 只歸檔 Scene',
+        obSceneHint: '請再點擊一次確認將 {n} 個 Scene 移入 AddonPackages_Vault。',
+        obSceneEst: '預計歸檔：{n} 個場景（{gb} GB）',
+        obIntegTitle: '🔌 整合 VaM 插件與書籤',
+        obIntegDesc: '部署 VaMVaultBridge 插件，並將 VAM Assistant 加入 VaM 內建瀏覽器書籤與白名單。',
+        obIntegBtn: '🔌 一鍵整合 VaM',
+        obIntegDoneBtn: '✅ 已完成整合',
+        obIntegStatusDone: '插件：已安裝 ✓ · 書籤：已加入 ✓',
+        obIntegStatusTodo: '插件：{p} · 書籤：{b}',
+        obIntegOk: '已安裝 ✓',
+        obIntegMissing: '未安裝',
+        obBookmarkOk: '已加入 ✓',
+        obBookmarkMissing: '未加入',
+        obVaultedToast: '已將 {n} 個套件（{gb} GB）歸檔至 Vault！',
+        obIntegToast: '已部署插件並更新 VaM 書籤與白名單！',
+        tutorialBtn: '❓ 教學',
+        obStep1Badge: '步驟 1 / 2（必做）',
+        obStep1BadgeDone: '步驟 1 / 2（已完成 ✓）',
+        obStep2Badge: '步驟 2 / 2：選擇 Vault 歸檔模式',
+        obStep2Lock: '🔒 請先完成步驟 1（整合 VaM 插件與書籤）以解鎖 Vault 歸檔及主介面。',
+        obIntegRequiredSummary: '檢測到 VaM 插件或書籤尚未整合。請先完成步驟 1，再繼續使用主介面。',
+        tutorialTitle: '🎉 歡迎使用 VAM Assistant！快速上手教學',
+        tutorialIntro: '以下步驟將逐一高亮介紹每個按鈕的用途。',
+        tutTitle1: '1. 在 VaM 中啟用 Bridge 插件',
+        tutBody1: '開啟 VaM → Main Menu → Session Plugins → Add Plugin，選擇 <code>Custom\\Scripts\\VaMVaultBridge\\VaMVaultBridge.cs</code>，然後點擊 <strong>Save As Default</strong>。成功後左上角 <code>橋接：</code> 狀態會變為綠色。',
+        tutTitle2: '2. 在 VaM 內建瀏覽器或桌面視窗開啟',
+        tutBody2: '你可以在 VaM 內建瀏覽器直接點擊書籤 <strong>VAM Assistant</strong>（<code>{url}</code>），或保留這個獨立視窗並排操作。',
+        tutTitle3: '3. 按需載入並自動掛載依賴',
+        tutBody3: '對 Scene 點擊 <strong>▶ 在 VaM 中遊玩</strong>，或對角色／服裝／頭髮／已儲存人物點擊 <strong>📌 掛載並重掃</strong>。',
+        tutTitle4: '4. 安裝新 Mod 與掃描全庫依賴',
+        tutBody4: '將新下載的 <code>.var</code> 放入 <code>Install_New_Mods</code>，再於頂部點擊 <strong>📥 檢查新 Mod</strong>。',
+        tutTitle5: '5. 使用完畢後一鍵卸載',
+        tutBody5: '結束後點擊 <strong>🧹 全部卸載</strong>，所有原檔安全存放在 <code>AddonPackages_Vault</code>。',
+        tutorialDoneBtn: '✅ 了解，開始使用！',
+        tourSkip: '略過導覽',
+        tourPrev: '← 上一步',
+        tourNext: '下一步 →',
+        tourFinish: '✅ 完成導覽',
+        tourStepFmt: '步驟 {i} / {n}',
+        tourWelcomeTitle: '🎉 歡迎使用 VAM Assistant！',
+        tourWelcomeBody: '接下來將逐一高亮並解說每個按鈕的用途。<br/><br/>首次使用前，請記得在 VaM 開啟：<strong>Main Menu → Session Plugins → Add Plugin</strong> → 選擇 <code>Custom\\Scripts\\VaMVaultBridge\\VaMVaultBridge.cs</code> → 點擊 <strong>Save As Default</strong>。之後也可於 VaM 內建瀏覽器點擊 <strong>VAM Assistant</strong> 書籤（<code>{url}</code>）開啟本介面。',
+        tourStatsTitle: '📊 資源庫狀態列',
+        tourStatsBody: '即時顯示目前 <strong>常駐</strong>（Core／Plugin）、<strong>已歸檔</strong>（Vault）、<strong>已掛載</strong>（0-byte Hardlink）套件數量與容量，以及 <strong>橋接</strong>（VaM Bridge 插件）連線狀態。',
+        tourInboxTitle: '📥 檢查新 Mod（Install_New_Mods）',
+        tourInboxBody: '將新下載的 <code>.var</code> 放進 <code>Install_New_Mods</code> 資料夾後點擊此處，可一鍵分類安裝、自動將舊版移至資源回收筒，並即時檢查缺少的依賴套件。',
+        tourLibDepsTitle: '🔍 全庫依賴掃描',
+        tourLibDepsBody: '針對全部 Mod、全部場景或已儲存人物執行完整依賴掃描，直接對接官方 VaM Hub API 列出可下載或需更新的套件連結。',
+        tourMaintTitle: '🧰 維護／管理',
+        tourMaintBody: '集中提供 <strong>舊版 .var 去重清理、壞檔偵測（移至資源回收筒）</strong>，以及 <strong>各類別常駐／歸檔一鍵切換</strong>。',
+        tourSettingsTitle: '⚙️ 系統與介面設定',
+        tourSettingsBody: '分為 <strong>功能設定</strong>（VaM 路徑、搬移 Vault 與收件匣、關閉 VaM 時自動卸載、重新整合插件與書籤）與 <strong>介面設定</strong>（主題顏色、介面大小、預設檢視、語言與重看導覽）。',
+        tourRescanTitle: '🔄 重新掃描 VaM',
+        tourRescanBody: '透過 Bridge 插件直接通知正在執行中的 VaM 重新掃描 <code>AddonPackages</code>，掛載新套件或人物預設後可立即生效。',
+        tourUnmountTitle: '🧹 全部卸載（Offload All）',
+        tourUnmountBody: '安全移除 <code>_VaultMounted</code> 內所有 Hardlink 連結（需點擊兩次確認），讓下次啟動 VaM 保持極速且節省記憶體；<strong>Vault 內的原始檔案絕不會被刪除</strong>。',
+        tourCategoryTitle: '🗂️ 分類切換選單',
+        tourCategoryBody: '快速切換瀏覽 <strong>場景、角色、服裝、頭髮、其他資產、已儲存人物預設</strong> 與 <strong>我的最愛</strong>。',
+        tourSearchTitle: '🔎 搜尋與篩選列',
+        tourSearchBody: '可即時搜尋套件名稱、作者與 UID，並搭配右側的作者下拉選單、排序方式與「只顯示已掛載」快速找到所需內容。',
+        tourBatchTitle: '☑️ 批次分類修正',
+        tourBatchBody: '若發現自動掃描分類有誤，點擊此按鈕即可進入批次模式，支援 <strong>多選勾選項目</strong> 或 <strong>依作者一次全部修改分類</strong>，修改後會自動鎖定，日後重新掃描也不會被覆蓋。',
+        tourCardTitle: '🃏 套件卡片操作',
+        tourCardBody: '點擊縮圖可開啟 <strong>高解析度大圖檢視</strong>（支援 1:1 原始尺寸與多場景切換）；右下角 <strong>★</strong> 可加入最愛、<strong>ℹ️</strong> 可檢視完整依賴清單（含 VaM Hub 下載連結）；下方按鈕可直接在 VaM 遊玩或掛載並重掃。',
+        tourGuideTitle: '❓ 教學與語言切換',
+        tourGuideBody: '之後任何時候想重看這份按鈕導覽，都可以點擊 <strong>❓ 教學</strong> 重新開啟；旁邊的 <strong>EN / 繁中</strong> 按鈕可即時切換介面語言。',
+        imgZoomIn: '🔍 原始尺寸',
+        imgZoomFit: '⊡ 符合視窗',
+        imgClickHint: '點擊檢視大圖',
+        depsBtnHint: '檢視依賴套件',
+        depsLoading: '正在載入依賴清單…',
+        depsAllOk: '🎉 所有依賴套件皆已具備！',
+        depsVaultUnmounted: 'Vault 待掛載（掛載／遊玩時自動連結）',
+        depsVaultMounted: 'Vault 已掛載',
+        depsActiveList: '常駐 AddonPackages',
+        refreshAppBtn: '⟳ 重新整理',
+        refreshAppToast: '已觸發重新掃描並刷新資料！',
+        viewList: '☰ 列表',
+        viewSm: '▦ 小圖示',
+        viewMd: '⊞ 中圖示',
+        viewLg: '⬜ 大圖示',
+        uiCfgTitle: '🎨 外觀與介面設定',
+        themeCfgLabel: '主題顏色：',
+        themeDark: '🌙 深色模式',
+        themeLight: '☀️ 淺色模式',
+        themeSystem: '🖥 跟隨 Windows',
+        scaleCfgLabel: '介面大小：',
+        scaleSm: '小（90%）',
+        scaleMd: '標準（100%）',
+        scaleLg: '大（112%）',
+        scaleXl: '特大（125%）',
+        dirCfgTitle: '📁 搬移 Vault 與新 Mod 收件匣資料夾',
+        obPrefsTitle: '📁 儲存位置與卸載設定（預設為遊戲資料夾）',
+        vaultDirLabel: 'Vault 資料夾：',
+        inboxDirLabel: '新 Mod 收件匣：',
+        vaultDirHint: '⚠️ Vault 必須與 VaM 位於同一 NTFS 磁碟機，才能使用 0-byte Hardlink 按需掛載。',
+        relocateBtn: '📦 套用並搬移資料夾',
+        resetDirsBtn: '↩ 恢復預設遊戲目錄',
+        relocateConfirmHint: '請再點擊一次確認套用並搬移 Vault／新 Mod 收件匣（若已掛載將自動卸載）。',
+        relocateWorking: '正在搬移資料夾與更新設定…',
+        relocateDoneToast: '已完成！搬移 Vault {v} 個檔案、收件匣 {i} 個檔案。',
+        pickInboxBtn: '📦 選擇 .var 並搬移',
+        pickInboxDoneToast: '已搬移 {n} 個 .var 檔案至收件匣！',
+        pickInboxNoneToast: '未搬移任何新的 .var 檔案。',
+        tabFeatures: '⚙️ 功能設定',
+        tabUI: '🎨 介面設定',
+        viewCfgLabel: '預設檢視：',
+        langCfgLabel: '介面語言：',
+        uiHelpTitle: '❓ 導覽與提示',
+        replayTourBtn: '❓ 重新觀看按鈕導覽',
+        dlToInbox: '📥 下載至 Inbox',
+        dlInInbox: '✅ 已在 Inbox',
+        dlDownloading: '⏳ 下載中…',
+        dlDoneInbox: '✅ 已存入 Inbox',
+        dlAllHubBtn: '⬇️ 一鍵下載全部 Hub 依賴至 Inbox ({n})',
+        dlAllStarting: '已開始背景下載 {n} 個 Hub 依賴至 Install_New_Mods…',
+        dlProgressFmt: '⬇️ 正在下載 Hub 依賴 ({done}/{total})：{file}',
+        dlDoneSummaryFmt: '✅ 下載完成：新增 {ok} · 已存在跳過 {skip} · 失敗 {fail}（已存入 Install_New_Mods）',
+        dlCancelledSummaryFmt: '⏹ 已取消下載：已完成 {ok} · 跳過 {skip} · 失敗 {fail}',
+        dlCancelBtn: '⏹ 取消',
+        dlSingleDoneToast: '已下載 {file} 至 Install_New_Mods！',
+        dlSingleSkipToast: '{file} 已存在於 Install_New_Mods。',
+        hubConsentTitle: '🔞 VaM Hub 使用條款與年齡確認',
+        hubConsentBody: '從 VaM Hub 一鍵下載依賴套件至 Install_New_Mods 前，需先確認您已年滿 18 歲並同意 <a href="https://hub.virtamate.com/help/terms/" target="_blank" rel="noopener">VaM Hub 使用條款</a>。同意後將記錄於本機設定，之後無需重複確認。',
+        hubConsentAgree: '✅ 我已年滿 18 歲並同意下載',
+        hubConsentCancel: '取消'
+      },
+      en: {
+        inboxBtn: '📥 Check New Mods',
+        libDepsBtn: '🔍 Library Deps',
+        maintPanelBtn: '🧰 Maintenance',
+        maintPanelTitle: '🧰 Library Maintenance & Category Vault',
+        settingsBtn: '⚙️ Settings',
+        rescanBtn: '🔄 Rescan VaM',
+        unmountBtn: '🧹 Offload All',
+        langBtn: '繁中',
+        allCreators: 'All Creators',
+        mountedOnly: 'Mounted only',
+        searchPkg: 'Search title, creator, UID…',
+        searchProfile: 'Search saved profile name…',
+        prev: '← Prev',
+        next: 'Next →',
+        backTop: '↑ Top',
+        empty: 'No items matched your filter.',
+        catAll: 'All Scenes / Characters',
+        catScene: '🎬 Scenes',
+        catChar: '👤 Characters',
+        catCloth: '👗 Clothing',
+        catHair: '💇 Hair',
+        catAssets: '🧱 Other Assets',
+        catProfiles: '⭐ Saved Profiles',
+        catFavs: '❤️ Favorites',
+        confirmArm: '⚠️ Click again to confirm',
+        hubOnly: 'On VaM Hub only',
+        autoOffload: 'Auto-offload when VaM exits',
+        noHub: 'Not on Hub',
+        googleSearch: '🔎 Google Search',
+        hubPage: '🔗 VaM Hub Page',
+        hubUpdate: '🔗 Hub Update',
+        directDl: '⬇️ Download',
+        statActiveLabel: 'Active',
+        statVaultLabel: 'Vaulted',
+        statMountedLabel: 'Mounted',
+        statBridgeLabel: 'Bridge',
+        cfgNtfsOk: 'NTFS ✓',
+        cfgNtfsWarn: 'Non-NTFS ⚠️',
+        cfgPluginLabel: 'Plugin',
+        cfgBookmarkLabel: 'Bookmark',
+        vaultNewBtn: '📦 Scan & Vault New',
+        restoreAllBtn: '↩ Restore All',
+        noPreview: 'No Preview',
+        badgeMounted: 'MOUNTED',
+        badgeReady: 'READY',
+        badgeDeps: '+{n} deps',
+        btnPlayInVam: '▶ Play in VaM',
+        btnPlay: '▶ Play',
+        btnMount: '📌 Mount',
+        btnMountRescan: '📌 Mount + Rescan',
+        btnCharMountRescan: '👤 Mount + Rescan',
+        btnNoVaultDeps: 'No Vault Deps',
+        btnRescanMini: '↻ Rescan VaM',
+        profileLabel: 'Profile',
+        vaultDepsLabel: 'Vault Deps',
+        tagScene: '🎬 Scene',
+        tagCharacter: '👤 Character',
+        catClothing: '👗 Clothing',
+        catHairName: '💇 Hair',
+        catMorphs: '🧬 Morphs',
+        catSkin: '🎨 Skin / Texture',
+        catBundle: '🧱 AssetBundle',
+        catLookChar: '👤 Look / Character',
+        catOtherPreset: '🧩 Other / Preset',
+        catAudio: '🔊 Audio',
+        catPlugin: '🔌 Plugin / Script',
+        inboxEmpty: 'No pending <code>.var</code> files in <code>{dir}</code>.',
+        inboxPending: '<strong>{n}</strong> pending ({mb} MB):',
+        lastInstallLabel: 'Last Install',
+        installedCountLabel: 'Installed',
+        depsSatisfied: '🎉 All dependencies satisfied!',
+        libDepsNoReport: 'No scan report yet. Click Start Scan.',
+        libDepsSummaryFmt: 'Checked <strong>{checked}</strong> · Issues: <strong>{issues}</strong> · Missing: <strong style="color:var(--warn);">{missing}</strong> · Older: <strong style="color:#93c5fd;">{older}</strong> · On Hub: <strong style="color:var(--ok);">{hub}</strong>',
+        libDepsNone: 'None!',
+        profileBannerFmt: '<strong>{total}</strong> Profiles · Vault deps: <strong>{deps}</strong> ({gb} GB) · Unmounted: <strong>{unmounted}</strong>',
+        catRowActive: 'Active',
+        catRowVault: 'Vault',
+        batchBtn: '☑️ Batch Edit',
+        batchTitle: '☑️ Batch Re-categorize (locked against rescans)',
+        batchScopeSelected: 'Selected Items',
+        batchScopeCreator: 'By Creator',
+        batchCountFmt: '{n} selected',
+        batchSelectPage: 'Select Page',
+        batchClear: 'Clear',
+        batchOnlyCurrentTab: 'Current category only',
+        batchApplyBtn: '✅ Apply Category',
+        batchAllCreatorsPlaceholder: 'Select creator…',
+        batchSelectLabel: 'Select',
+        batchNeedSelect: 'Please select at least one item or choose a creator.',
+        batchConfirmHint: 'Click again to move {scope} to "{cat}" (locks category).',
+        batchUpdatedToast: 'Updated {n} package(s) to "{cat}" (locked)!',
+        setupTitle: '👋 First-Run Setup: Select your VaM folder (containing VaM.exe)',
+        setupPlaceholder: 'e.g. D:\\Games\\VAM',
+        browseBtn: '📂 Browse',
+        saveSetupBtn: '💾 Save & Verify',
+        inboxTitle: '📥 Install New Mods Inbox (<code>Install_New_Mods</code>)',
+        openInboxBtn: '📂 Open Folder',
+        refreshInboxBtn: '🔄 Refresh',
+        installInboxBtn: '⚡ Install & Scan Deps',
+        libDepsTitle: '🔍 Full Library Dependency Scan',
+        runLibDepsBtn: '⚡ Start Scan',
+        libDepsPlaceholder: 'Search missing dependency or source mod…',
+        libDepsSummaryEmpty: 'Click "Start Scan" to check missing or outdated dependencies.',
+        copyAllDepsBtn: '📋 Copy All Names',
+        scopeAll: 'All Mods',
+        scopeScenes: 'All Scenes',
+        scopeProfiles: 'Saved Profiles',
+        kindAll: 'All (Missing + Older)',
+        kindMissing: 'Missing only',
+        kindOlder: 'Older only',
+        settingsTitle: '⚙️ Feature & UI Settings',
+        basicCfgTitle: 'General Settings & VaM Integration',
+        savePathBtn: '💾 Save Path',
+        integrateBtn: '🔌 Integrate Plugin & Bookmark',
+        refreshTagsBtn: '🏷️ Re-classify Scenes/Chars',
+        maintTitle: '🧹 Old .var Cleaner & Corrupt File Scanner',
+        scanMaintBtn: '🔎 Scan Old & Corrupt',
+        cleanOldBtn: '🗑 Clean Old (Recycle Bin)',
+        cleanCorruptBtn: '🩺 Clean Corrupt (Recycle Bin)',
+        catMgrTitle: 'Category Active / Vault Manager',
+        mountAllProfilesBtn: '⚡ Mount All Profile Deps & Rescan',
+        profileReady: 'Ready',
+        profileNeeds: 'Needs Mount',
+        profileAll: 'All Profiles',
+        allOtherAssets: 'All Other Assets',
+        sortNewest: 'Newest',
+        sortName: 'Name A–Z',
+        sortCreator: 'Creator A–Z',
+        sortSize: 'Largest',
+        sortDeps: 'Most Vault Deps',
+        moveActive: '📤 Move Active',
+        moveVault: '📥 Move Vault',
+        maintEmpty: 'Not scanned yet.',
+        bridgeWaiting: 'Waiting',
+        scanWalking: '🔎 Discovering .var packages…',
+        scanInspecting: '🔎 Inspecting .var metadata & thumbnails…',
+        scanSaving: '💾 Saving index to database…',
+        scanDoneToast: '✅ Scan complete! Indexed {n} packages.',
+        scanErrToast: '❌ Scan failed: ',
+        setupSavedScanning: 'VaM folder saved! Scanning library in background…',
+        onboardTitle: '🚀 Initial Scan Complete — Choose Your Vault Setup',
+        onboardSummary: 'Found {count} .var packages ({gb} GB) in AddonPackages with nothing vaulted yet.',
+        onboardNtfsWarn: '⚠️ This drive does not appear to be NTFS. Hardlink mounting may not work properly.',
+        obFullTitle: '📦 Full Vault (Recommended)',
+        obFullDesc: 'Keep Core/Framework, Plugins & Corrupt files active, and move all scenes, characters, clothing, hair & assets to Vault for on-demand loading.',
+        obFullBtn: '📦 Vault All Assets',
+        obFullHint: 'Click again to move {n} packages to AddonPackages_Vault (reversible via Restore All).',
+        obFullEst: 'Will vault: {n} ({gb} GB) · Keeps active: {core} core/plugin',
+        obSceneTitle: '🎬 Scene Only Vault',
+        obSceneDesc: 'Move only Scene packages to Vault while keeping clothing, hair, morphs & other assets active in AddonPackages.',
+        obSceneBtn: '🎬 Vault Scenes Only',
+        obSceneHint: 'Click again to move {n} Scene packages to AddonPackages_Vault.',
+        obSceneEst: 'Will vault: {n} scenes ({gb} GB)',
+        obIntegTitle: '🔌 Integrate VaM Plugin & Bookmark',
+        obIntegDesc: 'Deploy VaMVaultBridge.cs and add VAM Assistant to VaM\'s built-in browser bookmarks and domain whitelist.',
+        obIntegBtn: '🔌 Integrate with VaM',
+        obIntegDoneBtn: '✅ Integrated',
+        obIntegStatusDone: 'Plugin: Installed ✓ · Bookmark: Added ✓',
+        obIntegStatusTodo: 'Plugin: {p} · Bookmark: {b}',
+        obIntegOk: 'Installed ✓',
+        obIntegMissing: 'Missing',
+        obBookmarkOk: 'Added ✓',
+        obBookmarkMissing: 'Missing',
+        obVaultedToast: 'Moved {n} packages ({gb} GB) to Vault!',
+        obIntegToast: 'Plugin deployed & VaM bookmark/whitelist updated!',
+        tutorialBtn: '❓ Guide',
+        obStep1Badge: 'Step 1 / 2 (Required)',
+        obStep1BadgeDone: 'Step 1 / 2 (Done ✓)',
+        obStep2Badge: 'Step 2 / 2: Choose Vault Setup',
+        obStep2Lock: '🔒 Complete Step 1 (Integrate VaM Plugin & Bookmark) first to unlock Vault setup and the main library.',
+        obIntegRequiredSummary: 'VaM Plugin or Bookmark is not integrated yet. Please complete Step 1 to continue into VAM Assistant.',
+        tutorialTitle: '🎉 Welcome to VAM Assistant — Quick Start Guide',
+        tutorialIntro: 'This walkthrough highlights each button one by one.',
+        tutTitle1: '1. Enable the Bridge Plugin in VaM',
+        tutBody1: 'Open VaM → Main Menu → Session Plugins → Add Plugin → select <code>Custom\\Scripts\\VaMVaultBridge\\VaMVaultBridge.cs</code> → click <strong>Save As Default</strong>.',
+        tutTitle2: '2. Open Inside VaM or Standalone Desktop',
+        tutBody2: 'Click the <strong>VAM Assistant</strong> bookmark (<code>{url}</code>) in VaM\'s built-in Web Browser.',
+        tutTitle3: '3. Play & Mount On-Demand',
+        tutBody3: 'Click <strong>▶ Play in VaM</strong> on Scenes or <strong>📌 Mount + Rescan</strong> on assets.',
+        tutTitle4: '4. Install New Mods & Scan Dependencies',
+        tutBody4: 'Drop new <code>.var</code> files into <code>Install_New_Mods</code> and click <strong>📥 Check New Mods</strong>.',
+        tutTitle5: '5. Offload When Done',
+        tutBody5: 'Click <strong>🧹 Offload All</strong> to keep startup fast.',
+        tutorialDoneBtn: '✅ Got it, Start Using!',
+        tourSkip: 'Skip Tour',
+        tourPrev: '← Prev',
+        tourNext: 'Next →',
+        tourFinish: '✅ Finish',
+        tourStepFmt: 'Step {i} / {n}',
+        tourWelcomeTitle: '🎉 Welcome to VAM Assistant!',
+        tourWelcomeBody: 'This guided tour highlights each button and explains what it does.<br/><br/>First, enable the plugin in VaM: <strong>Main Menu → Session Plugins → Add Plugin</strong> → select <code>Custom\\Scripts\\VaMVaultBridge\\VaMVaultBridge.cs</code> → click <strong>Save As Default</strong>. You can also open this UI inside VaM via the <strong>VAM Assistant</strong> bookmark (<code>{url}</code>).',
+        tourStatsTitle: '📊 Library Status Bar',
+        tourStatsBody: 'Shows live counts and sizes for <strong>Active</strong> (Core/Plugins), <strong>Vaulted</strong>, and <strong>Mounted</strong> (0-byte hardlinks), plus the <strong>Bridge</strong> connection indicator.',
+        tourInboxTitle: '📥 Check New Mods (Install_New_Mods)',
+        tourInboxBody: 'Drop downloaded <code>.var</code> files into <code>Install_New_Mods</code>, then click here to auto-install, recycle older versions, and check for missing dependencies.',
+        tourLibDepsTitle: '🔍 Library Deps Scanner',
+        tourLibDepsBody: 'Scan all mods, all scenes, or saved profiles against the official VaM Hub API to get direct download links for missing or outdated dependencies.',
+        tourMaintTitle: '🧰 Maintenance & Category Vault',
+        tourMaintBody: 'Scan & recycle <strong>duplicate old .var versions and corrupt files</strong>, and move entire categories between <strong>Active</strong> and <strong>Vault</strong>.',
+        tourSettingsTitle: '⚙️ Feature & UI Settings',
+        tourSettingsBody: 'Split into <strong>Features</strong> (VaM path, move Vault/Inbox folders, auto-offload on exit, re-integrate plugin/bookmark) and <strong>Appearance &amp; UI</strong> (theme, UI scale, default view, language, replay tour).',
+        tourRescanTitle: '🔄 Rescan VaM',
+        tourRescanBody: 'Sends an instant rescan command to the running VaM Bridge plugin so newly mounted packages or profiles appear immediately.',
+        tourUnmountTitle: '🧹 Offload All',
+        tourUnmountBody: 'Safely removes all hardlinks inside <code>_VaultMounted</code> (2-click confirm) to keep VaM startup fast. <strong>Original files in AddonPackages_Vault are never deleted.</strong>',
+        tourCategoryTitle: '🗂️ Category Switcher',
+        tourCategoryBody: 'Switch between <strong>Scenes, Characters, Clothing, Hair, Other Assets, Saved Profiles</strong>, and <strong>Favorites</strong>.',
+        tourSearchTitle: '🔎 Search & Filters',
+        tourSearchBody: 'Filter by title, creator, or UID, sort results, or toggle <strong>Mounted only</strong>.',
+        tourBatchTitle: '☑️ Batch Re-categorize',
+        tourBatchBody: 'Fix misclassified packages by switching to batch mode: <strong>multi-select items</strong> or <strong>re-categorize an entire creator</strong>. Changes are locked so future rescans never overwrite them.',
+        tourCardTitle: '🃏 Package Card Controls',
+        tourCardBody: 'Click any thumbnail to open the <strong>full-size Image Inspector</strong> (1:1 zoom & multi-scene gallery). Use <strong>★</strong> to favorite, <strong>ℹ️</strong> to inspect full dependencies, and the bottom buttons to Play or Mount + Rescan.',
+        tourGuideTitle: '❓ Tour & Language',
+        tourGuideBody: 'Reopen this interactive walkthrough anytime with <strong>❓ Guide</strong>, or switch between <strong>English / 繁中</strong> using the button next to it.',
+        imgZoomIn: '🔍 1:1 Zoom',
+        imgZoomFit: '⊡ Fit Window',
+        imgClickHint: 'Click to inspect image',
+        depsBtnHint: 'Inspect dependencies',
+        depsLoading: 'Loading dependencies…',
+        depsAllOk: '🎉 All dependencies available!',
+        depsVaultUnmounted: 'Vault Unmounted (auto-mounted on Mount / Play)',
+        depsVaultMounted: 'Vault Mounted',
+        depsActiveList: 'Active in AddonPackages',
+        refreshAppBtn: '⟳ Refresh',
+        refreshAppToast: 'Triggered rescan & refreshed app data!',
+        viewList: '☰ List',
+        viewSm: '▦ Small',
+        viewMd: '⊞ Medium',
+        viewLg: '⬜ Large',
+        uiCfgTitle: '🎨 Appearance & UI Size',
+        themeCfgLabel: 'Theme:',
+        themeDark: '🌙 Dark',
+        themeLight: '☀️ Light',
+        themeSystem: '🖥 Follow Windows',
+        scaleCfgLabel: 'UI Scale:',
+        scaleSm: 'Small (90%)',
+        scaleMd: 'Normal (100%)',
+        scaleLg: 'Large (112%)',
+        scaleXl: 'Extra Large (125%)',
+        dirCfgTitle: '📁 Move Vault & Install Mods Folders',
+        obPrefsTitle: '📁 Folder Paths & Auto-Offload (Default: Game Directory)',
+        vaultDirLabel: 'Vault Folder:',
+        inboxDirLabel: 'New Mods Inbox:',
+        vaultDirHint: '⚠️ Vault must be on the same NTFS drive as VaM to support 0-byte hardlinks.',
+        relocateBtn: '📦 Apply & Move Folders',
+        resetDirsBtn: '↩ Reset to Game Dir',
+        relocateConfirmHint: 'Click again to apply and move Vault / Inbox folders (unmounts active hardlinks first).',
+        relocateWorking: 'Moving folders & updating paths…',
+        relocateDoneToast: 'Done! Moved {v} Vault file(s) and {i} Inbox file(s).',
+        pickInboxBtn: '📦 Move .var Files',
+        pickInboxDoneToast: 'Moved {n} .var file(s) into Inbox!',
+        pickInboxNoneToast: 'No new .var files were moved.',
+        tabFeatures: '⚙️ Features',
+        tabUI: '🎨 Appearance & UI',
+        viewCfgLabel: 'Default View:',
+        langCfgLabel: 'Language:',
+        uiHelpTitle: '❓ Guided Tour & Help',
+        replayTourBtn: '❓ Replay Guided Tour',
+        dlToInbox: '📥 Download to Inbox',
+        dlInInbox: '✅ In Inbox',
+        dlDownloading: '⏳ Downloading…',
+        dlDoneInbox: '✅ Saved to Inbox',
+        dlAllHubBtn: '⬇️ Download All Hub Deps to Inbox ({n})',
+        dlAllStarting: 'Started downloading {n} Hub dep(s) to Install_New_Mods…',
+        dlProgressFmt: '⬇️ Downloading Hub deps ({done}/{total}): {file}',
+        dlDoneSummaryFmt: '✅ Download finished: {ok} saved · {skip} skipped · {fail} failed (saved in Install_New_Mods)',
+        dlCancelledSummaryFmt: '⏹ Download cancelled: {ok} saved · {skip} skipped · {fail} failed',
+        dlCancelBtn: '⏹ Cancel',
+        dlSingleDoneToast: 'Downloaded {file} to Install_New_Mods!',
+        dlSingleSkipToast: '{file} is already in Install_New_Mods.',
+        hubConsentTitle: '🔞 VaM Hub Terms of Use & Age Confirmation',
+        hubConsentBody: 'Before downloading dependencies directly from VaM Hub into Install_New_Mods, please confirm that you are 18+ and accept the <a href="https://hub.virtamate.com/help/terms/" target="_blank" rel="noopener">VaM Hub Terms of Use</a>. Your choice is saved locally so you will not be asked again.',
+        hubConsentAgree: '✅ I am 18+ & Agree',
+        hubConsentCancel: 'Cancel'
+      }
+    };
+
+    const CAT_LABELS = {
+      'Clothing': '👗 Clothing',
+      'Hair': '💇 Hair',
+      'Morphs': '🧬 Morphs',
+      'Skin/Texture': '🎨 Skin / Texture',
+      'AssetBundle': '🧱 AssetBundle',
+      'Look/Character': '👤 Look / Character',
+      'Other/Preset': '🧩 Other / Preset',
+      'Audio': '🔊 Audio'
+    };
+
+    const state = {
+      lang: 'zh',
+      tab: 'all',
+      subcat: '',
+      page: 1,
+      pages: 1,
+      q: '',
+      creator: '',
+      readyFilter: 'all',
+      sort: 'newest',
+      mountedOnly: false,
+      lastStats: null,
+      onboardingDismissed: false,
+      wasScanning: false,
+      fastPollTimer: null,
+      tutorialAutoShown: false,
+      batchMode: false,
+      batchScope: 'selected',
+      selectedUids: {},
+      visibleItems: [],
+      allVaultCreators: [],
+      theme: 'dark',
+      uiScale: 'md',
+      viewMode: 'md',
+      defaultVaultDir: '',
+      defaultInboxDir: '',
+      vamhubConsent: false,
+      lastConfig: null
+    };
+    const tourState = { active: false, index: 0 };
+    const TOUR_STEPS = [
+      { selector: null, titleKey: 'tourWelcomeTitle', bodyKey: 'tourWelcomeBody' },
+      { selector: '.title-wrap', titleKey: 'tourStatsTitle', bodyKey: 'tourStatsBody' },
+      { selector: '#btnInboxPanel', titleKey: 'tourInboxTitle', bodyKey: 'tourInboxBody' },
+      { selector: '#btnLibDepsPanel', titleKey: 'tourLibDepsTitle', bodyKey: 'tourLibDepsBody' },
+      { selector: '#btnMaintPanel', titleKey: 'tourMaintTitle', bodyKey: 'tourMaintBody' },
+      { selector: '#btnSettingsPanel', titleKey: 'tourSettingsTitle', bodyKey: 'tourSettingsBody' },
+      { selector: '#btnRescanVam', titleKey: 'tourRescanTitle', bodyKey: 'tourRescanBody' },
+      { selector: '#btnUnmountAll', titleKey: 'tourUnmountTitle', bodyKey: 'tourUnmountBody' },
+      { selector: '#categorySelect', titleKey: 'tourCategoryTitle', bodyKey: 'tourCategoryBody' },
+      { selector: '#searchInput', titleKey: 'tourSearchTitle', bodyKey: 'tourSearchBody' },
+      { selector: '#btnBatchMode', titleKey: 'tourBatchTitle', bodyKey: 'tourBatchBody' },
+      { selector: '#grid .card', titleKey: 'tourCardTitle', bodyKey: 'tourCardBody' },
+      { selector: '#btnTutorialModal', titleKey: 'tourGuideTitle', bodyKey: 'tourGuideBody' }
+    ];
+    const libDepsState = { page: 1, pages: 1, q: '', kind: 'all', hubOnly: false };
+    const imgModalState = { items: [], index: 0, title: '', zoomed: false };
+    let searchTimer = null;
+    let libDepsTimer = null;
+    let toastTimer = null;
+    let lastMissingDepNames = [];
+    let inboxPendingMap = {};
+    let hubDlPollTimer = null;
+    let pendingConsentCallback = null;
+    let lastInboxDownloadable = [];
+    let lastModalDownloadable = [];
+
+    function t(key) {
+      const d = I18N[state.lang] || I18N.zh;
+      return d[key] || I18N.zh[key] || key;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+    }
+
+    function toast(msg, ms = 4200) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.display = 'none'; }, ms);
+    }
+
+    function requireTwoClick(btn, hintMsg, action) {
+      if (btn.getAttribute('data-armed') === '1') {
+        clearTimeout(btn._armTimer);
+        btn.removeAttribute('data-armed');
+        btn.textContent = btn.getAttribute('data-orig-label');
+        action(btn);
+        return;
+      }
+      if (!btn.getAttribute('data-orig-label')) {
+        btn.setAttribute('data-orig-label', btn.textContent);
+      }
+      btn.setAttribute('data-armed', '1');
+      btn.textContent = t('confirmArm');
+      toast(hintMsg, 4500);
+      btn._armTimer = setTimeout(() => {
+        btn.removeAttribute('data-armed');
+        btn.textContent = btn.getAttribute('data-orig-label');
+      }, 4500);
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, opts);
+      const data = await res.json();
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || ('HTTP ' + res.status));
+      }
+      return data;
+    }
+
+    function catDisplayName(cat) {
+      const map = {
+        'scene': 'tagScene',
+        'character': 'tagCharacter',
+        'Clothing': 'catClothing',
+        'Hair': 'catHairName',
+        'Morphs': 'catMorphs',
+        'Skin/Texture': 'catSkin',
+        'AssetBundle': 'catBundle',
+        'Look/Character': 'catLookChar',
+        'Other/Preset': 'catOtherPreset',
+        'Audio': 'catAudio',
+        'Plugin/Script': 'catPlugin'
+      };
+      return map[cat] ? t(map[cat]) : cat;
+    }
+
+    function updateBatchCountLabel() {
+      const keys = Object.keys(state.selectedUids);
+      const cntEl = document.getElementById('txtBatchCount');
+      if (cntEl) cntEl.textContent = t('batchCountFmt').replace('{n}', String(keys.length));
+    }
+
+    function getBatchTargetLabel(val) {
+      return catDisplayName(val);
+    }
+
+    function setBatchMode(on) {
+      state.batchMode = !!on;
+      const btn = document.getElementById('btnBatchMode');
+      const bar = document.getElementById('batchBar');
+      if (btn) btn.classList.toggle('active', state.batchMode);
+      if (bar) bar.style.display = (state.batchMode && state.tab !== 'profiles') ? 'block' : 'none';
+      if (state.batchMode) {
+        if (state.batchScope === 'creator') loadAllVaultCreators().catch(() => {});
+        updateBatchCountLabel();
+      } else {
+        state.selectedUids = {};
+      }
+      if (state.tab !== 'profiles') loadScenes().catch(() => {});
+    }
+
+    function updateBatchScopeUI() {
+      const sel = document.getElementById('batchScopeSelect');
+      state.batchScope = sel ? sel.value : 'selected';
+      const selCtrls = document.getElementById('batchSelectedControls');
+      const creCtrls = document.getElementById('batchCreatorControls');
+      if (selCtrls) selCtrls.style.display = state.batchScope === 'selected' ? 'inline-flex' : 'none';
+      if (creCtrls) creCtrls.style.display = state.batchScope === 'creator' ? 'inline-flex' : 'none';
+      if (state.batchScope === 'creator') loadAllVaultCreators().catch(() => {});
+      updateBatchCountLabel();
+    }
+
+    async function loadAllVaultCreators() {
+      const data = await api('/api/creators?tag=all_vault');
+      state.allVaultCreators = data.creators || [];
+      const sel = document.getElementById('batchCreatorSelect');
+      if (!sel) return;
+      const prev = sel.value || state.creator || '';
+      sel.innerHTML = '<option value="">' + escapeHtml(t('batchAllCreatorsPlaceholder')) + '</option>';
+      for (let i = 0; i < state.allVaultCreators.length; i++) {
+        const c = state.allVaultCreators[i];
+        const o = document.createElement('option');
+        o.value = c.creator;
+        o.textContent = c.creator + ' (' + c.count + ')';
+        sel.appendChild(o);
+      }
+      if (prev) sel.value = prev;
+    }
+
+    function applyAppearance() {
+      let useLight = false;
+      if (state.theme === 'light') {
+        useLight = true;
+      } else if (state.theme === 'system') {
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+          useLight = true;
+        }
+      }
+      document.body.classList.toggle('theme-light', useLight);
+
+      const scaleClasses = ['ui-sm', 'ui-md', 'ui-lg', 'ui-xl'];
+      for (let i = 0; i < scaleClasses.length; i++) {
+        document.body.classList.remove(scaleClasses[i]);
+      }
+      const effScale = ['sm', 'md', 'lg', 'xl'].indexOf(state.uiScale) >= 0 ? state.uiScale : 'md';
+      document.body.classList.add('ui-' + effScale);
+
+      const grid = document.getElementById('grid');
+      if (grid) {
+        const viewClasses = ['view-list', 'view-sm', 'view-md', 'view-lg'];
+        for (let j = 0; j < viewClasses.length; j++) {
+          grid.classList.remove(viewClasses[j]);
+        }
+        const effView = ['list', 'sm', 'md', 'lg'].indexOf(state.viewMode) >= 0 ? state.viewMode : 'md';
+        grid.classList.add('view-' + effView);
+      }
+    }
+
+    function applyLanguage() {
+      document.getElementById('btnLibDepsPanel').textContent = t('libDepsBtn');
+      document.getElementById('btnMaintPanel').textContent = t('maintPanelBtn');
+      document.getElementById('txtMaintPanelTitle').textContent = t('maintPanelTitle');
+      document.getElementById('btnSettingsPanel').textContent = t('settingsBtn');
+      document.getElementById('btnRescanVam').textContent = t('rescanBtn');
+      document.getElementById('btnRefreshApp').textContent = t('refreshAppBtn');
+      document.getElementById('btnUnmountAll').textContent = t('unmountBtn');
+      document.getElementById('btnLangToggle').textContent = t('langBtn');
+
+      const vmSel = document.getElementById('viewModeSelect');
+      if (vmSel && vmSel.options.length >= 4) {
+        vmSel.options[0].textContent = t('viewList');
+        vmSel.options[1].textContent = t('viewSm');
+        vmSel.options[2].textContent = t('viewMd');
+        vmSel.options[3].textContent = t('viewLg');
+      }
+      document.getElementById('txtUiCfgTitle').textContent = t('uiCfgTitle');
+      document.getElementById('btnSettingsTabFeatures').textContent = t('tabFeatures');
+      document.getElementById('btnSettingsTabUI').textContent = t('tabUI');
+      document.getElementById('lblViewCfg').textContent = t('viewCfgLabel');
+      document.getElementById('lblLangCfg').textContent = t('langCfgLabel');
+      document.getElementById('txtUiHelpTitle').textContent = t('uiHelpTitle');
+      document.getElementById('btnCfgStartTour').textContent = t('replayTourBtn');
+      const cfgVmSel = document.getElementById('cfgViewModeSelect');
+      if (cfgVmSel && cfgVmSel.options.length >= 4) {
+        cfgVmSel.options[0].textContent = t('viewList');
+        cfgVmSel.options[1].textContent = t('viewSm');
+        cfgVmSel.options[2].textContent = t('viewMd');
+        cfgVmSel.options[3].textContent = t('viewLg');
+      }
+      const cfgLangSel = document.getElementById('cfgLangSelect');
+      if (cfgLangSel) cfgLangSel.value = state.lang;
+      document.getElementById('lblThemeCfg').textContent = t('themeCfgLabel');
+      const thSel = document.getElementById('cfgThemeSelect');
+      if (thSel && thSel.options.length >= 3) {
+        thSel.options[0].textContent = t('themeDark');
+        thSel.options[1].textContent = t('themeLight');
+        thSel.options[2].textContent = t('themeSystem');
+      }
+      document.getElementById('lblScaleCfg').textContent = t('scaleCfgLabel');
+      const scSel = document.getElementById('cfgScaleSelect');
+      if (scSel && scSel.options.length >= 4) {
+        scSel.options[0].textContent = t('scaleSm');
+        scSel.options[1].textContent = t('scaleMd');
+        scSel.options[2].textContent = t('scaleLg');
+        scSel.options[3].textContent = t('scaleXl');
+      }
+      document.getElementById('txtDirCfgTitle').textContent = t('dirCfgTitle');
+      document.getElementById('lblCfgVaultDir').textContent = t('vaultDirLabel');
+      document.getElementById('lblCfgInboxDir').textContent = t('inboxDirLabel');
+      document.getElementById('txtCfgVaultHint').textContent = t('vaultDirHint');
+      document.getElementById('btnBrowseCfgVault').textContent = t('browseBtn');
+      document.getElementById('btnBrowseCfgInbox').textContent = t('browseBtn');
+      document.getElementById('btnResetDefaultDirs').textContent = t('resetDirsBtn');
+      const relBtn = document.getElementById('btnRelocateDirs');
+      if (relBtn && relBtn.getAttribute('data-armed') !== '1') {
+        relBtn.textContent = t('relocateBtn');
+        relBtn.removeAttribute('data-orig-label');
+      }
+      document.getElementById('txtObPrefsTitle').textContent = t('obPrefsTitle');
+      document.getElementById('lblObVaultDir').textContent = t('vaultDirLabel');
+      document.getElementById('lblObInboxDir').textContent = t('inboxDirLabel');
+      document.getElementById('txtObVaultHint').textContent = t('vaultDirHint');
+      document.getElementById('btnBrowseObVault').textContent = t('browseBtn');
+      document.getElementById('btnBrowseObInbox').textContent = t('browseBtn');
+      document.getElementById('lblObAutoOffload').textContent = t('autoOffload');
+      document.getElementById('btnVaultNew').textContent = t('vaultNewBtn');
+      document.getElementById('btnRestoreAll').textContent = t('restoreAllBtn');
+      document.getElementById('lblMountedOnly').textContent = t('mountedOnly');
+      document.getElementById('lblHubOnly').textContent = t('hubOnly');
+      document.getElementById('lblAutoOffload').textContent = t('autoOffload');
+      document.getElementById('prevPage').textContent = t('prev');
+      document.getElementById('nextPage').textContent = t('next');
+      document.getElementById('btnBackTop').textContent = t('backTop');
+      document.getElementById('empty').textContent = t('empty');
+      document.getElementById('searchInput').placeholder = state.tab === 'profiles' ? t('searchProfile') : t('searchPkg');
+
+      // Batch category bar
+      document.getElementById('btnBatchMode').textContent = t('batchBtn');
+      document.getElementById('txtBatchTitle').textContent = t('batchTitle');
+      const bScope = document.getElementById('batchScopeSelect');
+      bScope.options[0].textContent = t('batchScopeSelected');
+      bScope.options[1].textContent = t('batchScopeCreator');
+      document.getElementById('btnBatchSelectPage').textContent = t('batchSelectPage');
+      document.getElementById('btnBatchClear').textContent = t('batchClear');
+      document.getElementById('lblBatchOnlyTab').textContent = t('batchOnlyCurrentTab');
+      const bApply = document.getElementById('btnBatchApply');
+      if (bApply && bApply.getAttribute('data-armed') !== '1') {
+        bApply.textContent = t('batchApplyBtn');
+        bApply.removeAttribute('data-orig-label');
+      }
+      const bTarget = document.getElementById('batchTargetCategory');
+      for (let bi = 0; bi < bTarget.options.length; bi++) {
+        bTarget.options[bi].textContent = catDisplayName(bTarget.options[bi].value);
+      }
+      updateBatchCountLabel();
+
+      // First-Run Setup banner
+      document.getElementById('txtSetupTitle').textContent = t('setupTitle');
+      document.getElementById('setupVamRoot').placeholder = t('setupPlaceholder');
+      document.getElementById('btnBrowseSetup').textContent = t('browseBtn');
+      document.getElementById('btnSaveSetup').textContent = t('saveSetupBtn');
+
+      // Inbox panel
+      document.getElementById('txtInboxTitle').innerHTML = t('inboxTitle');
+      document.getElementById('btnPickInboxFiles').textContent = t('pickInboxBtn');
+      document.getElementById('btnOpenInbox').textContent = t('openInboxBtn');
+      document.getElementById('btnRefreshInbox').textContent = t('refreshInboxBtn');
+      document.getElementById('btnInstallInbox').textContent = t('installInboxBtn');
+      const inboxBtn = document.getElementById('btnInboxPanel');
+      const ic = state.lastStats && state.lastStats.inbox_count != null ? state.lastStats.inbox_count : 0;
+      inboxBtn.textContent = ic > 0 ? t('inboxBtn') + ' (' + ic + ')' : t('inboxBtn');
+
+      // Library Deps panel
+      document.getElementById('txtLibDepsTitle').textContent = t('libDepsTitle');
+      document.getElementById('btnRunLibDeps').textContent = t('runLibDepsBtn');
+      document.getElementById('libDepsSearch').placeholder = t('libDepsPlaceholder');
+      document.getElementById('btnCopyAllLibDeps').textContent = t('copyAllDepsBtn');
+      const scopeSel = document.getElementById('libDepsScope');
+      scopeSel.options[0].textContent = t('scopeAll');
+      scopeSel.options[1].textContent = t('scopeScenes');
+      scopeSel.options[2].textContent = t('scopeProfiles');
+      const kindSel = document.getElementById('libDepsKind');
+      kindSel.options[0].textContent = t('kindAll');
+      kindSel.options[1].textContent = t('kindMissing');
+      kindSel.options[2].textContent = t('kindOlder');
+      if (document.getElementById('libDepsListBox').style.display === 'none') {
+        document.getElementById('libDepsSummary').textContent = t('libDepsSummaryEmpty');
+      }
+
+      // Settings & Maintenance panel
+      document.getElementById('txtSettingsTitle').textContent = t('settingsTitle');
+      document.getElementById('txtBasicCfg').textContent = t('basicCfgTitle');
+      document.getElementById('btnBrowseCfg').textContent = t('browseBtn');
+      document.getElementById('btnCfgSave').textContent = t('savePathBtn');
+      document.getElementById('btnIntegrateVam').textContent = t('integrateBtn');
+      document.getElementById('btnRefreshTags').textContent = t('refreshTagsBtn');
+      document.getElementById('txtMaintTitle').textContent = t('maintTitle');
+      document.getElementById('btnScanMaint').textContent = t('scanMaintBtn');
+      document.getElementById('btnCleanOld').textContent = t('cleanOldBtn');
+      document.getElementById('btnCleanCorrupt').textContent = t('cleanCorruptBtn');
+      document.getElementById('txtCatMgrTitle').textContent = t('catMgrTitle');
+      document.getElementById('btnMountAllProfiles').textContent = t('mountAllProfilesBtn');
+      document.getElementById('btnTutorialModal').textContent = t('tutorialBtn');
+      const hcTitle = document.getElementById('hubConsentTitle');
+      if (hcTitle) hcTitle.textContent = t('hubConsentTitle');
+      const hcBody = document.getElementById('hubConsentBody');
+      if (hcBody) hcBody.innerHTML = t('hubConsentBody');
+      const hcAgree = document.getElementById('btnHubConsentAgree');
+      if (hcAgree) hcAgree.textContent = t('hubConsentAgree');
+      const hcCancel = document.getElementById('btnHubConsentCancel');
+      if (hcCancel) hcCancel.textContent = t('hubConsentCancel');
+
+      // Tutorial button & Image zoom button
+      const imgZoomBtn = document.getElementById('btnImgZoom');
+      if (imgZoomBtn) {
+        imgZoomBtn.textContent = imgModalState.zoomed ? t('imgZoomFit') : t('imgZoomIn');
+      }
+      if (tourState.active) {
+        renderTourStep();
+      }
+
+      // Onboarding Card
+      document.getElementById('txtOnboardTitle').textContent = t('onboardTitle');
+      document.getElementById('txtObStep2Badge').textContent = t('obStep2Badge');
+      document.getElementById('txtObStep2Lock').textContent = t('obStep2Lock');
+      document.getElementById('txtObFullTitle').textContent = t('obFullTitle');
+      document.getElementById('txtObFullDesc').textContent = t('obFullDesc');
+      document.getElementById('txtObSceneTitle').textContent = t('obSceneTitle');
+      document.getElementById('txtObSceneDesc').textContent = t('obSceneDesc');
+      document.getElementById('txtObIntegTitle').textContent = t('obIntegTitle');
+      document.getElementById('txtObIntegDesc').textContent = t('obIntegDesc');
+      const obFullBtn = document.getElementById('btnOnboardFullVault');
+      if (obFullBtn && obFullBtn.getAttribute('data-armed') !== '1') {
+        obFullBtn.textContent = t('obFullBtn');
+        obFullBtn.removeAttribute('data-orig-label');
+      }
+      const obSceneBtn = document.getElementById('btnOnboardSceneVault');
+      if (obSceneBtn && obSceneBtn.getAttribute('data-armed') !== '1') {
+        obSceneBtn.textContent = t('obSceneBtn');
+        obSceneBtn.removeAttribute('data-orig-label');
+      }
+      const obIntegBtn = document.getElementById('btnOnboardIntegrate');
+      if (obIntegBtn) {
+        obIntegBtn.textContent = obIntegBtn.disabled ? t('obIntegDoneBtn') : t('obIntegBtn');
+      }
+
+      // Filter dropdown default labels
+      const creatorSel = document.getElementById('creatorSelect');
+      if (creatorSel.options.length > 0 && creatorSel.options[0].value === '') {
+        creatorSel.options[0].textContent = t('allCreators');
+      }
+      const subSel = document.getElementById('assetSubcatSelect');
+      if (subSel.options.length > 0 && subSel.options[0].value === '') {
+        subSel.options[0].textContent = t('allOtherAssets');
+      }
+      const readySel = document.getElementById('readySelect');
+      readySel.options[0].textContent = t('profileAll');
+      readySel.options[1].textContent = t('profileNeeds');
+      readySel.options[2].textContent = t('profileReady');
+
+      updateSortOptions();
+      updateCategoryOptions(state.lastStats);
+      if (state.lastStats && state.lastStats.category_locations) {
+        renderCatPanel(state.lastStats.category_locations);
+      }
+      if (state.lastStats) {
+        updateScanProgressUI(state.lastStats);
+        updateOnboardingCard(state.lastStats);
+      }
+      if (state.lastStats) {
+        const inboxBtn = document.getElementById('btnInboxPanel');
+        const ic = state.lastStats.inbox_count != null ? state.lastStats.inbox_count : 0;
+        inboxBtn.textContent = ic > 0 ? t('inboxBtn') + ' (' + ic + ')' : t('inboxBtn');
+      }
+      if (state.lastConfig) {
+        document.getElementById('cfgStatusText').textContent =
+          (state.lastConfig.is_ntfs ? t('cfgNtfsOk') : t('cfgNtfsWarn')) +
+          ' · ' + t('cfgPluginLabel') + ': ' + (state.lastConfig.plugin_installed ? t('obIntegOk') : t('obIntegMissing')) +
+          ' · ' + t('cfgBookmarkLabel') + ': ' + (state.lastConfig.bookmark_installed ? t('obBookmarkOk') : t('obBookmarkMissing'));
+      }
+      const bEl = document.getElementById('statBridge');
+      if (state.lastStats && state.lastStats.bridge && state.lastStats.bridge.status) {
+        bEl.className = 'stat-pill bridge-ok';
+        bEl.innerHTML = t('statBridgeLabel') + ': <strong>' + escapeHtml(state.lastStats.bridge.status) + '</strong>';
+      } else {
+        bEl.className = 'stat-pill bridge-off';
+        bEl.innerHTML = t('statBridgeLabel') + '：<strong>' + t('bridgeWaiting') + '</strong>';
+      }
+      if (state.lastStats) {
+        document.getElementById('statActive').innerHTML = t('statActiveLabel') + ': <strong>' + state.lastStats.active_count.toLocaleString() + ' (' + state.lastStats.active_gb + ' GB)</strong>';
+        document.getElementById('statVault').innerHTML = t('statVaultLabel') + ': <strong>' + state.lastStats.vault_count.toLocaleString() + ' (' + state.lastStats.vault_gb + ' GB)</strong>';
+        document.getElementById('statMounted').innerHTML = t('statMountedLabel') + ': <strong>' + state.lastStats.mounted_count + ' (' + state.lastStats.mounted_gb + ' GB)</strong>';
+      }
+    }
+
+    function updateCategoryOptions(s) {
+      const sel = document.getElementById('categorySelect');
+      const cur = state.tab;
+      const fmt = (n) => s ? ' (' + (n != null ? n : 0).toLocaleString() + ')' : '';
+      const opts = [
+        ['all', t('catAll') + fmt(s && s.vault_browseable_count)],
+        ['scene', t('catScene') + fmt(s && s.vault_scene_count)],
+        ['character', t('catChar') + fmt(s && s.vault_character_count)],
+        ['clothing', t('catCloth') + fmt(s && s.vault_clothing_count)],
+        ['hair', t('catHair') + fmt(s && s.vault_hair_count)],
+        ['assets', t('catAssets') + fmt(s && s.vault_other_assets_count)],
+        ['profiles', t('catProfiles') + fmt(s && s.saved_profiles_count)],
+        ['favorites', t('catFavs') + fmt(s && s.favorites_count)]
+      ];
+      sel.innerHTML = '';
+      for (let i = 0; i < opts.length; i++) {
+        const o = document.createElement('option');
+        o.value = opts[i][0];
+        o.textContent = opts[i][1];
+        sel.appendChild(o);
+      }
+      sel.value = cur;
+    }
+
+    function updateSortOptions() {
+      const sortSel = document.getElementById('sortSelect');
+      if (state.tab === 'profiles') {
+        sortSel.innerHTML =
+          '<option value="name">' + t('sortName') + '</option>' +
+          '<option value="deps">' + t('sortDeps') + '</option>' +
+          '<option value="newest">' + t('sortNewest') + '</option>';
+        if (['name','deps','newest'].indexOf(state.sort) === -1) state.sort = 'name';
+        sortSel.value = state.sort;
+      } else {
+        sortSel.innerHTML =
+          '<option value="newest">' + t('sortNewest') + '</option>' +
+          '<option value="name">' + t('sortName') + '</option>' +
+          '<option value="creator">' + t('sortCreator') + '</option>' +
+          '<option value="size">' + t('sortSize') + '</option>';
+        if (['newest','name','creator','size'].indexOf(state.sort) === -1) state.sort = 'newest';
+        sortSel.value = state.sort;
+      }
+    }
+
+    function fillPageJump(selectId, curPage, totalPages) {
+      const sel = document.getElementById(selectId);
+      if (!sel) return;
+      sel.innerHTML = '';
+      const maxOpts = Math.min(totalPages, 500);
+      for (let i = 1; i <= maxOpts; i++) {
+        const o = document.createElement('option');
+        o.value = String(i);
+        o.textContent = (state.lang === 'en' ? 'Page ' : '第 ') + i + (state.lang === 'en' ? '' : ' 頁');
+        sel.appendChild(o);
+      }
+      sel.value = String(Math.min(curPage, maxOpts));
+    }
+
+    function isDepInInbox(d) {
+      if (!d) return false;
+      const fn = d.hub_filename ? String(d.hub_filename).toLowerCase() : '';
+      if (fn && inboxPendingMap[fn]) return true;
+      const depName = d.dep ? String(d.dep).toLowerCase() : '';
+      if (depName && inboxPendingMap[depName + '.var']) return true;
+      return false;
+    }
+
+    function collectDownloadableHubDeps(listA, listB) {
+      const seen = {};
+      const out = [];
+      const merged = (listA || []).concat(listB || []);
+      for (let i = 0; i < merged.length; i++) {
+        const it = merged[i];
+        if (!it || it.on_hub !== true || !it.download_url) continue;
+        const key = String(it.download_url || it.dep || '').toLowerCase();
+        if (!key || seen[key]) continue;
+        seen[key] = true;
+        out.push({
+          dep: it.dep || '',
+          download_url: it.download_url,
+          hub_filename: it.hub_filename || '',
+          hub_size_mb: it.hub_size_mb != null ? it.hub_size_mb : null
+        });
+      }
+      return out;
+    }
+
+    function sumDownloadableMb(list) {
+      let total = 0;
+      for (let i = 0; i < (list || []).length; i++) {
+        if (list[i].hub_size_mb != null && !isNaN(list[i].hub_size_mb)) {
+          total += Number(list[i].hub_size_mb);
+        }
+      }
+      return total > 0 ? Math.round(total * 10) / 10 : 0;
+    }
+
+    function buildDepLinksHtml(d, isOlder) {
+      if (d.on_hub === true) {
+        let out = '<div style="display:flex;flex-wrap:wrap;align-items:center;margin:-2px;">';
+        out += '<a class="dep-link" style="margin:2px;" href="' + escapeHtml(d.hub_url) + '" target="_blank" rel="noopener">' + (isOlder ? t('hubUpdate') : t('hubPage')) + '</a>';
+        if (d.download_url) {
+          const sz = d.hub_size_mb != null ? ' (' + d.hub_size_mb + ' MB)' : '';
+          const already = isDepInInbox(d);
+          const label = already ? t('dlInInbox') : (t('dlToInbox') + sz);
+          const styleStr = already
+            ? 'margin:2px;background:rgba(148,163,184,0.14);border-color:rgba(148,163,184,0.35);color:var(--ok);cursor:pointer;'
+            : 'margin:2px;background:rgba(49,196,141,0.18);border-color:rgba(49,196,141,0.5);color:#86efac;cursor:pointer;';
+          out += '<button type="button" class="dep-link dep-dl-inbox-btn" style="' + styleStr + '"' +
+            ' data-dep="' + escapeHtml(d.dep || '') + '"' +
+            ' data-url="' + escapeHtml(d.download_url) + '"' +
+            ' data-filename="' + escapeHtml(d.hub_filename || '') + '">' + escapeHtml(label) + '</button>';
+        }
+        out += '</div>';
+        return out;
+      }
+      return '<div style="display:flex;align-items:center;flex-wrap:wrap;margin:-2px;">' +
+        '<span style="margin:2px;font-size:11px;color:var(--muted);padding:3px 7px;border:1px solid var(--border);border-radius:6px;">' + t('noHub') + '</span>' +
+        '<a class="dep-link" style="margin:2px;background:rgba(148,163,184,0.14);border-color:rgba(148,163,184,0.35);color:#cbd5e1;" href="' + escapeHtml(d.hub_url) + '" target="_blank" rel="noopener">' + t('googleSearch') + '</a>' +
+      '</div>';
+    }
+
+    function renderCatPanel(catLocs) {
+      const grid = document.getElementById('catGrid');
+      if (!catLocs || !grid) return;
+      grid.innerHTML = '';
+      const keys = Object.keys(CAT_LABELS);
+      for (let i = 0; i < keys.length; i++) {
+        const cat = keys[i];
+        const info = catLocs[cat];
+        if (!info || (info.active_count === 0 && info.vault_count === 0)) continue;
+        const row = document.createElement('div');
+        row.className = 'cat-row';
+        const isVaulted = info.vault_count > 0;
+        const btnText = isVaulted ? t('moveActive') : t('moveVault');
+        const targetLoc = isVaulted ? 'active' : 'vault';
+        row.innerHTML = '<div class="cat-row-info"><div><strong>' + escapeHtml(catDisplayName(cat)) + '</strong></div><div><span>' + t('catRowActive') + ': ' + info.active_count + ' (' + info.active_gb + ' GB) · ' + t('catRowVault') + ': ' + info.vault_count + ' (' + info.vault_gb + ' GB)</span></div></div><button class="' + (isVaulted ? 'primary' : '') + '">' + btnText + '</button>';
+        row.querySelector('button').addEventListener('click', (ev) => {
+          requireTwoClick(ev.currentTarget, 'Click again to move ' + cat + ' to ' + targetLoc, async (btn) => {
+            btn.disabled = true;
+            toast('Moving ' + cat + '…');
+            try {
+              const r = await api('/api/move_category', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ category: cat, target: targetLoc })
+              });
+              toast('Moved ' + r.moved + ' ' + cat + ' (' + r.moved_gb + ' GB) → ' + targetLoc);
+              await Promise.all([loadStats(), loadCreators(), loadContent()]);
+            } catch (e) { toast('Failed: ' + e.message); }
+            finally { btn.disabled = false; }
+          });
+        });
+        grid.appendChild(row);
+      }
+    }
+
+    function updateScanProgressUI(s) {
+      const banner = document.getElementById('scanProgressBanner');
+      const statusEl = document.getElementById('txtScanStatus');
+      const metaEl = document.getElementById('txtScanMeta');
+      const fillEl = document.getElementById('scanProgressFill');
+      const sp = s && s.scan_progress ? s.scan_progress : null;
+      const isRunning = !!(sp && sp.running);
+
+      if (isRunning) {
+        banner.style.display = 'block';
+        const phase = sp.phase || 'walking';
+        const done = sp.done || 0;
+        const total = sp.total || 0;
+        if (phase === 'inspecting' && total > 0) {
+          const pct = Math.min(99, Math.round((done / total) * 100));
+          statusEl.textContent = t('scanInspecting');
+          metaEl.textContent = done.toLocaleString() + ' / ' + total.toLocaleString() + ' (' + pct + '%)';
+          fillEl.style.width = pct + '%';
+        } else if (phase === 'saving') {
+          statusEl.textContent = t('scanSaving');
+          metaEl.textContent = '100%';
+          fillEl.style.width = '100%';
+        } else {
+          statusEl.textContent = t('scanWalking');
+          metaEl.textContent = '';
+          fillEl.style.width = '12%';
+        }
+        if (!state.fastPollTimer) {
+          state.fastPollTimer = setInterval(() => { loadStats().catch(() => {}); }, 1000);
+        }
+        state.wasScanning = true;
+      } else {
+        banner.style.display = 'none';
+        if (state.fastPollTimer) {
+          clearInterval(state.fastPollTimer);
+          state.fastPollTimer = null;
+        }
+        if (state.wasScanning) {
+          state.wasScanning = false;
+          if (sp && sp.phase === 'error' && sp.error) {
+            toast(t('scanErrToast') + sp.error, 6000);
+          } else {
+            const totalIdx = (s.active_count || 0) + (s.vault_count || 0);
+            toast(t('scanDoneToast').replace('{n}', totalIdx.toLocaleString()), 5000);
+          }
+          Promise.all([loadCreators(), loadContent()]).catch(() => {});
+        }
+      }
+    }
+
+    function renderImgModal() {
+      const titleEl = document.getElementById('imgModalTitle');
+      const stageEl = document.getElementById('imgStage');
+      const imgEl = document.getElementById('imgModalEl');
+      const metaEl = document.getElementById('imgModalMeta');
+      const zoomBtn = document.getElementById('btnImgZoom');
+      const navEl = document.getElementById('imgGalleryNav');
+      const counterEl = document.getElementById('imgCounter');
+      if (!imgModalState.items.length) return;
+      const cur = imgModalState.items[imgModalState.index];
+      titleEl.textContent = imgModalState.title;
+      stageEl.classList.toggle('zoomed', !!imgModalState.zoomed);
+      zoomBtn.textContent = imgModalState.zoomed ? t('imgZoomFit') : t('imgZoomIn');
+      metaEl.textContent = cur.label || '';
+      imgEl.onload = function () {
+        const dims = imgEl.naturalWidth && imgEl.naturalHeight ? (imgEl.naturalWidth + ' × ' + imgEl.naturalHeight) : '';
+        metaEl.textContent = cur.label ? (dims ? cur.label + ' · ' + dims : cur.label) : dims;
+      };
+      imgEl.src = cur.url;
+      imgEl.alt = cur.label || imgModalState.title;
+      if (imgModalState.items.length > 1) {
+        navEl.style.display = 'flex';
+        counterEl.textContent = (imgModalState.index + 1) + ' / ' + imgModalState.items.length;
+      } else {
+        navEl.style.display = 'none';
+      }
+    }
+
+    function openImageModal(title, items, startIndex) {
+      if (!items || !items.length) return;
+      imgModalState.title = title || '';
+      imgModalState.items = items;
+      imgModalState.index = (startIndex >= 0 && startIndex < items.length) ? startIndex : 0;
+      imgModalState.zoomed = false;
+      renderImgModal();
+      document.getElementById('imgModalBg').classList.add('visible');
+    }
+
+    function closeImageModal() {
+      document.getElementById('imgModalBg').classList.remove('visible');
+      imgModalState.zoomed = false;
+      document.getElementById('imgStage').classList.remove('zoomed');
+      document.getElementById('imgModalEl').src = '';
+    }
+
+    function toggleImgZoom() {
+      imgModalState.zoomed = !imgModalState.zoomed;
+      document.getElementById('imgStage').classList.toggle('zoomed', imgModalState.zoomed);
+      document.getElementById('btnImgZoom').textContent = imgModalState.zoomed ? t('imgZoomFit') : t('imgZoomIn');
+    }
+
+    function getAppOriginUrl() {
+      return (window.location && window.location.origin && window.location.origin !== 'null') ? window.location.origin : 'http://127.0.0.1:8765';
+    }
+
+    function positionTourStep() {
+      if (!tourState.active) return;
+      const step = TOUR_STEPS[tourState.index];
+      const backdrop = document.getElementById('tourBackdrop');
+      const spotlight = document.getElementById('tourSpotlight');
+      const pop = document.getElementById('tourPopover');
+
+      let target = null;
+      if (step && step.selector) {
+        const el = document.querySelector(step.selector);
+        if (el) {
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) target = el;
+        }
+      }
+
+      const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
+      const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+      pop.style.display = 'block';
+      const popRect = pop.getBoundingClientRect();
+      const pw = popRect.width || 400;
+      const ph = popRect.height || 210;
+
+      if (!target) {
+        backdrop.classList.add('dim');
+        spotlight.style.display = 'none';
+        pop.style.left = Math.max(12, Math.round((vw - pw) / 2)) + 'px';
+        pop.style.top = Math.max(12, Math.round((vh - ph) / 2)) + 'px';
+        return;
+      }
+
+      backdrop.classList.remove('dim');
+      const tr = target.getBoundingClientRect();
+      if (tr.top < 0 || tr.bottom > vh) {
+        try { target.scrollIntoView({ block: 'center' }); } catch (e) { target.scrollIntoView(); }
+      }
+      const rect = target.getBoundingClientRect();
+      const pad = 6;
+      const sl = Math.max(2, Math.round(rect.left - pad));
+      const st = Math.max(2, Math.round(rect.top - pad));
+      const sw = Math.min(vw - sl - 2, Math.round(rect.width + pad * 2));
+      const sh = Math.min(vh - st - 2, Math.round(rect.height + pad * 2));
+
+      spotlight.style.display = 'block';
+      spotlight.style.left = sl + 'px';
+      spotlight.style.top = st + 'px';
+      spotlight.style.width = Math.max(20, sw) + 'px';
+      spotlight.style.height = Math.max(20, sh) + 'px';
+
+      let left = Math.round(rect.left);
+      if (left + pw > vw - 12) left = vw - pw - 12;
+      if (left < 12) left = 12;
+
+      let top = Math.round(rect.bottom + 14);
+      if (top + ph > vh - 12) {
+        top = Math.round(rect.top - ph - 14);
+      }
+      if (top < 12) {
+        top = Math.max(12, Math.round((vh - ph) / 2));
+      }
+
+      pop.style.left = left + 'px';
+      pop.style.top = top + 'px';
+    }
+
+    function renderTourStep() {
+      const step = TOUR_STEPS[tourState.index];
+      if (!step) return;
+      document.getElementById('tourStepBadge').textContent = t('tourStepFmt')
+        .replace('{i}', String(tourState.index + 1))
+        .replace('{n}', String(TOUR_STEPS.length));
+      document.getElementById('tourTitle').textContent = t(step.titleKey);
+      document.getElementById('tourBody').innerHTML = t(step.bodyKey).replace('{url}', escapeHtml(getAppOriginUrl()));
+      document.getElementById('btnTourSkip').textContent = t('tourSkip');
+      document.getElementById('btnTourPrev').textContent = t('tourPrev');
+      document.getElementById('btnTourPrev').disabled = tourState.index === 0;
+      document.getElementById('btnTourNext').textContent = (tourState.index >= TOUR_STEPS.length - 1) ? t('tourFinish') : t('tourNext');
+      positionTourStep();
+    }
+
+    function startTour(idx) {
+      tourState.active = true;
+      tourState.index = (typeof idx === 'number' && idx >= 0 && idx < TOUR_STEPS.length) ? idx : 0;
+      document.getElementById('tourBackdrop').style.display = 'block';
+      document.getElementById('tourPopover').style.display = 'block';
+      renderTourStep();
+    }
+
+    async function endTour(markSeen) {
+      tourState.active = false;
+      document.getElementById('tourBackdrop').style.display = 'none';
+      document.getElementById('tourSpotlight').style.display = 'none';
+      document.getElementById('tourPopover').style.display = 'none';
+      if (markSeen && (!state.lastStats || state.lastStats.tutorial_seen === false)) {
+        if (state.lastStats) state.lastStats.tutorial_seen = true;
+        try {
+          await api('/api/setup', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tutorial_seen: true })
+          });
+        } catch (e) {}
+      }
+    }
+
+    function openTutorialModal() {
+      startTour(0);
+    }
+
+    function closeTutorialModal(markSeen) {
+      return endTour(markSeen);
+    }
+
+    function updateOnboardingCard(s) {
+      const card = document.getElementById('onboardingCard');
+      if (!card) return;
+      const isScanning = !!(s && s.scan_progress && s.scan_progress.running);
+      const integDone = !!(s && s.plugin_installed && s.bookmark_installed);
+      const needsInteg = !!(s && s.is_configured && !integDone);
+      const needsVault = !!(s && s.is_configured && s.active_count > 0 && s.vault_count === 0);
+      const show = !!(s && s.is_configured && !isScanning && (needsInteg || (needsVault && !state.onboardingDismissed)));
+
+      const gridEl = document.getElementById('grid');
+      const emptyEl = document.getElementById('empty');
+      const pagerEl = document.querySelector('main > .pager');
+
+      card.style.display = show ? 'block' : 'none';
+      if (needsInteg && !isScanning) {
+        if (gridEl) gridEl.style.display = 'none';
+        if (emptyEl) emptyEl.style.display = 'none';
+        if (pagerEl) pagerEl.style.display = 'none';
+      } else {
+        if (gridEl) gridEl.style.display = '';
+        if (pagerEl) pagerEl.style.display = '';
+      }
+
+      if (!show) {
+        if (s && s.is_configured && !isScanning && integDone && s.vault_count > 0 && s.tutorial_seen === false && !state.tutorialAutoShown) {
+          state.tutorialAutoShown = true;
+          openTutorialModal();
+        }
+        return;
+      }
+
+      if (emptyEl) emptyEl.style.display = 'none';
+
+      // Only allow dismissing when Step 1 integration is complete
+      const dismissBtn = document.getElementById('btnDismissOnboard');
+      if (dismissBtn) dismissBtn.style.display = integDone ? '' : 'none';
+
+      if (needsVault) {
+        const sumText = t('onboardSummary')
+          .replace('{count}', (s.active_count || 0).toLocaleString())
+          .replace('{gb}', String(s.active_gb != null ? s.active_gb : 0));
+        document.getElementById('txtOnboardSummary').textContent = sumText;
+      } else {
+        document.getElementById('txtOnboardSummary').textContent = t('obIntegRequiredSummary');
+      }
+
+      const ntfsWarn = document.getElementById('txtOnboardNtfsWarn');
+      if (s.is_ntfs === false) {
+        ntfsWarn.textContent = t('onboardNtfsWarn');
+        ntfsWarn.style.display = 'block';
+      } else {
+        ntfsWarn.style.display = 'none';
+      }
+
+      // Step 1: Required VaM Plugin & Bookmark integration
+      const step1Badge = document.getElementById('txtObStep1Badge');
+      const integCard = document.getElementById('obCardInteg');
+      const integStatus = document.getElementById('txtObIntegStatus');
+      const integBtn = document.getElementById('btnOnboardIntegrate');
+      const pluginOk = !!s.plugin_installed;
+      const bookmarkOk = !!s.bookmark_installed;
+      if (integDone) {
+        step1Badge.textContent = t('obStep1BadgeDone');
+        step1Badge.className = 'onboard-step-tag done';
+        integCard.classList.add('done');
+        integStatus.textContent = t('obIntegStatusDone');
+        integBtn.textContent = t('obIntegDoneBtn');
+        integBtn.disabled = true;
+      } else {
+        step1Badge.textContent = t('obStep1Badge');
+        step1Badge.className = 'onboard-step-tag';
+        integCard.classList.remove('done');
+        integStatus.textContent = t('obIntegStatusTodo')
+          .replace('{p}', pluginOk ? t('obIntegOk') : t('obIntegMissing'))
+          .replace('{b}', bookmarkOk ? t('obBookmarkOk') : t('obBookmarkMissing'));
+        integBtn.textContent = t('obIntegBtn');
+        integBtn.disabled = false;
+      }
+
+      // Step 2: Vault setup (visible only when vault is empty; locked until Step 1 done)
+      const step2Wrap = document.getElementById('obStep2Wrap');
+      const lockHint = document.getElementById('txtObStep2Lock');
+      if (!needsVault) {
+        step2Wrap.style.display = 'none';
+        return;
+      }
+      step2Wrap.style.display = 'block';
+      if (integDone) {
+        step2Wrap.classList.remove('onboard-step-locked');
+        lockHint.style.display = 'none';
+      } else {
+        step2Wrap.classList.add('onboard-step-locked');
+        lockHint.style.display = 'block';
+      }
+
+      const vCount = s.active_vaultable_count != null ? s.active_vaultable_count : 0;
+      const vGb = s.active_vaultable_gb != null ? s.active_vaultable_gb : 0;
+      const cCount = s.active_core_count != null ? s.active_core_count : 0;
+      document.getElementById('txtObFullEst').textContent = t('obFullEst')
+        .replace('{n}', vCount.toLocaleString())
+        .replace('{gb}', String(vGb))
+        .replace('{core}', cCount.toLocaleString());
+      const fullBtn = document.getElementById('btnOnboardFullVault');
+      fullBtn.disabled = (!integDone || vCount === 0);
+      if (fullBtn.getAttribute('data-armed') !== '1') {
+        fullBtn.textContent = t('obFullBtn');
+        fullBtn.removeAttribute('data-orig-label');
+      }
+
+      const scCount = s.active_scene_count != null ? s.active_scene_count : 0;
+      const scGb = s.active_scene_gb != null ? s.active_scene_gb : 0;
+      document.getElementById('txtObSceneEst').textContent = t('obSceneEst')
+        .replace('{n}', scCount.toLocaleString())
+        .replace('{gb}', String(scGb));
+      const sceneBtn = document.getElementById('btnOnboardSceneVault');
+      sceneBtn.disabled = (!integDone || scCount === 0);
+      if (sceneBtn.getAttribute('data-armed') !== '1') {
+        sceneBtn.textContent = t('obSceneBtn');
+        sceneBtn.removeAttribute('data-orig-label');
+      }
+    }
+
+    async function loadConfig() {
+      const c = await api('/api/config');
+      state.lang = c.lang || 'zh';
+      state.theme = c.theme || 'dark';
+      state.uiScale = c.ui_scale || 'md';
+      state.viewMode = c.view_mode || 'md';
+      state.defaultVaultDir = c.default_vault_dir || '';
+      state.defaultInboxDir = c.default_inbox_dir || '';
+      state.vamhubConsent = !!c.vamhub_consent;
+      state.lastConfig = c;
+
+      document.getElementById('cfgVamRoot').value = c.vam_root || '';
+      document.getElementById('cfgThemeSelect').value = state.theme;
+      document.getElementById('cfgScaleSelect').value = state.uiScale;
+      document.getElementById('viewModeSelect').value = state.viewMode;
+      document.getElementById('cfgViewModeSelect').value = state.viewMode;
+      document.getElementById('cfgLangSelect').value = state.lang;
+      document.getElementById('cfgVaultDir').value = c.vault_dir || c.default_vault_dir || '';
+      document.getElementById('cfgInboxDir').value = c.inbox_dir || c.default_inbox_dir || '';
+      document.getElementById('obVaultDir').value = c.vault_dir || c.default_vault_dir || '';
+      document.getElementById('obInboxDir').value = c.inbox_dir || c.default_inbox_dir || '';
+      document.getElementById('obAutoOffload').checked = !!c.auto_offload_on_vam_exit;
+
+      const setupInput = document.getElementById('setupVamRoot');
+      if (!c.is_configured && c.detected_vam_root && !setupInput.value) {
+        setupInput.value = c.detected_vam_root;
+      }
+      document.getElementById('cfgAutoOffload').checked = !!c.auto_offload_on_vam_exit;
+      document.getElementById('setupBanner').style.display = c.is_configured ? 'none' : 'block';
+      document.getElementById('cfgStatusText').textContent =
+        (c.is_ntfs ? t('cfgNtfsOk') : t('cfgNtfsWarn')) +
+        ' · ' + t('cfgPluginLabel') + ': ' + (c.plugin_installed ? t('obIntegOk') : t('obIntegMissing')) +
+        ' · ' + t('cfgBookmarkLabel') + ': ' + (c.bookmark_installed ? t('obBookmarkOk') : t('obBookmarkMissing'));
+      applyAppearance();
+      applyLanguage();
+      return c;
+    }
+
+    async function loadStats() {
+      const s = await api('/api/stats');
+      if (s.is_configured === false) {
+        document.getElementById('setupBanner').style.display = 'block';
+        return;
+      }
+      state.lastStats = s;
+      document.getElementById('statActive').innerHTML = t('statActiveLabel') + ': <strong>' + s.active_count.toLocaleString() + ' (' + s.active_gb + ' GB)</strong>';
+      document.getElementById('statVault').innerHTML = t('statVaultLabel') + ': <strong>' + s.vault_count.toLocaleString() + ' (' + s.vault_gb + ' GB)</strong>';
+      document.getElementById('statMounted').innerHTML = t('statMountedLabel') + ': <strong>' + s.mounted_count + ' (' + s.mounted_gb + ' GB)</strong>';
+      updateCategoryOptions(s);
+      const inboxBtn = document.getElementById('btnInboxPanel');
+      const ic = s.inbox_count != null ? s.inbox_count : 0;
+      inboxBtn.textContent = ic > 0 ? t('inboxBtn') + ' (' + ic + ')' : t('inboxBtn');
+      if (ic > 0) inboxBtn.classList.add('inbox-hot'); else inboxBtn.classList.remove('inbox-hot');
+      renderCatPanel(s.category_locations);
+      updateScanProgressUI(s);
+      updateOnboardingCard(s);
+      const bEl = document.getElementById('statBridge');
+      if (s.bridge && s.bridge.status) {
+        bEl.className = 'stat-pill bridge-ok';
+        bEl.innerHTML = t('statBridgeLabel') + ': <strong>' + escapeHtml(s.bridge.status) + '</strong>';
+      } else {
+        bEl.className = 'stat-pill bridge-off';
+        bEl.innerHTML = t('statBridgeLabel') + ': <strong>' + t('bridgeWaiting') + '</strong>';
+      }
+    }
+
+    async function loadCreators() {
+      if (state.tab === 'profiles') return;
+      const params = new URLSearchParams({ tag: state.tab, subcat: state.subcat });
+      const data = await api('/api/creators?' + params.toString());
+      const sel = document.getElementById('creatorSelect');
+      const cur = sel.value;
+      sel.innerHTML = '<option value="">' + t('allCreators') + '</option>';
+      for (let i = 0; i < data.creators.length; i++) {
+        const c = data.creators[i];
+        const opt = document.createElement('option');
+        opt.value = c.creator;
+        opt.textContent = c.creator + ' (' + c.count + ')';
+        sel.appendChild(opt);
+      }
+      sel.value = cur;
+    }
+
+    function updateFilterControls() {
+      const isProfiles = state.tab === 'profiles';
+      const isAssets = state.tab === 'assets';
+      document.getElementById('assetSubcatSelect').style.display = isAssets ? '' : 'none';
+      document.getElementById('creatorSelect').style.display = isProfiles ? 'none' : '';
+      document.getElementById('mountedOnlyWrap').style.display = isProfiles ? 'none' : '';
+      document.getElementById('readySelect').style.display = isProfiles ? '' : 'none';
+      document.getElementById('btnBatchMode').style.display = isProfiles ? 'none' : '';
+      document.getElementById('batchBar').style.display = (state.batchMode && !isProfiles) ? 'block' : 'none';
+      document.getElementById('profileBanner').classList.toggle('visible', isProfiles);
+      updateSortOptions();
+      document.getElementById('searchInput').placeholder = isProfiles ? t('searchProfile') : t('searchPkg');
+    }
+
+    function renderDepsModalContent(d) {
+      let html = '<div><strong>Active:</strong> ' + d.active.length + ' · <strong>Vault Mounted:</strong> ' + d.vault_mounted.length + ' · <strong>Vault Unmounted:</strong> ' + d.vault_unmounted.length + ' · <strong style="color:var(--warn);">Missing:</strong> ' + d.missing.length + ' · <strong style="color:#93c5fd;">Older:</strong> ' + d.older.length + '</div>';
+      lastModalDownloadable = collectDownloadableHubDeps(d.missing, d.older);
+      if (lastModalDownloadable.length > 0) {
+        const totMb = sumDownloadableMb(lastModalDownloadable);
+        const szTxt = totMb > 0 ? ' (' + totMb + ' MB)' : '';
+        html += '<div style="margin-top:10px;"><button type="button" class="primary" id="btnDownloadAllModalDeps">' +
+          escapeHtml(t('dlAllHubBtn').replace('{n}', String(lastModalDownloadable.length)) + szTxt) + '</button></div>';
+      }
+      if (d.missing.length || d.older.length) {
+        html += '<ul class="dep-list" style="margin-top:10px;">';
+        for (let i = 0; i < d.missing.length; i++) {
+          const x = d.missing[i];
+          html += '<li><div style="padding-right:8px;"><strong>' + escapeHtml(x.dep) + '</strong> <span style="color:var(--warn);font-size:12px;">(missing)</span></div>' + buildDepLinksHtml(x, false) + '</li>';
+        }
+        for (let i = 0; i < d.older.length; i++) {
+          const x = d.older[i];
+          html += '<li><div style="padding-right:8px;"><strong>' + escapeHtml(x.dep) + '</strong> <span style="color:#93c5fd;font-size:12px;">(local v' + x.local_max + ')</span></div>' + buildDepLinksHtml(x, true) + '</li>';
+        }
+        html += '</ul>';
+      } else {
+        html += '<div style="margin-top:10px;color:var(--ok);font-weight:600;">' + t('depsAllOk') + '</div>';
+      }
+      const mkSection = (title, list, openByDefault) => {
+        if (!list || !list.length) return '';
+        return '<details ' + (openByDefault ? 'open ' : '') + 'style="margin-top:12px;font-size:12px;color:var(--muted);">' +
+          '<summary style="cursor:pointer;font-weight:600;color:var(--text);">' + escapeHtml(title) + ' (' + list.length + ')</summary>' +
+          '<div style="margin-top:6px;line-height:1.6;word-break:break-word;">' + escapeHtml(list.join(', ')) + '</div>' +
+        '</details>';
+      };
+      html += mkSection(t('depsVaultUnmounted'), d.vault_unmounted, true);
+      html += mkSection(t('depsVaultMounted'), d.vault_mounted, false);
+      html += mkSection(t('depsActiveList'), d.active, false);
+      return html;
+    }
+
+    async function openDepsModal(uid) {
+      const bg = document.getElementById('depsModalBg');
+      const body = document.getElementById('depsModalBody');
+      document.getElementById('depsModalTitle').textContent = 'ℹ️ ' + uid;
+      body.textContent = t('depsLoading');
+      bg.classList.add('visible');
+      try {
+        const d = await api('/api/package_deps?uid=' + encodeURIComponent(uid));
+        body.innerHTML = renderDepsModalContent(d);
+      } catch (e) {
+        body.textContent = 'Error: ' + e.message;
+      }
+    }
+
+    async function openProfileDepsModal(relPath, name) {
+      const bg = document.getElementById('depsModalBg');
+      const body = document.getElementById('depsModalBody');
+      document.getElementById('depsModalTitle').textContent = 'ℹ️ ' + (name || relPath);
+      body.textContent = t('depsLoading');
+      bg.classList.add('visible');
+      try {
+        const d = await api('/api/profile_deps?rel=' + encodeURIComponent(relPath));
+        body.innerHTML = renderDepsModalContent(d);
+      } catch (e) {
+        body.textContent = 'Error: ' + e.message;
+      }
+    }
+
+    async function loadContent() {
+      if (state.lastStats && state.lastStats.is_configured === false) return;
+      if (state.tab === 'profiles') await loadProfiles();
+      else await loadScenes();
+    }
+
+    async function loadProfiles() {
+      const params = new URLSearchParams({
+        q: state.q, ready_filter: state.readyFilter, sort: state.sort,
+        page: String(state.page), page_size: '48'
+      });
+      const data = await api('/api/profiles?' + params.toString());
+      state.pages = data.pages || 1;
+      document.getElementById('pageInfo').textContent = data.page + ' / ' + state.pages + ' (' + data.total.toLocaleString() + ')';
+      fillPageJump('pageJumpSelect', data.page, state.pages);
+      document.getElementById('prevPage').disabled = data.page <= 1;
+      document.getElementById('nextPage').disabled = data.page >= state.pages;
+      document.getElementById('profileBannerInfo').innerHTML = t('profileBannerFmt')
+        .replace('{total}', String(data.total))
+        .replace('{deps}', String(data.total_vault_deps))
+        .replace('{gb}', String(data.total_vault_deps_gb))
+        .replace('{unmounted}', String(data.unmounted_vault_deps));
+
+      const grid = document.getElementById('grid');
+      const empty = document.getElementById('empty');
+      grid.innerHTML = '';
+      if (!data.items.length) {
+        const obCard = document.getElementById('onboardingCard');
+        const hideEmpty = (obCard && obCard.style.display === 'block') || state.wasScanning;
+        empty.style.display = hideEmpty ? 'none' : 'block';
+        return;
+      }
+      empty.style.display = 'none';
+
+      for (let idx = 0; idx < data.items.length; idx++) {
+        const p = data.items[idx];
+        const card = document.createElement('div');
+        card.className = 'card' + (p.is_ready ? ' mounted' : '');
+        const thumbUrl = p.thumb_rel ? '/api/profile_thumb?rel=' + encodeURIComponent(p.thumb_rel) : '';
+        const badge = p.total_vault_deps === 0
+          ? '<span class="badge">' + escapeHtml(t('badgeReady')) + '</span>'
+          : (p.is_ready ? '<span class="badge">' + escapeHtml(t('badgeMounted')) + '</span>' : '<span class="badge warn">' + escapeHtml(t('badgeDeps').replace('{n}', String(p.unmounted_vault_count))) + '</span>');
+        const btnLabel = p.total_vault_deps === 0 ? t('btnNoVaultDeps') : (p.is_ready ? t('btnRescanMini') : t('btnCharMountRescan'));
+        card.innerHTML =
+          '<div class="thumb-wrap portrait">' +
+            (thumbUrl ? '<img loading="lazy" src="' + thumbUrl + '" alt="' + escapeHtml(p.name) + '" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\';"><div class="thumb-placeholder" style="display:none;">' + escapeHtml(t('noPreview')) + '</div>' : '<div class="thumb-placeholder">' + escapeHtml(t('noPreview')) + '</div>') +
+            badge +
+            '<div class="card-tools">' +
+              '<button class="mini-btn btn-profile-deps" title="' + escapeHtml(t('depsBtnHint')) + '">ℹ️</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="card-body">' +
+            '<div class="meta-row"><span class="creator">' + escapeHtml(t('profileLabel')) + '</span><span>' + escapeHtml(t('vaultDepsLabel')) + ': ' + p.total_vault_deps + '</span></div>' +
+            '<div class="pkg-title">' + escapeHtml(p.name) + '</div>' +
+            '<div class="card-actions"><button class="char-btn btn-mount-profile" ' + (p.total_vault_deps === 0 ? 'disabled' : '') + '>' + btnLabel + '</button></div>' +
+          '</div>';
+        const pImgEl = card.querySelector('.thumb-wrap img');
+        if (pImgEl && thumbUrl) {
+          pImgEl.title = t('imgClickHint');
+          pImgEl.addEventListener('click', () => {
+            openImageModal(p.name, [{ url: thumbUrl, label: p.rel_path }], 0);
+          });
+        }
+        const pDepsBtn = card.querySelector('.btn-profile-deps');
+        if (pDepsBtn) {
+          pDepsBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            openProfileDepsModal(p.rel_path, p.name);
+          });
+        }
+        card.querySelector('.btn-mount-profile').addEventListener('click', async (ev) => {
+          const btn = ev.currentTarget; btn.disabled = true;
+          try {
+            const r = await api('/api/mount_profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rel: p.rel_path, rescan: true }) });
+            toast('Mounted "' + p.name + '" (+' + r.mounted_now.length + ' linked)');
+            await Promise.all([loadStats(), loadProfiles()]);
+          } catch (e) { toast('Failed: ' + e.message); }
+          finally { btn.disabled = false; }
+        });
+        grid.appendChild(card);
+      }
+    }
+
+    async function loadScenes() {
+      const params = new URLSearchParams({
+        q: state.q, creator: state.creator, tag: state.tab, subcat: state.subcat,
+        sort: state.sort, mounted_only: state.mountedOnly ? '1' : '0',
+        page: String(state.page), page_size: '48'
+      });
+      const data = await api('/api/scenes?' + params.toString());
+      state.pages = data.pages || 1;
+      document.getElementById('pageInfo').textContent = data.page + ' / ' + state.pages + ' (' + data.total.toLocaleString() + ')';
+      fillPageJump('pageJumpSelect', data.page, state.pages);
+      document.getElementById('prevPage').disabled = data.page <= 1;
+      document.getElementById('nextPage').disabled = data.page >= state.pages;
+
+      const grid = document.getElementById('grid');
+      const empty = document.getElementById('empty');
+      grid.innerHTML = '';
+      if (!data.items.length) {
+        state.visibleItems = [];
+        const obCard = document.getElementById('onboardingCard');
+        const hideEmpty = (obCard && obCard.style.display === 'block') || state.wasScanning;
+        empty.style.display = hideEmpty ? 'none' : 'block';
+        return;
+      }
+      state.visibleItems = data.items;
+      empty.style.display = 'none';
+
+      for (let idx = 0; idx < data.items.length; idx++) {
+        const item = data.items[idx];
+        const isSceneCat = item.category === 'Scene';
+        const isChar = item.category === 'Look/Character' || (isSceneCat && item.tag === 'character');
+        const isSelected = !!(state.batchMode && state.selectedUids[item.uid]);
+        const card = document.createElement('div');
+        card.className = 'card' + (item.is_mounted ? ' mounted' : '') + (isSelected ? ' batch-selected' : '');
+        const firstScene = item.scenes && item.scenes.length ? item.scenes[0] : null;
+        const bestThumb = item.thumb_entry || (firstScene && firstScene.thumb ? firstScene.thumb : '');
+        const thumbUrl = bestThumb ? '/api/thumb?uid=' + encodeURIComponent(item.uid) + '&entry=' + encodeURIComponent(bestThumb) : '';
+        const scenePicker = (isSceneCat && item.scenes && item.scenes.length > 1)
+          ? '<select class="scene-select">' + item.scenes.map(sc => '<option value="' + escapeHtml(sc.path) + '" data-thumb="' + escapeHtml(sc.thumb || '') + '">' + escapeHtml(sc.name) + '</option>').join('') + '</select>'
+          : '';
+
+        let actionsHtml = '';
+        if (!isSceneCat) {
+          actionsHtml = '<button class="primary btn-mount-rescan">' + escapeHtml(t('btnMountRescan')) + '</button>';
+        } else if (isChar) {
+          actionsHtml = '<button class="char-btn btn-mount-rescan">' + escapeHtml(t('btnCharMountRescan')) + '</button><button class="btn-play" ' + (firstScene ? '' : 'disabled') + '>' + escapeHtml(t('btnPlay')) + '</button>';
+        } else {
+          actionsHtml = '<button class="primary btn-play" ' + (firstScene ? '' : 'disabled') + '>' + escapeHtml(t('btnPlayInVam')) + '</button><button class="btn-mount-rescan">' + escapeHtml(t('btnMount')) + '</button>';
+        }
+
+        const tagPillHtml = isSceneCat
+          ? '<button class="tag-pill ' + (isChar ? 'character' : '') + '">' + escapeHtml(isChar ? t('tagCharacter') : t('tagScene')) + '</button>'
+          : '<span class="tag-pill">' + escapeHtml(catDisplayName(item.category)) + '</span>';
+
+        const batchCheckHtml = (state.batchMode && state.batchScope === 'selected')
+          ? '<label class="batch-check-wrap"><input type="checkbox" class="batch-check" ' + (isSelected ? 'checked' : '') + ' />' + escapeHtml(t('batchSelectLabel')) + '</label>'
+          : '';
+
+        card.innerHTML =
+          '<div class="thumb-wrap">' +
+            (thumbUrl ? '<img loading="lazy" src="' + thumbUrl + '" alt="' + escapeHtml(item.pkg_name) + '" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\';"><div class="thumb-placeholder" style="display:none;">' + escapeHtml(t('noPreview')) + '</div>' : '<div class="thumb-placeholder">' + escapeHtml(t('noPreview')) + '</div>') +
+            tagPillHtml +
+            (item.is_mounted ? '<span class="badge">' + escapeHtml(t('badgeMounted')) + '</span>' : '') +
+            batchCheckHtml +
+            '<div class="card-tools">' +
+              '<button class="mini-btn btn-fav ' + (item.is_favorite ? 'fav-on' : '') + '" title="Favorite">' + (item.is_favorite ? '★' : '☆') + '</button>' +
+              '<button class="mini-btn btn-deps" title="' + escapeHtml(t('depsBtnHint')) + '">ℹ️</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="card-body">' +
+            '<div class="meta-row"><span class="creator">' + escapeHtml(item.creator) + '</span><span>' + item.size_mb + ' MB · v' + item.version + '</span></div>' +
+            '<div class="pkg-title">' + escapeHtml(item.pkg_name.replace(/_/g, ' ')) + '</div>' +
+            scenePicker +
+            '<div class="card-actions">' + actionsHtml + '</div>' +
+          '</div>';
+
+        const batchCb = card.querySelector('.batch-check');
+        if (batchCb) {
+          card.querySelector('.batch-check-wrap').addEventListener('click', (ev) => ev.stopPropagation());
+          batchCb.addEventListener('change', (ev) => {
+            if (ev.target.checked) state.selectedUids[item.uid] = true;
+            else delete state.selectedUids[item.uid];
+            card.classList.toggle('batch-selected', ev.target.checked);
+            updateBatchCountLabel();
+          });
+        }
+
+        const selEl = card.querySelector('.scene-select');
+        const imgEl = card.querySelector('img');
+        if (imgEl && thumbUrl) {
+          const gallery = [];
+          const seenUrls = {};
+          const addGallery = (entry, label) => {
+            if (!entry) return;
+            const u = '/api/thumb?uid=' + encodeURIComponent(item.uid) + '&entry=' + encodeURIComponent(entry);
+            if (seenUrls[u]) return;
+            seenUrls[u] = true;
+            gallery.push({ url: u, label: label || '' });
+          };
+          addGallery(bestThumb, firstScene && firstScene.thumb === bestThumb ? firstScene.name : '');
+          if (item.scenes && item.scenes.length) {
+            for (let si = 0; si < item.scenes.length; si++) {
+              addGallery(item.scenes[si].thumb, item.scenes[si].name);
+            }
+          }
+          imgEl.title = t('imgClickHint');
+          imgEl.addEventListener('click', () => {
+            const curSrc = imgEl.getAttribute('src') || '';
+            let startIdx = 0;
+            for (let gi = 0; gi < gallery.length; gi++) {
+              if (gallery[gi].url === curSrc) { startIdx = gi; break; }
+            }
+            openImageModal(item.creator + ' · ' + item.pkg_name.replace(/_/g, ' '), gallery, startIdx);
+          });
+        }
+        if (selEl && imgEl) {
+          selEl.addEventListener('change', () => {
+            const opt = selEl.selectedOptions[0];
+            const th = opt ? opt.getAttribute('data-thumb') : '';
+            if (th) { imgEl.src = '/api/thumb?uid=' + encodeURIComponent(item.uid) + '&entry=' + encodeURIComponent(th); imgEl.style.display = 'block'; }
+          });
+        }
+
+        card.querySelector('.btn-fav').addEventListener('click', async (ev) => {
+          const btn = ev.currentTarget;
+          try {
+            const r = await api('/api/toggle_favorite', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid: item.uid }) });
+            btn.textContent = r.is_favorite ? '★' : '☆';
+            if (r.is_favorite) btn.classList.add('fav-on'); else btn.classList.remove('fav-on');
+            await loadStats();
+            if (state.tab === 'favorites') loadScenes();
+          } catch (e) { toast('Failed: ' + e.message); }
+        });
+
+        card.querySelector('.btn-deps').addEventListener('click', () => openDepsModal(item.uid));
+
+        const tagBtn = card.querySelector('button.tag-pill');
+        if (tagBtn) {
+          tagBtn.addEventListener('click', async () => {
+            const nextTag = isChar ? 'scene' : 'character';
+            try {
+              await api('/api/set_tag', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid: item.uid, tag: nextTag }) });
+              toast(item.uid + ' → ' + nextTag);
+              await Promise.all([loadStats(), loadScenes()]);
+            } catch (e) { toast('Failed: ' + e.message); }
+          });
+        }
+
+        card.querySelector('.btn-mount-rescan').addEventListener('click', async (ev) => {
+          const btn = ev.currentTarget; btn.disabled = true;
+          try {
+            const r = await api('/api/mount_and_rescan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid: item.uid }) });
+            toast('Mounted ' + item.uid + ' (+' + r.mounted_now.length + ' linked, missing ' + r.missing_deps.length + ')');
+            await Promise.all([loadStats(), loadScenes()]);
+          } catch (e) { toast('Failed: ' + e.message); }
+          finally { btn.disabled = false; }
+        });
+
+        const playBtn = card.querySelector('.btn-play');
+        if (playBtn) {
+          playBtn.addEventListener('click', async (ev) => {
+            const btn = ev.currentTarget;
+            const scenePath = selEl ? selEl.value : (firstScene ? firstScene.path : '');
+            if (!scenePath) return;
+            btn.disabled = true;
+            try {
+              const r = await api('/api/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid: item.uid, scene_path: scenePath }) });
+              toast('Loading ' + scenePath + ' (+' + r.mounted_now.length + ' linked)', 5000);
+              await Promise.all([loadStats(), loadScenes()]);
+            } catch (e) { toast('Failed: ' + e.message); }
+            finally { btn.disabled = false; }
+          });
+        }
+
+        grid.appendChild(card);
+      }
+    }
+
+    function renderInboxReport(rep) {
+      const box = document.getElementById('inboxReportBox');
+      if (!rep) { box.style.display = 'none'; return; }
+      box.style.display = 'block';
+      lastMissingDepNames = [];
+      for (let i = 0; i < (rep.missing_deps || []).length; i++) lastMissingDepNames.push(rep.missing_deps[i].dep);
+      for (let i = 0; i < (rep.older_deps || []).length; i++) lastMissingDepNames.push(rep.older_deps[i].dep);
+      let html = '<div><strong>' + escapeHtml(t('lastInstallLabel')) + '</strong> (' + escapeHtml(rep.timestamp || '') + '): ' + escapeHtml(t('installedCountLabel')) + ' <strong>' + (rep.installed_count || 0) + '</strong></div>';
+      const miss = rep.missing_deps || [];
+      const old = rep.older_deps || [];
+      lastInboxDownloadable = collectDownloadableHubDeps(miss, old);
+      if (lastInboxDownloadable.length > 0) {
+        const totMb = sumDownloadableMb(lastInboxDownloadable);
+        const szTxt = totMb > 0 ? ' (' + totMb + ' MB)' : '';
+        html += '<div style="margin-top:8px;"><button type="button" class="primary" id="btnDownloadAllInboxDeps">' +
+          escapeHtml(t('dlAllHubBtn').replace('{n}', String(lastInboxDownloadable.length)) + szTxt) + '</button></div>';
+      }
+      if (!miss.length && !old.length) {
+        html += '<div style="margin-top:6px;color:var(--ok);font-weight:600;">' + escapeHtml(t('depsSatisfied')) + '</div>';
+      } else {
+        html += '<ul class="dep-list">';
+        for (let i = 0; i < miss.length; i++) html += '<li><div><strong>' + escapeHtml(miss[i].dep) + '</strong></div>' + buildDepLinksHtml(miss[i], false) + '</li>';
+        for (let i = 0; i < old.length; i++) html += '<li><div><strong>' + escapeHtml(old[i].dep) + '</strong> (v' + old[i].local_max + ')</div>' + buildDepLinksHtml(old[i], true) + '</li>';
+        html += '</ul>';
+      }
+      box.innerHTML = html;
+    }
+
+    async function loadInbox() {
+      const box = document.getElementById('inboxPendingBox');
+      try {
+        const d = await api('/api/inbox');
+        inboxPendingMap = {};
+        const pend = d.pending || [];
+        for (let i = 0; i < pend.length; i++) {
+          if (pend[i] && pend[i].filename) {
+            inboxPendingMap[String(pend[i].filename).toLowerCase()] = true;
+          }
+        }
+        if (d.pending_count === 0) box.innerHTML = t('inboxEmpty').replace('{dir}', escapeHtml(d.inbox_dir));
+        else box.innerHTML = t('inboxPending').replace('{n}', String(d.pending_count)).replace('{mb}', String(d.pending_mb)) + '<ul class="dep-list">' + pend.map(p => '<li><span>' + escapeHtml(p.filename) + '</span><span>' + p.size_mb + ' MB</span></li>').join('') + '</ul>';
+        if (d.last_report) renderInboxReport(d.last_report);
+      } catch (e) { box.textContent = 'Error: ' + e.message; }
+    }
+
+    async function loadLibraryDeps() {
+      const sumBox = document.getElementById('libDepsSummary');
+      const listBox = document.getElementById('libDepsListBox');
+      const pager = document.getElementById('libDepsPager');
+      const params = new URLSearchParams({
+        q: libDepsState.q, kind: libDepsState.kind, hub_only: libDepsState.hubOnly ? '1' : '0',
+        page: String(libDepsState.page), page_size: '50'
+      });
+      try {
+        const d = await api('/api/library_deps?' + params.toString());
+        if (!d.has_report) { sumBox.textContent = t('libDepsNoReport'); listBox.style.display = 'none'; pager.style.display = 'none'; return; }
+        sumBox.innerHTML = t('libDepsSummaryFmt')
+          .replace('{checked}', String(d.total_checked))
+          .replace('{issues}', String(d.packages_with_issues))
+          .replace('{missing}', String(d.missing_unique_count))
+          .replace('{older}', String(d.older_unique_count))
+          .replace('{hub}', String(d.on_hub_count != null ? d.on_hub_count : 0));
+        libDepsState.pages = d.pages || 1;
+        document.getElementById('libDepsPageInfo').textContent = d.page + ' / ' + libDepsState.pages + ' (' + d.total + ')';
+        fillPageJump('libDepsPageJump', d.page, libDepsState.pages);
+        document.getElementById('libDepsPrev').disabled = d.page <= 1;
+        document.getElementById('libDepsNext').disabled = d.page >= libDepsState.pages;
+        if (!d.items.length) { listBox.style.display = 'block'; listBox.innerHTML = '<span style="color:var(--ok);">' + escapeHtml(t('libDepsNone')) + '</span>'; pager.style.display = 'none'; return; }
+        let html = '<ul class="dep-list" style="margin-top:0;">';
+        for (let i = 0; i < d.items.length; i++) {
+          const it = d.items[i];
+          const isOlder = it.issue === 'older';
+          html += '<li><div style="padding-right:10px;"><strong>' + escapeHtml(it.dep) + '</strong> <span style="font-size:11px;color:var(--muted);">(' + (isOlder ? 'local v' + it.local_max : 'missing') + ' · x' + it.required_by_count + ')</span></div>' + buildDepLinksHtml(it, isOlder) + '</li>';
+        }
+        html += '</ul>';
+        listBox.innerHTML = html;
+        listBox.style.display = 'block';
+        pager.style.display = libDepsState.pages > 1 ? 'flex' : 'none';
+      } catch (e) { sumBox.textContent = 'Error: ' + e.message; }
+    }
+
+    // Event bindings
+    document.getElementById('categorySelect').addEventListener('change', async (e) => {
+      state.tab = e.target.value; state.subcat = ''; state.creator = ''; state.page = 1;
+      document.getElementById('assetSubcatSelect').value = '';
+      updateFilterControls();
+      await Promise.all([loadCreators(), loadContent()]);
+    });
+    document.getElementById('assetSubcatSelect').addEventListener('change', async (e) => {
+      state.subcat = e.target.value; state.creator = ''; state.page = 1;
+      await Promise.all([loadCreators(), loadScenes()]);
+    });
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => { state.q = e.target.value.trim(); state.page = 1; loadContent(); }, 220);
+    });
+    document.getElementById('creatorSelect').addEventListener('change', (e) => { state.creator = e.target.value; state.page = 1; loadScenes(); });
+    document.getElementById('readySelect').addEventListener('change', (e) => { state.readyFilter = e.target.value; state.page = 1; loadProfiles(); });
+    document.getElementById('sortSelect').addEventListener('change', (e) => { state.sort = e.target.value; state.page = 1; loadContent(); });
+    document.getElementById('mountedOnly').addEventListener('change', (e) => { state.mountedOnly = e.target.checked; state.page = 1; loadScenes(); });
+    document.getElementById('prevPage').addEventListener('click', () => { if (state.page > 1) { state.page--; loadContent(); window.scrollTo(0, 0); } });
+    document.getElementById('nextPage').addEventListener('click', () => { if (state.page < state.pages) { state.page++; loadContent(); window.scrollTo(0, 0); } });
+    document.getElementById('pageJumpSelect').addEventListener('change', (e) => { state.page = parseInt(e.target.value, 10) || 1; loadContent(); window.scrollTo(0, 0); });
+
+    document.getElementById('btnBackTop').addEventListener('click', () => window.scrollTo(0, 0));
+    window.addEventListener('scroll', () => {
+      const btn = document.getElementById('btnBackTop');
+      if (window.scrollY > 300) btn.classList.add('visible'); else btn.classList.remove('visible');
+    });
+
+    async function switchLanguage(nextLang) {
+      state.lang = nextLang === 'en' ? 'en' : 'zh';
+      applyLanguage();
+      if (state.lastStats && state.lastStats.is_configured !== false) {
+        const jobs = [loadContent()];
+        if (document.getElementById('inboxPanel').classList.contains('visible')) {
+          jobs.push(loadInbox());
+        }
+        if (document.getElementById('libDepsPanel').classList.contains('visible') && document.getElementById('libDepsListBox').style.display !== 'none') {
+          jobs.push(loadLibraryDeps());
+        }
+        Promise.all(jobs).catch(() => {});
+      }
+      try { await api('/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang: state.lang }) }); } catch (e) {}
+    }
+
+    document.getElementById('btnLangToggle').addEventListener('click', () => {
+      switchLanguage(state.lang === 'zh' ? 'en' : 'zh');
+    });
+
+    async function browseFolderInto(inputId, title) {
+      try {
+        const curVal = (document.getElementById(inputId).value || '').trim();
+        const r = await api('/api/browse_folder', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ initial_dir: curVal, title: title || 'Select Folder' })
+        });
+        if (r.path) document.getElementById(inputId).value = r.path;
+      } catch (e) { toast('Failed: ' + e.message); }
+    }
+
+    document.getElementById('btnBrowseSetup').addEventListener('click', () => browseFolderInto('setupVamRoot', 'Select VaM Folder (containing VaM.exe)'));
+    document.getElementById('btnBrowseCfg').addEventListener('click', () => browseFolderInto('cfgVamRoot', 'Select VaM Folder (containing VaM.exe)'));
+    document.getElementById('btnBrowseCfgVault').addEventListener('click', () => browseFolderInto('cfgVaultDir', 'Select Vault Folder (same NTFS drive as VaM)'));
+    document.getElementById('btnBrowseCfgInbox').addEventListener('click', () => browseFolderInto('cfgInboxDir', 'Select Install New Mods Folder'));
+    document.getElementById('btnBrowseObVault').addEventListener('click', () => browseFolderInto('obVaultDir', 'Select Vault Folder (same NTFS drive as VaM)'));
+    document.getElementById('btnBrowseObInbox').addEventListener('click', () => browseFolderInto('obInboxDir', 'Select Install New Mods Folder'));
+
+    function switchSettingsTab(tab) {
+      const isUI = tab === 'ui';
+      document.getElementById('settingsTabFeatures').style.display = isUI ? 'none' : 'block';
+      document.getElementById('settingsTabUI').style.display = isUI ? 'block' : 'none';
+      document.getElementById('btnSettingsTabFeatures').classList.toggle('active', !isUI);
+      document.getElementById('btnSettingsTabUI').classList.toggle('active', isUI);
+    }
+    document.getElementById('btnSettingsTabFeatures').addEventListener('click', () => switchSettingsTab('features'));
+    document.getElementById('btnSettingsTabUI').addEventListener('click', () => switchSettingsTab('ui'));
+    document.getElementById('cfgViewModeSelect').addEventListener('change', async (e) => {
+      state.viewMode = e.target.value;
+      document.getElementById('viewModeSelect').value = state.viewMode;
+      applyAppearance();
+      try { await api('/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ view_mode: state.viewMode }) }); } catch (err) {}
+    });
+    document.getElementById('cfgLangSelect').addEventListener('change', (e) => {
+      switchLanguage(e.target.value);
+    });
+    document.getElementById('btnCfgStartTour').addEventListener('click', () => {
+      document.getElementById('settingsPanel').classList.remove('visible');
+      startTour(0);
+    });
+
+    document.getElementById('viewModeSelect').addEventListener('change', async (e) => {
+      state.viewMode = e.target.value;
+      document.getElementById('cfgViewModeSelect').value = state.viewMode;
+      applyAppearance();
+      try { await api('/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ view_mode: state.viewMode }) }); } catch (err) {}
+    });
+    document.getElementById('cfgThemeSelect').addEventListener('change', async (e) => {
+      state.theme = e.target.value;
+      applyAppearance();
+      try { await api('/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme: state.theme }) }); } catch (err) {}
+    });
+    document.getElementById('cfgScaleSelect').addEventListener('change', async (e) => {
+      state.uiScale = e.target.value;
+      applyAppearance();
+      try { await api('/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ui_scale: state.uiScale }) }); } catch (err) {}
+    });
+    if (window.matchMedia) {
+      const mq = window.matchMedia('(prefers-color-scheme: light)');
+      const onScheme = () => { if (state.theme === 'system') applyAppearance(); };
+      if (mq.addEventListener) mq.addEventListener('change', onScheme);
+      else if (mq.addListener) mq.addListener(onScheme);
+    }
+
+    document.getElementById('btnRefreshApp').addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      try {
+        await api('/api/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ async: true }) });
+        await Promise.all([loadConfig(), loadStats(), loadCreators(), loadContent()]);
+        const inboxPanel = document.getElementById('inboxPanel');
+        if (inboxPanel && inboxPanel.classList.contains('visible')) {
+          loadInbox().catch(() => {});
+        }
+        toast(t('refreshAppToast'));
+      } catch (e) { toast('Failed: ' + e.message); }
+      finally { btn.disabled = false; }
+    });
+
+    document.getElementById('obAutoOffload').addEventListener('change', async (e) => {
+      document.getElementById('cfgAutoOffload').checked = e.target.checked;
+      try { await api('/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ auto_offload_on_vam_exit: e.target.checked }) }); } catch (err) { toast('Failed: ' + err.message); }
+    });
+
+    document.getElementById('btnResetDefaultDirs').addEventListener('click', () => {
+      document.getElementById('cfgVaultDir').value = state.defaultVaultDir || '';
+      document.getElementById('cfgInboxDir').value = state.defaultInboxDir || '';
+    });
+
+    document.getElementById('btnRelocateDirs').addEventListener('click', (ev) => {
+      requireTwoClick(ev.currentTarget, t('relocateConfirmHint'), async (btn) => {
+        btn.disabled = true;
+        toast(t('relocateWorking'), 6000);
+        try {
+          const vd = document.getElementById('cfgVaultDir').value.trim();
+          const ib = document.getElementById('cfgInboxDir').value.trim();
+          const r = await api('/api/relocate_dirs', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ vault_dir: vd, inbox_dir: ib })
+          });
+          toast(t('relocateDoneToast').replace('{v}', String(r.moved_vault || 0)).replace('{i}', String(r.moved_inbox || 0)), 5000);
+          await Promise.all([loadConfig(), loadStats(), loadCreators(), loadContent()]);
+        } catch (e) { toast('Failed: ' + e.message, 6000); }
+        finally { btn.disabled = false; }
+      });
+    });
+
+    document.getElementById('btnSaveSetup').addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      const root = document.getElementById('setupVamRoot').value.trim();
+      btn.disabled = true;
+      try {
+        const r = await api('/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ vam_root: root }) });
+        state.onboardingDismissed = false;
+        toast(r.scan_started ? t('setupSavedScanning') : 'Saved VaM folder!');
+        await Promise.all([loadConfig(), loadStats()]);
+        if (!r.scan_started) {
+          await Promise.all([loadCreators(), loadContent()]);
+        }
+      } catch (e) { toast('Failed: ' + e.message); }
+      finally { btn.disabled = false; }
+    });
+
+    document.getElementById('btnCfgSave').addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      const root = document.getElementById('cfgVamRoot').value.trim();
+      btn.disabled = true;
+      try {
+        const r = await api('/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ vam_root: root }) });
+        state.onboardingDismissed = false;
+        toast(r.scan_started ? t('setupSavedScanning') : 'Saved VaM folder!');
+        await Promise.all([loadConfig(), loadStats()]);
+        if (!r.scan_started) {
+          await Promise.all([loadCreators(), loadContent()]);
+        }
+      } catch (e) { toast('Failed: ' + e.message); }
+      finally { btn.disabled = false; }
+    });
+
+    document.getElementById('btnDismissOnboard').addEventListener('click', () => {
+      state.onboardingDismissed = true;
+      document.getElementById('onboardingCard').style.display = 'none';
+    });
+
+    document.getElementById('btnOnboardFullVault').addEventListener('click', (ev) => {
+      const vCount = state.lastStats && state.lastStats.active_vaultable_count != null ? state.lastStats.active_vaultable_count : 0;
+      const hint = t('obFullHint').replace('{n}', vCount.toLocaleString());
+      requireTwoClick(ev.currentTarget, hint, async (btn) => {
+        btn.disabled = true;
+        toast('Moving assets to Vault…');
+        try {
+          await api('/api/setup', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              vault_dir: document.getElementById('obVaultDir').value.trim(),
+              inbox_dir: document.getElementById('obInboxDir').value.trim(),
+              auto_offload_on_vam_exit: document.getElementById('obAutoOffload').checked
+            })
+          });
+          const r = await api('/api/vault_all', { method: 'POST' });
+          toast(t('obVaultedToast').replace('{n}', (r.moved || 0).toLocaleString()).replace('{gb}', String(r.moved_gb || 0)), 5000);
+          await Promise.all([loadConfig(), loadStats(), loadCreators(), loadContent()]);
+        } catch (e) { toast('Failed: ' + e.message); }
+        finally { btn.disabled = false; }
+      });
+    });
+
+    document.getElementById('btnOnboardSceneVault').addEventListener('click', (ev) => {
+      const scCount = state.lastStats && state.lastStats.active_scene_count != null ? state.lastStats.active_scene_count : 0;
+      const hint = t('obSceneHint').replace('{n}', scCount.toLocaleString());
+      requireTwoClick(ev.currentTarget, hint, async (btn) => {
+        btn.disabled = true;
+        toast('Moving scenes to Vault…');
+        try {
+          await api('/api/setup', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              vault_dir: document.getElementById('obVaultDir').value.trim(),
+              inbox_dir: document.getElementById('obInboxDir').value.trim(),
+              auto_offload_on_vam_exit: document.getElementById('obAutoOffload').checked
+            })
+          });
+          const r = await api('/api/vault_scenes_only', { method: 'POST' });
+          toast(t('obVaultedToast').replace('{n}', (r.moved || 0).toLocaleString()).replace('{gb}', String(r.moved_gb || 0)), 5000);
+          await Promise.all([loadConfig(), loadStats(), loadCreators(), loadContent()]);
+        } catch (e) { toast('Failed: ' + e.message); }
+        finally { btn.disabled = false; }
+      });
+    });
+
+    document.getElementById('btnOnboardIntegrate').addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      try {
+        await api('/api/integrate_vam', { method: 'POST' });
+        toast(t('obIntegToast'));
+        await Promise.all([loadConfig(), loadStats()]);
+      } catch (e) {
+        toast('Failed: ' + e.message);
+        btn.disabled = false;
+      }
+    });
+    document.getElementById('cfgAutoOffload').addEventListener('change', async (e) => {
+      try {
+        await api('/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ auto_offload_on_vam_exit: e.target.checked }) });
+        toast('Auto-offload ' + (e.target.checked ? 'enabled' : 'disabled'));
+      } catch (err) { toast('Failed: ' + err.message); }
+    });
+    document.getElementById('btnIntegrateVam').addEventListener('click', async () => {
+      try {
+        await api('/api/integrate_vam', { method: 'POST' });
+        toast('Plugin deployed & VaM bookmark/whitelist updated!');
+        await loadConfig();
+      } catch (e) { toast('Failed: ' + e.message); }
+    });
+    document.getElementById('btnRefreshTags').addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget; btn.disabled = true;
+      toast('Re-classifying Scene vs Character structurally…');
+      try {
+        const r = await api('/api/refresh_tags', { method: 'POST' });
+        toast('Done! Scenes: ' + r.tagged_scene + ' · Characters: ' + r.tagged_character);
+        await Promise.all([loadStats(), loadContent()]);
+      } catch (e) { toast('Failed: ' + e.message); }
+      finally { btn.disabled = false; }
+    });
+
+    document.getElementById('btnScanMaint').addEventListener('click', async () => {
+      document.getElementById('maintResult').textContent = 'Scanning…';
+      try {
+        const m = await api('/api/maintenance/scan');
+        document.getElementById('maintResult').innerHTML =
+          'Old/duplicate <code>.var</code>: <strong>' + m.old_count + '</strong> (' + m.reclaim_gb + ' GB) · Corrupt/0-byte: <strong>' + m.corrupt_count + '</strong>';
+        document.getElementById('btnCleanOld').disabled = m.old_count === 0;
+        document.getElementById('btnCleanCorrupt').disabled = m.corrupt_count === 0;
+      } catch (e) { document.getElementById('maintResult').textContent = 'Error: ' + e.message; }
+    });
+    document.getElementById('btnCleanOld').addEventListener('click', (ev) => {
+      requireTwoClick(ev.currentTarget, 'Click again to move old/duplicate .var files to Recycle Bin.', async (btn) => {
+        btn.disabled = true;
+        try {
+          const r = await api('/api/maintenance/clean_old', { method: 'POST' });
+          toast('Recycled ' + r.removed + ' old .var files (' + r.reclaimed_gb + ' GB)');
+          await Promise.all([loadStats(), loadContent()]);
+        } catch (e) { toast('Failed: ' + e.message); }
+      });
+    });
+    document.getElementById('btnCleanCorrupt').addEventListener('click', (ev) => {
+      requireTwoClick(ev.currentTarget, 'Click again to move corrupt .var files to Recycle Bin.', async (btn) => {
+        btn.disabled = true;
+        try {
+          const r = await api('/api/maintenance/clean_corrupt', { method: 'POST' });
+          toast('Recycled ' + r.removed + ' corrupt .var files.');
+          await Promise.all([loadStats(), loadContent()]);
+        } catch (e) { toast('Failed: ' + e.message); }
+      });
+    });
+
+    // Panels & actions
+    document.getElementById('btnInboxPanel').addEventListener('click', () => {
+      const p = document.getElementById('inboxPanel'); p.classList.toggle('visible'); if (p.classList.contains('visible')) loadInbox();
+    });
+    document.getElementById('btnCloseInboxPanel').addEventListener('click', () => document.getElementById('inboxPanel').classList.remove('visible'));
+    document.getElementById('btnRefreshInbox').addEventListener('click', () => { loadInbox(); loadStats(); });
+    document.getElementById('btnPickInboxFiles').addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      try {
+        const r = await api('/api/pick_inbox_files', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        if (!r.cancelled) {
+          toast(r.moved > 0 ? t('pickInboxDoneToast').replace('{n}', String(r.moved)) : t('pickInboxNoneToast'));
+          await Promise.all([loadInbox(), loadStats()]);
+        }
+      } catch (e) { toast('Failed: ' + e.message); }
+      finally { btn.disabled = false; }
+    });
+    document.getElementById('btnOpenInbox').addEventListener('click', () => api('/api/open_inbox', { method: 'POST' }).catch(e => toast(e.message)));
+    document.getElementById('btnInstallInbox').addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget; btn.disabled = true;
+      try {
+        const rep = await api('/api/install_inbox', { method: 'POST' });
+        renderInboxReport(rep);
+        toast('Installed ' + rep.installed_count + ' mod(s).');
+        await Promise.all([loadInbox(), loadStats(), loadCreators(), loadContent()]);
+      } catch (e) { toast('Failed: ' + e.message); }
+      finally { btn.disabled = false; }
+    });
+
+    document.getElementById('btnLibDepsPanel').addEventListener('click', () => {
+      const p = document.getElementById('libDepsPanel'); p.classList.toggle('visible'); if (p.classList.contains('visible')) loadLibraryDeps();
+    });
+    document.getElementById('btnCloseLibDepsPanel').addEventListener('click', () => document.getElementById('libDepsPanel').classList.remove('visible'));
+    document.getElementById('btnRunLibDeps').addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget; btn.disabled = true;
+      try {
+        const r = await api('/api/scan_library_deps', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scope: document.getElementById('libDepsScope').value }) });
+        libDepsState.page = 1; await loadLibraryDeps();
+        toast('Scan done! Missing: ' + r.missing_unique_count + ' · On Hub: ' + (r.on_hub_count != null ? r.on_hub_count : 0));
+      } catch (e) { toast('Failed: ' + e.message); }
+      finally { btn.disabled = false; }
+    });
+    document.getElementById('libDepsSearch').addEventListener('input', (e) => { clearTimeout(libDepsTimer); libDepsTimer = setTimeout(() => { libDepsState.q = e.target.value.trim(); libDepsState.page = 1; loadLibraryDeps(); }, 220); });
+    document.getElementById('libDepsKind').addEventListener('change', (e) => { libDepsState.kind = e.target.value; libDepsState.page = 1; loadLibraryDeps(); });
+    document.getElementById('libDepsHubOnly').addEventListener('change', (e) => { libDepsState.hubOnly = e.target.checked; libDepsState.page = 1; loadLibraryDeps(); });
+    document.getElementById('libDepsPrev').addEventListener('click', () => { if (libDepsState.page > 1) { libDepsState.page--; loadLibraryDeps(); } });
+    document.getElementById('libDepsNext').addEventListener('click', () => { if (libDepsState.page < libDepsState.pages) { libDepsState.page++; loadLibraryDeps(); } });
+    document.getElementById('libDepsPageJump').addEventListener('change', (e) => { libDepsState.page = parseInt(e.target.value, 10) || 1; loadLibraryDeps(); });
+    document.getElementById('btnCopyAllLibDeps').addEventListener('click', async () => {
+      try {
+        const d = await api('/api/library_deps_names?' + new URLSearchParams({ q: libDepsState.q, kind: libDepsState.kind, hub_only: libDepsState.hubOnly ? '1' : '0' }).toString());
+        const text = (d.names || []).join('\n');
+        const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); toast('Copied ' + d.names.length + ' names!'); } catch (e) { toast('Copy failed'); }
+        document.body.removeChild(ta);
+      } catch (e) { toast(e.message); }
+    });
+
+    document.getElementById('btnMaintPanel').addEventListener('click', () => {
+      const p = document.getElementById('maintPanel');
+      p.classList.toggle('visible');
+      if (p.classList.contains('visible')) loadStats().catch(() => {});
+    });
+    document.getElementById('btnCloseMaintPanel').addEventListener('click', () => document.getElementById('maintPanel').classList.remove('visible'));
+
+    document.getElementById('btnSettingsPanel').addEventListener('click', () => {
+      const p = document.getElementById('settingsPanel'); p.classList.toggle('visible'); if (p.classList.contains('visible')) loadConfig();
+    });
+    document.getElementById('btnCloseSettingsPanel').addEventListener('click', () => document.getElementById('settingsPanel').classList.remove('visible'));
+    document.getElementById('btnCloseDepsModal').addEventListener('click', () => document.getElementById('depsModalBg').classList.remove('visible'));
+    document.getElementById('depsModalBg').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.classList.remove('visible'); });
+    document.getElementById('btnTutorialModal').addEventListener('click', () => startTour(0));
+    document.getElementById('btnTourClose').addEventListener('click', () => endTour(true));
+    document.getElementById('btnTourSkip').addEventListener('click', () => endTour(true));
+    document.getElementById('btnTourPrev').addEventListener('click', () => {
+      if (tourState.index > 0) { tourState.index--; renderTourStep(); }
+    });
+    document.getElementById('btnTourNext').addEventListener('click', () => {
+      if (tourState.index < TOUR_STEPS.length - 1) { tourState.index++; renderTourStep(); }
+      else { endTour(true); }
+    });
+    window.addEventListener('resize', () => { if (tourState.active) positionTourStep(); });
+    window.addEventListener('scroll', () => { if (tourState.active) positionTourStep(); });
+
+    // Batch category mode bindings
+    document.getElementById('btnBatchMode').addEventListener('click', () => setBatchMode(!state.batchMode));
+    document.getElementById('btnCloseBatchBar').addEventListener('click', () => setBatchMode(false));
+    document.getElementById('batchScopeSelect').addEventListener('change', () => {
+      updateBatchScopeUI();
+      if (state.tab !== 'profiles') loadScenes().catch(() => {});
+    });
+    document.getElementById('btnBatchSelectPage').addEventListener('click', () => {
+      for (let i = 0; i < state.visibleItems.length; i++) {
+        state.selectedUids[state.visibleItems[i].uid] = true;
+      }
+      updateBatchCountLabel();
+      loadScenes().catch(() => {});
+    });
+    document.getElementById('btnBatchClear').addEventListener('click', () => {
+      state.selectedUids = {};
+      updateBatchCountLabel();
+      loadScenes().catch(() => {});
+    });
+    document.getElementById('btnBatchApply').addEventListener('click', (ev) => {
+      const target = document.getElementById('batchTargetCategory').value;
+      const targetLabel = getBatchTargetLabel(target);
+      const isCreator = state.batchScope === 'creator';
+      const uids = Object.keys(state.selectedUids);
+      const creator = document.getElementById('batchCreatorSelect').value;
+      const onlyTab = document.getElementById('batchOnlyCurrentTab').checked;
+      if ((!isCreator && !uids.length) || (isCreator && !creator)) {
+        toast(t('batchNeedSelect'));
+        return;
+      }
+      const scopeDesc = isCreator ? ('@' + creator) : t('batchCountFmt').replace('{n}', String(uids.length));
+      const hint = t('batchConfirmHint').replace('{scope}', scopeDesc).replace('{cat}', targetLabel);
+      requireTwoClick(ev.currentTarget, hint, async (btn) => {
+        btn.disabled = true;
+        try {
+          const payload = isCreator
+            ? { target: target, creator: creator, only_current_tab: onlyTab, source_tab: state.tab, source_subcat: state.subcat }
+            : { target: target, uids: uids };
+          const r = await api('/api/set_category', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+          state.selectedUids = {};
+          updateBatchCountLabel();
+          toast(t('batchUpdatedToast').replace('{n}', String(r.updated)).replace('{cat}', targetLabel), 5000);
+          await Promise.all([loadStats(), loadCreators(), loadContent()]);
+          if (isCreator) loadAllVaultCreators().catch(() => {});
+        } catch (e) { toast('Failed: ' + e.message); }
+        finally { btn.disabled = false; }
+      });
+    });
+    document.getElementById('btnCloseImgModal').addEventListener('click', () => closeImageModal());
+    document.getElementById('imgModalBg').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeImageModal(); });
+    document.getElementById('btnImgZoom').addEventListener('click', () => toggleImgZoom());
+    document.getElementById('imgModalEl').addEventListener('click', () => toggleImgZoom());
+    document.getElementById('btnImgPrev').addEventListener('click', () => {
+      if (imgModalState.items.length > 1) {
+        imgModalState.index = (imgModalState.index - 1 + imgModalState.items.length) % imgModalState.items.length;
+        renderImgModal();
+      }
+    });
+    document.getElementById('btnImgNext').addEventListener('click', () => {
+      if (imgModalState.items.length > 1) {
+        imgModalState.index = (imgModalState.index + 1) % imgModalState.items.length;
+        renderImgModal();
+      }
+    });
+    window.addEventListener('keydown', (e) => {
+      if (tourState.active) {
+        if (e.key === 'Escape') endTour(true);
+        else if (e.key === 'ArrowRight') {
+          if (tourState.index < TOUR_STEPS.length - 1) { tourState.index++; renderTourStep(); }
+          else endTour(true);
+        } else if (e.key === 'ArrowLeft' && tourState.index > 0) {
+          tourState.index--; renderTourStep();
+        }
+        return;
+      }
+      const bg = document.getElementById('imgModalBg');
+      if (!bg || !bg.classList.contains('visible')) return;
+      if (e.key === 'Escape') closeImageModal();
+      else if (e.key === 'ArrowLeft' && imgModalState.items.length > 1) {
+        imgModalState.index = (imgModalState.index - 1 + imgModalState.items.length) % imgModalState.items.length;
+        renderImgModal();
+      } else if (e.key === 'ArrowRight' && imgModalState.items.length > 1) {
+        imgModalState.index = (imgModalState.index + 1) % imgModalState.items.length;
+        renderImgModal();
+      }
+    });
+
+    document.getElementById('btnMountAllProfiles').addEventListener('click', (ev) => {
+      requireTwoClick(ev.currentTarget, 'Click again to mount ALL saved profile dependencies.', async (btn) => {
+        btn.disabled = true;
+        try {
+          const r = await api('/api/mount_all_profiles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rescan: true }) });
+          toast('Mounted +' + r.mounted_now_count + ' deps for ' + r.profiles_count + ' profiles.');
+          await Promise.all([loadStats(), loadProfiles()]);
+        } catch (e) { toast(e.message); }
+        finally { btn.disabled = false; }
+      });
+    });
+
+    document.getElementById('btnRescanVam').addEventListener('click', () => api('/api/rescan_vam', { method: 'POST' }).then(() => toast('Sent Rescan to VaM Bridge!')).catch(e => toast(e.message)));
+    document.getElementById('btnUnmountAll').addEventListener('click', (ev) => {
+      requireTwoClick(ev.currentTarget, 'Click again to unmount all hardlinks in _VaultMounted.', async () => {
+        try {
+          const r = await api('/api/unmount_all', { method: 'POST' });
+          toast('Unmounted ' + r.unmounted_count + ' hardlinks.');
+          await Promise.all([loadStats(), loadContent()]);
+        } catch (e) { toast(e.message); }
+      });
+    });
+    document.getElementById('btnVaultNew').addEventListener('click', async () => {
+      toast('Scanning & vaulting new assets…');
+      try {
+        const r = await api('/api/vault_new_scenes', { method: 'POST' });
+        toast('Moved ' + r.moved + ' new package(s) (' + r.moved_gb + ' GB) to Vault.');
+        await Promise.all([loadStats(), loadCreators(), loadContent()]);
+      } catch (e) { toast(e.message); }
+    });
+    document.getElementById('btnRestoreAll').addEventListener('click', (ev) => {
+      requireTwoClick(ev.currentTarget, 'Click again to restore ALL vaulted packages back to AddonPackages.', async () => {
+        try {
+          const r = await api('/api/restore_all', { method: 'POST' });
+          toast('Restored ' + r.restored + ' packages (' + r.restored_gb + ' GB).');
+          await Promise.all([loadStats(), loadCreators(), loadContent()]);
+        } catch (e) { toast(e.message); }
+      });
+    });
+
+    function ensureHubConsent(cb) {
+      if (state.vamhubConsent) {
+        cb(false);
+        return;
+      }
+      pendingConsentCallback = cb;
+      document.getElementById('hubConsentModalBg').classList.add('visible');
+    }
+
+    function closeHubConsentModal() {
+      pendingConsentCallback = null;
+      document.getElementById('hubConsentModalBg').classList.remove('visible');
+    }
+
+    function renderHubDlProgress(st) {
+      const box = document.getElementById('inboxDlProgress');
+      if (!box) return;
+      if (!st || (!st.running && !st.finished_at)) {
+        box.style.display = 'none';
+        return;
+      }
+      box.style.display = 'block';
+      if (st.running) {
+        const label = st.current_filename || st.current_dep || '…';
+        let byteTxt = '';
+        if (st.current_bytes > 0) {
+          const curMb = (st.current_bytes / 1048576).toFixed(2);
+          if (st.current_total_bytes > 0) {
+            const totMb = (st.current_total_bytes / 1048576).toFixed(2);
+            byteTxt = ' (' + curMb + ' / ' + totMb + ' MB)';
+          } else {
+            byteTxt = ' (' + curMb + ' MB)';
+          }
+        }
+        const pct = st.total > 0 ? Math.min(100, Math.round((st.done / st.total) * 100)) : 0;
+        const msg = t('dlProgressFmt')
+          .replace('{done}', String(st.done))
+          .replace('{total}', String(st.total))
+          .replace('{file}', escapeHtml(label) + byteTxt);
+        box.innerHTML =
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+            '<span>' + msg + '</span>' +
+            '<button type="button" id="btnCancelHubDl" style="padding:4px 10px;font-size:12px;">' + escapeHtml(t('dlCancelBtn')) + '</button>' +
+          '</div>' +
+          '<div style="margin-top:8px;height:6px;background:rgba(148,163,184,0.2);border-radius:4px;overflow:hidden;">' +
+            '<div style="height:100%;width:' + pct + '%;background:linear-gradient(90deg,#4f8cff,#31c48d);"></div>' +
+          '</div>';
+      } else {
+        const tpl = st.cancel_requested ? t('dlCancelledSummaryFmt') : t('dlDoneSummaryFmt');
+        let html = '<div style="font-weight:600;color:' + (st.failed > 0 ? 'var(--warn)' : 'var(--ok)') + ';">' +
+          escapeHtml(tpl
+            .replace('{ok}', String(st.succeeded || 0))
+            .replace('{skip}', String(st.skipped || 0))
+            .replace('{fail}', String(st.failed || 0))) +
+          '</div>';
+        if (st.errors && st.errors.length) {
+          html += '<ul class="dep-list" style="margin-top:6px;">';
+          const showErrs = st.errors.slice(0, 10);
+          for (let i = 0; i < showErrs.length; i++) {
+            html += '<li style="color:var(--warn);font-size:12px;">' + escapeHtml(showErrs[i]) + '</li>';
+          }
+          html += '</ul>';
+        }
+        box.innerHTML = html;
+      }
+    }
+
+    function pollHubDownloadProgress() {
+      if (hubDlPollTimer) return;
+      const tick = async () => {
+        try {
+          const st = await api('/api/download_progress');
+          renderHubDlProgress(st);
+          if (st.running) {
+            hubDlPollTimer = setTimeout(tick, 500);
+          } else {
+            hubDlPollTimer = null;
+            await Promise.all([loadInbox(), loadStats()]);
+          }
+        } catch (e) {
+          hubDlPollTimer = null;
+        }
+      };
+      tick();
+    }
+
+    async function checkActiveHubDownload() {
+      try {
+        const st = await api('/api/download_progress');
+        if (st && st.running) {
+          document.getElementById('inboxPanel').classList.add('visible');
+          renderHubDlProgress(st);
+          pollHubDownloadProgress();
+        }
+      } catch (e) {}
+    }
+
+    function startSingleHubDownload(btn, dep, url, filename) {
+      ensureHubConsent(async (confirmedNow) => {
+        if (confirmedNow) state.vamhubConsent = true;
+        const origText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = t('dlDownloading');
+        try {
+          const r = await api('/api/download_hub_dep', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              dep: dep,
+              download_url: url,
+              hub_filename: filename,
+              confirm_consent: confirmedNow
+            })
+          });
+          if (r.needs_consent) {
+            state.vamhubConsent = false;
+            btn.textContent = origText;
+            btn.disabled = false;
+            ensureHubConsent((okNow) => {
+              if (okNow) startSingleHubDownload(btn, dep, url, filename);
+            });
+            return;
+          }
+          if (!r.ok) {
+            btn.textContent = origText;
+            btn.disabled = false;
+            toast('Download failed: ' + (r.error || 'Unknown error'), 5500);
+            return;
+          }
+          const fn = r.filename || filename || dep;
+          if (fn) inboxPendingMap[String(fn).toLowerCase()] = true;
+          btn.textContent = t('dlDoneInbox');
+          btn.style.background = 'rgba(148,163,184,0.14)';
+          btn.style.borderColor = 'rgba(148,163,184,0.35)';
+          btn.style.color = 'var(--ok)';
+          btn.disabled = false;
+          toast(r.skipped
+            ? t('dlSingleSkipToast').replace('{file}', fn)
+            : t('dlSingleDoneToast').replace('{file}', fn));
+          await Promise.all([loadInbox(), loadStats()]);
+        } catch (e) {
+          btn.textContent = origText;
+          btn.disabled = false;
+          toast('Download failed: ' + e.message, 5500);
+        }
+      });
+    }
+
+    function startBatchHubDownload(items) {
+      if (!items || !items.length) return;
+      ensureHubConsent(async (confirmedNow) => {
+        if (confirmedNow) state.vamhubConsent = true;
+        try {
+          const r = await api('/api/download_hub_deps', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              items: items,
+              confirm_consent: confirmedNow
+            })
+          });
+          if (r.needs_consent) {
+            state.vamhubConsent = false;
+            ensureHubConsent((okNow) => {
+              if (okNow) startBatchHubDownload(items);
+            });
+            return;
+          }
+          if (!r.ok) {
+            toast(r.error || 'Failed to start downloads.', 5000);
+            return;
+          }
+          document.getElementById('inboxPanel').classList.add('visible');
+          toast(t('dlAllStarting').replace('{n}', String(r.total || items.length)));
+          pollHubDownloadProgress();
+        } catch (e) {
+          toast('Failed: ' + e.message, 5000);
+        }
+      });
+    }
+
+    document.getElementById('btnHubConsentAgree').addEventListener('click', () => {
+      const cb = pendingConsentCallback;
+      closeHubConsentModal();
+      if (cb) cb(true);
+    });
+    document.getElementById('btnHubConsentCancel').addEventListener('click', closeHubConsentModal);
+    document.getElementById('btnCloseHubConsent').addEventListener('click', closeHubConsentModal);
+    document.getElementById('hubConsentModalBg').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) closeHubConsentModal();
+    });
+
+    document.addEventListener('click', (e) => {
+      const tEl = e.target;
+      if (!tEl || !tEl.closest) return;
+      const dlBtn = tEl.closest('.dep-dl-inbox-btn');
+      if (dlBtn) {
+        e.preventDefault();
+        startSingleHubDownload(
+          dlBtn,
+          dlBtn.getAttribute('data-dep') || '',
+          dlBtn.getAttribute('data-url') || '',
+          dlBtn.getAttribute('data-filename') || ''
+        );
+        return;
+      }
+      if (tEl.closest('#btnDownloadAllInboxDeps')) {
+        e.preventDefault();
+        startBatchHubDownload(lastInboxDownloadable);
+        return;
+      }
+      if (tEl.closest('#btnDownloadAllModalDeps')) {
+        e.preventDefault();
+        startBatchHubDownload(lastModalDownloadable);
+        return;
+      }
+      if (tEl.closest('#btnCancelHubDl')) {
+        e.preventDefault();
+        api('/api/download_cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+      }
+    });
+
+    (async () => {
+      const cfg = await loadConfig();
+      updateFilterControls();
+      if (cfg.is_configured) {
+        await Promise.all([loadStats(), loadCreators(), loadContent()]);
+        checkActiveHubDownload();
+      }
+      setInterval(() => { loadStats().catch(() => {}); }, 5000);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "vam_root": "",
+  "data_dir": "",
+  "vault_dir": "",
+  "inbox_dir": "",
+  "host": "127.0.0.1",
+  "port": 8765,
+  "lang": "en",
+  "theme": "dark",
+  "ui_scale": "md",
+  "view_mode": "md",
+  "auto_offload_on_vam_exit": false,
+  "tutorial_seen": false,
+  "vamhub_consent": false
+}

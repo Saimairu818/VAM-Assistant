@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.pyo
+*.db
+*.db-wal
+*.db-shm
+last_*_report.json
+config.local.json
+.pytest_cache/
+build/
+dist/
+*.spec
+HANDOFF.md
+.agents/rules/local-prefs.md
