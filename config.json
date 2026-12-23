@@ -11,5 +11,6 @@
   "view_mode": "md",
   "auto_offload_on_vam_exit": false,
   "tutorial_seen": false,
-  "vamhub_consent": false
+  "vamhub_consent": false,
+  "last_seen_version": ""
 }

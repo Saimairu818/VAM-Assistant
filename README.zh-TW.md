@@ -7,7 +7,8 @@
 ## 主要功能
 
 ### 桌面應用程式與 VR 瀏覽器整合
-- **獨立 Windows 應用程式（`VAM-Assistant-v1.1.exe`）**：以無邊框 Edge/Chrome `--app=` 視窗開啟，內建單一執行個體保護與 Windows 系統匣選單（**Open VAM Assistant**、**Open Install_New_Mods Folder**、**Offload All Mounted**、**Quit VAM Assistant**）。
+- **獨立 Windows 應用程式（`VAM-Assistant-v1.11.exe`）**：以無邊框 Edge/Chrome `--app=` 視窗開啟，內建單一執行個體保護與 Windows 系統匣選單（**Open VAM Assistant**、**Open Install_New_Mods Folder**、**Offload All Mounted**、**Quit VAM Assistant**）。
+- **自動檢查更新與更新日誌**：每次開啟時自動檢查 GitHub Releases 是否有新版本（亦可於 **⚙️ 設定 → ⚙️ 功能設定** 手動檢查），更新後首次開啟會自動彈出更新日誌。
 - **自動本機連接埠備援**：若預設連接埠 `8765` 被佔用，會自動切換至可用連接埠（`8765` → `8766–8785` → `18765–18785` → 作業系統隨機埠），並自動同步更新 VaM 瀏覽器書籤。
 - **VR 遊戲內支援**：內含符合 VaM 沙盒安全的 `VaMVaultBridge.cs` Session 插件與自動同步的 `browse_sites.json` 書籤。網頁介面嚴格相容 ES2017，可流暢運作於 VaM 內建的舊版 Chromium 瀏覽器。
 
@@ -47,7 +48,7 @@
 
 ## 快速上手（一般使用者）
 
-1. 前往 GitHub **Releases** 頁面下載 **`VAM-Assistant-v1.1.exe`** 並執行（放置於 VaM 資料夾內可自動偵測路徑）。
+1. 前往 GitHub **Releases** 頁面下載 **`VAM-Assistant-v1.11.exe`** 並執行（放置於 VaM 資料夾內可自動偵測路徑）。
 2. 選擇您的 VaM 資料夾（包含 `VaM.exe`），點擊 **💾 儲存並驗證**。
 3. 依序完成 2 步首次設定：
    - **步驟 1**：點擊 **🔌 整合插件與書籤** 安裝 Session 插件與 VR 瀏覽器書籤。
@@ -86,7 +87,7 @@ python src\desktop_app.py
 
 ## 建置與測試
 
-**編譯獨立 `.exe` 執行檔**（輸出 `dist\VAM-Assistant-v1.1.exe`，可用 `-Version` 指定版本）：
+**編譯獨立 `.exe` 執行檔**（輸出 `dist\VAM-Assistant-v1.11.exe`，可用 `-Version` 指定版本）：
 
 ```powershell
 python -m pip install -r requirements-build.txt
@@ -99,7 +100,7 @@ powershell -ExecutionPolicy Bypass -File scripts\build_exe.ps1
 powershell -ExecutionPolicy Bypass -File scripts\build_release.ps1
 ```
 
-**執行煙霧測試**（23 項自動化檢查：ES2017 相容性、中英 I18N 同步、連接埠備援、VaM Hub 下載 URL／檔名／條款防護、圖示與 API 端點）：
+**執行煙霧測試**（25 項自動化檢查：ES2017 相容性、中英 I18N 同步、連接埠備援、版本比較、檢查更新 API、VaM Hub 下載 URL／檔名／條款防護、圖示與 API 端點）：
 
 ```powershell
 python tests\test_smoke.py

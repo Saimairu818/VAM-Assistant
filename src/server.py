@@ -232,6 +232,11 @@ class VaultHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": True, **vm.get_download_progress()})
             return
 
+        if path == "/api/check_update":
+            force = qs.get("force", ["0"])[0] == "1"
+            self._send_json(vm.check_for_updates(force=force))
+            return
+
         if path == "/api/package_deps":
             uid = (qs.get("uid", [""])[0] or "").strip()
             if not uid:
@@ -640,6 +645,7 @@ class VaultHandler(BaseHTTPRequestHandler):
                     vault_dir=body.get("vault_dir"),
                     inbox_dir=body.get("inbox_dir"),
                     vamhub_consent=body.get("vamhub_consent"),
+                    last_seen_version=body.get("last_seen_version"),
                 )
                 has_vam_root = bool((body.get("vam_root") or "").strip())
                 scan_started = _start_background_scan() if (has_vam_root and cfg.get("is_configured")) else False

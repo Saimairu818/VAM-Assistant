@@ -885,6 +885,12 @@
       font-weight: 500;
       letter-spacing: 0.2px;
       white-space: nowrap;
+      background: transparent;
+      cursor: pointer;
+    }
+    .app-author-tag:hover {
+      border-color: var(--accent);
+      color: var(--text);
     }
     .app-footer {
       margin: 26px 0 18px;
@@ -910,7 +916,7 @@
         <div class="app-brand">
           <img class="app-logo" src="/assets/icon.png" alt="VAM Assistant" />
           <h1>VAM Assistant</h1>
-          <span class="app-author-tag">v1.1 · by Saimairu</span>
+          <button type="button" class="app-author-tag" id="btnAppVersion" title="Changelog / Check for Updates">v1.11 · by Saimairu</button>
         </div>
         <span class="stat-pill" id="statActive">常駐：<strong>-</strong></span>
         <span class="stat-pill" id="statVault">已歸檔：<strong>-</strong></span>
@@ -974,6 +980,17 @@
   </header>
 
   <main>
+    <div id="updateBanner" class="panel" style="display:none;border-color:rgba(49,196,141,0.55);background:linear-gradient(135deg,rgba(49,196,141,0.14),rgba(79,140,255,0.12));">
+      <div class="panel-head" style="margin-bottom:0;flex-wrap:wrap;gap:8px;">
+        <span id="updateBannerText" style="font-weight:600;"></span>
+        <div class="actions">
+          <a id="btnUpdateDownload" class="dep-link" target="_blank" rel="noopener" style="background:rgba(49,196,141,0.22);border-color:rgba(49,196,141,0.6);color:#86efac;padding:6px 12px;font-size:12.5px;">⬇️ Download Update</a>
+          <a id="btnUpdateOpenRelease" class="dep-link" target="_blank" rel="noopener" style="padding:6px 12px;font-size:12.5px;">🔗 Release Notes</a>
+          <button type="button" id="btnDismissUpdateBanner" style="padding:5px 10px;">✕</button>
+        </div>
+      </div>
+    </div>
+
     <div id="setupBanner" class="panel visible" style="display:none;border-color:var(--warn);">
       <div class="panel-head"><span id="txtSetupTitle">👋 首次使用設定：請輸入你的 VaM 安裝資料夾（包含 VaM.exe）</span></div>
       <div class="filters">
@@ -1170,6 +1187,15 @@
             <button id="btnResetDefaultDirs">↩ 恢復預設遊戲目錄</button>
           </div>
         </div>
+
+        <div class="inbox-box">
+          <div style="font-weight:700;margin-bottom:8px;" id="txtUpdateCfgTitle">🔄 應用程式更新與版本資訊</div>
+          <div class="actions">
+            <button class="primary" id="btnCheckUpdate">🔄 檢查更新</button>
+            <button id="btnViewChangelog">📜 查看更新日誌</button>
+          </div>
+          <div id="updateStatusText" style="margin-top:8px;font-size:12.5px;color:var(--muted);"></div>
+        </div>
       </div>
 
       <div id="settingsTabUI" style="display:none;">
@@ -1263,7 +1289,7 @@
       <span id="pageInfo" style="font-size:13px;color:var(--muted);">1 / 1</span>
       <button id="nextPage">下一頁 →</button>
     </div>
-    <footer class="app-footer">VAM Assistant v1.1 · Created by <strong>Saimairu</strong> · <a href="https://github.com/Saimairu818/VAM-Assistant" target="_blank" rel="noopener">GitHub</a></footer>
+    <footer class="app-footer">VAM Assistant <span id="appFooterVer">v1.11</span> · Created by <strong>Saimairu</strong> · <a href="https://github.com/Saimairu818/VAM-Assistant" target="_blank" rel="noopener">GitHub</a></footer>
   </main>
 
   <div id="depsModalBg" class="modal-bg">
@@ -1286,6 +1312,23 @@
       <div class="actions" style="margin-top:14px;justify-content:flex-end;">
         <button id="btnHubConsentCancel">取消</button>
         <button class="primary" id="btnHubConsentAgree">✅ 我已年滿 18 歲並同意下載</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="changelogModalBg" class="modal-bg">
+    <div class="modal" style="max-width:560px;">
+      <div class="panel-head">
+        <span id="changelogModalTitle">🎉 更新日誌</span>
+        <button id="btnCloseChangelog">✕</button>
+      </div>
+      <div id="changelogModalBody" class="inbox-box" style="margin-top:0;max-height:60vh;overflow-y:auto;line-height:1.65;"></div>
+      <div class="actions" style="margin-top:14px;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <div class="actions">
+          <button id="btnChangelogCheckUpdate">🔄 立即檢查更新</button>
+          <a id="lnkChangelogReleases" class="dep-link" href="https://github.com/Saimairu818/VAM-Assistant/releases" target="_blank" rel="noopener" style="padding:8px 12px;font-size:13px;">🔗 GitHub Releases</a>
+        </div>
+        <button class="primary" id="btnChangelogOk">✅ 知道了</button>
       </div>
     </div>
   </div>
@@ -1611,7 +1654,22 @@
         hubConsentTitle: '🔞 VaM Hub 使用條款與年齡確認',
         hubConsentBody: '從 VaM Hub 一鍵下載依賴套件至 Install_New_Mods 前，需先確認您已年滿 18 歲並同意 <a href="https://hub.virtamate.com/help/terms/" target="_blank" rel="noopener">VaM Hub 使用條款</a>。同意後將記錄於本機設定，之後無需重複確認。',
         hubConsentAgree: '✅ 我已年滿 18 歲並同意下載',
-        hubConsentCancel: '取消'
+        hubConsentCancel: '取消',
+        updateCfgTitle: '🔄 應用程式更新與版本資訊',
+        checkUpdateBtn: '🔄 檢查更新',
+        checkingUpdate: '⏳ 正在檢查更新…',
+        viewChangelogBtn: '📜 查看更新日誌',
+        updateCurrentVer: '目前版本：{ver}',
+        updateUpToDate: '✅ 已是最新版本（{ver}）',
+        updateAvailableFmt: '🚀 發現新版本 {latest}（目前 {cur}）！',
+        updateDownloadBtn: '⬇️ 下載新版',
+        updateReleasePageBtn: '🔗 查看 Release',
+        updateErrFmt: '⚠️ 檢查更新失敗：{err}',
+        changelogTitleFmt: '🎉 更新日誌（{ver}）',
+        changelogUpdatedBanner: '✨ 歡迎使用 {ver}！以下是本次更新內容：',
+        changelogOkBtn: '✅ 知道了',
+        changelogCheckNowBtn: '🔄 立即檢查更新',
+        changelogNewBadge: '最新'
       },
       en: {
         inboxBtn: '📥 Check New Mods',
@@ -1888,7 +1946,22 @@
         hubConsentTitle: '🔞 VaM Hub Terms of Use & Age Confirmation',
         hubConsentBody: 'Before downloading dependencies directly from VaM Hub into Install_New_Mods, please confirm that you are 18+ and accept the <a href="https://hub.virtamate.com/help/terms/" target="_blank" rel="noopener">VaM Hub Terms of Use</a>. Your choice is saved locally so you will not be asked again.',
         hubConsentAgree: '✅ I am 18+ & Agree',
-        hubConsentCancel: 'Cancel'
+        hubConsentCancel: 'Cancel',
+        updateCfgTitle: '🔄 App Updates & Changelog',
+        checkUpdateBtn: '🔄 Check for Updates',
+        checkingUpdate: '⏳ Checking for updates…',
+        viewChangelogBtn: '📜 View Changelog',
+        updateCurrentVer: 'Current version: {ver}',
+        updateUpToDate: '✅ You are up to date ({ver})',
+        updateAvailableFmt: '🚀 New version {latest} available (current: {cur})!',
+        updateDownloadBtn: '⬇️ Download Update',
+        updateReleasePageBtn: '🔗 Release Notes',
+        updateErrFmt: '⚠️ Update check failed: {err}',
+        changelogTitleFmt: '🎉 What\'s New ({ver})',
+        changelogUpdatedBanner: '✨ Updated to {ver}! Here is what\'s new:',
+        changelogOkBtn: '✅ Got it',
+        changelogCheckNowBtn: '🔄 Check Updates Now',
+        changelogNewBadge: 'NEW'
       }
     };
 
@@ -1930,7 +2003,12 @@
       defaultVaultDir: '',
       defaultInboxDir: '',
       vamhubConsent: false,
-      lastConfig: null
+      lastConfig: null,
+      appVersion: 'v1.11',
+      lastSeenVersion: '',
+      changelog: [],
+      githubReleasesUrl: 'https://github.com/Saimairu818/VAM-Assistant/releases',
+      latestUpdateInfo: null
     };
     const tourState = { active: false, index: 0 };
     const TOUR_STEPS = [
@@ -2258,6 +2336,23 @@
       if (hcAgree) hcAgree.textContent = t('hubConsentAgree');
       const hcCancel = document.getElementById('btnHubConsentCancel');
       if (hcCancel) hcCancel.textContent = t('hubConsentCancel');
+      const updTitle = document.getElementById('txtUpdateCfgTitle');
+      if (updTitle) updTitle.textContent = t('updateCfgTitle');
+      const chkBtn = document.getElementById('btnCheckUpdate');
+      if (chkBtn && !chkBtn.disabled) chkBtn.textContent = t('checkUpdateBtn');
+      const viewClBtn = document.getElementById('btnViewChangelog');
+      if (viewClBtn) viewClBtn.textContent = t('viewChangelogBtn');
+      const clChkBtn = document.getElementById('btnChangelogCheckUpdate');
+      if (clChkBtn && !clChkBtn.disabled) clChkBtn.textContent = t('changelogCheckNowBtn');
+      const clOkBtn = document.getElementById('btnChangelogOk');
+      if (clOkBtn) clOkBtn.textContent = t('changelogOkBtn');
+      updateStatusLineText();
+      if (document.getElementById('updateBanner').style.display !== 'none' && state.latestUpdateInfo) {
+        renderUpdateBanner(state.latestUpdateInfo);
+      }
+      if (document.getElementById('changelogModalBg').classList.contains('visible')) {
+        renderChangelogModal(state.changelogIsPostUpdate);
+      }
 
       // Tutorial button & Image zoom button
       const imgZoomBtn = document.getElementById('btnImgZoom');
@@ -2849,6 +2944,13 @@
       state.defaultInboxDir = c.default_inbox_dir || '';
       state.vamhubConsent = !!c.vamhub_consent;
       state.lastConfig = c;
+      if (c.app_version) state.appVersion = c.app_version;
+      state.lastSeenVersion = c.last_seen_version || '';
+      state.changelog = c.changelog || [];
+      if (c.github_releases_url) state.githubReleasesUrl = c.github_releases_url;
+      updateVersionBadges();
+      const lnkRel = document.getElementById('lnkChangelogReleases');
+      if (lnkRel) lnkRel.href = state.githubReleasesUrl;
 
       document.getElementById('cfgVamRoot').value = c.vam_root || '';
       document.getElementById('cfgThemeSelect').value = state.theme;
@@ -4085,13 +4187,161 @@
       }
     });
 
+    function updateVersionBadges() {
+      const hasUpd = !!(state.latestUpdateInfo && state.latestUpdateInfo.has_update);
+      const pill = document.getElementById('btnAppVersion');
+      if (pill) {
+        pill.textContent = state.appVersion + ' · by Saimairu' + (hasUpd ? ' 🆕' : '');
+      }
+      const foot = document.getElementById('appFooterVer');
+      if (foot) foot.textContent = state.appVersion;
+    }
+
+    function updateStatusLineText() {
+      const el = document.getElementById('updateStatusText');
+      if (!el) return;
+      const info = state.latestUpdateInfo;
+      if (!info) {
+        el.style.color = 'var(--muted)';
+        el.textContent = t('updateCurrentVer').replace('{ver}', state.appVersion);
+        return;
+      }
+      if (!info.ok) {
+        el.style.color = 'var(--warn)';
+        el.textContent = t('updateErrFmt').replace('{err}', info.error || 'network');
+        return;
+      }
+      if (info.has_update) {
+        el.style.color = 'var(--ok)';
+        el.textContent = t('updateAvailableFmt')
+          .replace('{latest}', info.latest_version || '')
+          .replace('{cur}', state.appVersion);
+      } else {
+        el.style.color = 'var(--ok)';
+        el.textContent = t('updateUpToDate').replace('{ver}', state.appVersion);
+      }
+    }
+
+    function renderUpdateBanner(info) {
+      const banner = document.getElementById('updateBanner');
+      if (!banner) return;
+      if (!info || !info.ok || !info.has_update) {
+        banner.style.display = 'none';
+        return;
+      }
+      banner.style.display = 'block';
+      document.getElementById('updateBannerText').textContent = t('updateAvailableFmt')
+        .replace('{latest}', info.latest_version || '')
+        .replace('{cur}', state.appVersion);
+      const dl = document.getElementById('btnUpdateDownload');
+      dl.href = info.download_url || info.release_url || state.githubReleasesUrl;
+      dl.textContent = t('updateDownloadBtn') + (info.asset_name ? ' (' + info.asset_name + ')' : '');
+      const rel = document.getElementById('btnUpdateOpenRelease');
+      rel.href = info.release_url || state.githubReleasesUrl;
+      rel.textContent = t('updateReleasePageBtn');
+    }
+
+    async function checkForUpdates(manual) {
+      const btn1 = document.getElementById('btnCheckUpdate');
+      const btn2 = document.getElementById('btnChangelogCheckUpdate');
+      if (manual) {
+        if (btn1) { btn1.disabled = true; btn1.textContent = t('checkingUpdate'); }
+        if (btn2) { btn2.disabled = true; btn2.textContent = t('checkingUpdate'); }
+      }
+      try {
+        const info = await api('/api/check_update' + (manual ? '?force=1' : ''));
+        state.latestUpdateInfo = info;
+        updateVersionBadges();
+        updateStatusLineText();
+        renderUpdateBanner(info);
+        if (manual) {
+          if (!info.ok) {
+            toast(t('updateErrFmt').replace('{err}', info.error || 'network'), 5000);
+          } else if (info.has_update) {
+            toast(t('updateAvailableFmt').replace('{latest}', info.latest_version || '').replace('{cur}', state.appVersion), 6000);
+          } else {
+            toast(t('updateUpToDate').replace('{ver}', state.appVersion));
+          }
+        }
+      } catch (e) {
+        if (manual) toast(t('updateErrFmt').replace('{err}', e.message), 5000);
+      } finally {
+        if (btn1) { btn1.disabled = false; btn1.textContent = t('checkUpdateBtn'); }
+        if (btn2) { btn2.disabled = false; btn2.textContent = t('changelogCheckNowBtn'); }
+      }
+    }
+
+    function renderChangelogModal(isPostUpdate) {
+      document.getElementById('changelogModalTitle').textContent = t('changelogTitleFmt').replace('{ver}', state.appVersion);
+      const body = document.getElementById('changelogModalBody');
+      const langKey = state.lang === 'en' ? 'en' : 'zh';
+      let html = '';
+      if (isPostUpdate) {
+        html += '<div style="margin-bottom:10px;padding:8px 10px;border-radius:8px;background:rgba(49,196,141,0.14);border:1px solid rgba(49,196,141,0.4);color:var(--ok);font-weight:600;">' +
+          escapeHtml(t('changelogUpdatedBanner').replace('{ver}', state.appVersion)) + '</div>';
+      }
+      const list = state.changelog || [];
+      for (let i = 0; i < list.length; i++) {
+        const entry = list[i];
+        const items = entry[langKey] || entry.en || entry.zh || [];
+        const isCurrent = entry.version === state.appVersion;
+        html += '<div style="margin-bottom:12px;' + (i < list.length - 1 ? 'padding-bottom:10px;border-bottom:1px solid var(--border);' : '') + '">';
+        html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">' +
+          '<strong style="font-size:14px;">' + escapeHtml(entry.version || '') + '</strong>' +
+          '<span style="font-size:11.5px;color:var(--muted);">' + escapeHtml(entry.date || '') + '</span>' +
+          (isCurrent ? '<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:rgba(79,140,255,0.22);border:1px solid rgba(79,140,255,0.5);color:#93c5fd;">' + escapeHtml(t('changelogNewBadge')) + '</span>' : '') +
+        '</div>';
+        html += '<ul style="margin:4px 0 0 18px;padding:0;font-size:13px;">';
+        for (let j = 0; j < items.length; j++) {
+          html += '<li style="margin-bottom:3px;">' + escapeHtml(items[j]) + '</li>';
+        }
+        html += '</ul></div>';
+      }
+      body.innerHTML = html;
+    }
+
+    function openChangelogModal(isPostUpdate) {
+      state.changelogIsPostUpdate = !!isPostUpdate;
+      renderChangelogModal(state.changelogIsPostUpdate);
+      document.getElementById('changelogModalBg').classList.add('visible');
+    }
+
+    function closeChangelogModal() {
+      document.getElementById('changelogModalBg').classList.remove('visible');
+      if (state.lastSeenVersion !== state.appVersion) {
+        state.lastSeenVersion = state.appVersion;
+        api('/api/setup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ last_seen_version: state.appVersion })
+        }).catch(() => {});
+      }
+    }
+
+    document.getElementById('btnCheckUpdate').addEventListener('click', () => checkForUpdates(true));
+    document.getElementById('btnChangelogCheckUpdate').addEventListener('click', () => checkForUpdates(true));
+    document.getElementById('btnViewChangelog').addEventListener('click', () => openChangelogModal(false));
+    document.getElementById('btnAppVersion').addEventListener('click', () => openChangelogModal(false));
+    document.getElementById('btnDismissUpdateBanner').addEventListener('click', () => {
+      document.getElementById('updateBanner').style.display = 'none';
+    });
+    document.getElementById('btnChangelogOk').addEventListener('click', closeChangelogModal);
+    document.getElementById('btnCloseChangelog').addEventListener('click', closeChangelogModal);
+    document.getElementById('changelogModalBg').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) closeChangelogModal();
+    });
+
     (async () => {
       const cfg = await loadConfig();
       updateFilterControls();
       if (cfg.is_configured) {
         await Promise.all([loadStats(), loadCreators(), loadContent()]);
         checkActiveHubDownload();
+        if (cfg.last_seen_version !== cfg.app_version) {
+          openChangelogModal(true);
+        }
       }
+      checkForUpdates(false);
       setInterval(() => { loadStats().catch(() => {}); }, 5000);
     })();
   </script>

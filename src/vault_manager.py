@@ -29,6 +29,117 @@ else:
 CONFIG_DEFAULT_PATH = os.path.join(BUNDLE_DIR, "config.json")
 CONFIG_LOCAL_PATH = os.path.join(APP_DIR, "config.local.json")
 
+APP_VERSION = "v1.11"
+GITHUB_REPO = "Saimairu818/VAM-Assistant"
+GITHUB_RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases"
+CHANGELOG: list[dict[str, Any]] = [
+    {
+        "version": "v1.11",
+        "date": "2026-12-23",
+        "zh": [
+            "新增內建檢查更新功能（開啟應用程式時自動檢查 GitHub Releases 新版本，亦可於設定中手動檢查）",
+            "版本更新後首次開啟將自動彈出更新日誌（Changelog）",
+        ],
+        "en": [
+            "Added built-in Check for Updates (auto-checks GitHub Releases on launch, plus manual check in Settings)",
+            "Automatically shows the What's New changelog popup on first launch after updating",
+        ],
+    },
+    {
+        "version": "v1.1",
+        "date": "2026-12-23",
+        "zh": [
+            "新增 VaM Hub 依賴一鍵下載至 Install_New_Mods（支援單項與批次進度條、取消與 18+ 條款確認）",
+            "修正切換語言時動態卡片與已開啟面板未即時更新的問題",
+            "新增作者署名（Saimairu）與 Windows EXE 版本資訊",
+        ],
+        "en": [
+            "Added one-click VaM Hub dependency download into Install_New_Mods (single & batch with live progress, cancel, and 18+ consent)",
+            "Fixed live language switching for dynamically rendered cards and open panels",
+            "Added author credit (Saimairu) and Windows EXE PE version metadata",
+        ],
+    },
+]
+
+_UPDATE_LOCK = threading.Lock()
+_UPDATE_CACHE: dict[str, Any] = {"ts": 0.0, "data": None}
+
+
+def _parse_version_tuple(ver: str) -> tuple[int, ...]:
+    s = (ver or "").strip().lstrip("vV")
+    s = re.split(r"[-+]", s, maxsplit=1)[0]
+    parts: list[int] = []
+    for seg in s.split("."):
+        m = re.match(r"(\d+)", seg.strip())
+        parts.append(int(m.group(1)) if m else 0)
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts)
+
+
+def check_for_updates(force: bool = False) -> dict[str, Any]:
+    now = time.time()
+    with _UPDATE_LOCK:
+        if not force and _UPDATE_CACHE["data"] is not None and (now - _UPDATE_CACHE["ts"]) < 600:
+            return dict(_UPDATE_CACHE["data"])
+
+    api_url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+    checked_at = time.strftime("%H:%M:%S")
+    try:
+        req = urllib.request.Request(
+            api_url,
+            headers={
+                "User-Agent": f"VAM-Assistant/{APP_VERSION}",
+                "Accept": "application/vnd.github+json",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=10) as r:
+            data = json.loads(r.read().decode("utf-8", errors="replace"))
+        latest_ver = str(data.get("tag_name") or "").strip()
+        rel_url = str(data.get("html_url") or GITHUB_RELEASES_URL).strip()
+        rel_name = str(data.get("name") or latest_ver).strip()
+        rel_notes = str(data.get("body") or "").strip()[:2000]
+        pub_at = str(data.get("published_at") or "").strip()
+        dl_url = rel_url
+        asset_name = ""
+        for a in (data.get("assets") or []):
+            if not isinstance(a, dict):
+                continue
+            aname = str(a.get("name") or "").strip()
+            aurl = str(a.get("browser_download_url") or "").strip()
+            if aname.lower().endswith(".exe") and aurl.startswith("https://"):
+                dl_url = aurl
+                asset_name = aname
+                break
+        has_update = bool(latest_ver) and _parse_version_tuple(latest_ver) > _parse_version_tuple(APP_VERSION)
+        result: dict[str, Any] = {
+            "ok": True,
+            "current_version": APP_VERSION,
+            "latest_version": latest_ver,
+            "has_update": has_update,
+            "release_name": rel_name,
+            "release_url": rel_url,
+            "download_url": dl_url,
+            "asset_name": asset_name,
+            "release_notes": rel_notes,
+            "published_at": pub_at,
+            "checked_at": checked_at,
+        }
+        with _UPDATE_LOCK:
+            _UPDATE_CACHE["ts"] = now
+            _UPDATE_CACHE["data"] = dict(result)
+        return result
+    except Exception as e:
+        return {
+            "ok": False,
+            "current_version": APP_VERSION,
+            "latest_version": "",
+            "has_update": False,
+            "release_url": GITHUB_RELEASES_URL,
+            "error": str(e),
+            "checked_at": checked_at,
+        }
+
 
 def _load_config() -> dict[str, Any]:
     merged: dict[str, Any] = {
@@ -45,6 +156,7 @@ def _load_config() -> dict[str, Any]:
         "auto_offload_on_vam_exit": False,
         "tutorial_seen": False,
         "vamhub_consent": False,
+        "last_seen_version": "",
     }
     for path in (CONFIG_DEFAULT_PATH, CONFIG_LOCAL_PATH):
         try:
@@ -220,6 +332,10 @@ def get_config_status() -> dict[str, Any]:
         "bookmark_installed": bookmark_ok,
         "tutorial_seen": bool(CONFIG.get("tutorial_seen", False)),
         "vamhub_consent": bool(CONFIG.get("vamhub_consent", False)),
+        "app_version": APP_VERSION,
+        "last_seen_version": str(CONFIG.get("last_seen_version") or ""),
+        "github_releases_url": GITHUB_RELEASES_URL,
+        "changelog": CHANGELOG,
     }
 
 
@@ -234,6 +350,7 @@ def configure_vam_root(
     vault_dir: str | None = None,
     inbox_dir: str | None = None,
     vamhub_consent: bool | None = None,
+    last_seen_version: str | None = None,
 ) -> dict[str, Any]:
     cur = _load_config()
     if vam_root is not None:
@@ -275,6 +392,8 @@ def configure_vam_root(
         cur["view_mode"] = view_mode
     if vamhub_consent is not None:
         cur["vamhub_consent"] = bool(vamhub_consent)
+    if last_seen_version is not None:
+        cur["last_seen_version"] = str(last_seen_version).strip()
 
     with open(CONFIG_LOCAL_PATH, "w", encoding="utf-8") as f:
         json.dump(cur, f, indent=2, ensure_ascii=False)

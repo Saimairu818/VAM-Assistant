@@ -7,7 +7,8 @@ A lightweight, open-source **Virt-A-Mate (VaM)** desktop & web utility that keep
 ## Key Features
 
 ### Desktop App & VR WebBrowser Companion
-- **Standalone Windows App (`VAM-Assistant.exe`)**: Opens in a dedicated frameless Edge/Chrome `--app=` window with a single-instance guard and a Windows System Tray menu (**Open VAM Assistant**, **Open Install_New_Mods Folder**, **Offload All Mounted**, **Quit VAM Assistant**).
+- **Standalone Windows App (`VAM-Assistant-v1.11.exe`)**: Opens in a dedicated frameless Edge/Chrome `--app=` window with a single-instance guard and a Windows System Tray menu (**Open VAM Assistant**, **Open Install_New_Mods Folder**, **Offload All Mounted**, **Quit VAM Assistant**).
+- **Auto Check for Updates & Changelog**: Automatically checks GitHub Releases on launch (plus manual check in **⚙️ Settings → ⚙️ Features**), and pops up the What's New changelog on first launch after updating.
 - **Automatic Local Port Fallback**: Automatically binds to the first available local port (`8765` → `8766–8785` → `18765–18785` → ephemeral OS port) if `8765` is busy, and syncs the VaM browser bookmark to the active port.
 - **In-Game VR Support**: Includes the sandbox-safe `VaMVaultBridge.cs` session plugin and an auto-synced `browse_sites.json` bookmark. The Web UI is strictly ES2017-compatible for VaM's embedded Chromium browser.
 
@@ -47,7 +48,7 @@ A lightweight, open-source **Virt-A-Mate (VaM)** desktop & web utility that keep
 
 ## Quick Start (End Users)
 
-1. Download **`VAM-Assistant-v1.1.exe`** from the GitHub **Releases** page and run it (placing it inside your VaM folder enables auto-detection).
+1. Download **`VAM-Assistant-v1.11.exe`** from the GitHub **Releases** page and run it (placing it inside your VaM folder enables auto-detection).
 2. Select your VaM folder (containing `VaM.exe`) and click **💾 Save & Verify**.
 3. Complete the 2-step Onboarding Card:
    - **Step 1**: Click **🔌 Integrate with VaM** to install the session plugin and browser bookmark.
@@ -86,7 +87,7 @@ python src\desktop_app.py
 
 ## Build & Test
 
-**Compile standalone `.exe` from source** (outputs `dist\VAM-Assistant-v1.1.exe`; override with `-Version`):
+**Compile standalone `.exe` from source** (outputs `dist\VAM-Assistant-v1.11.exe`; override with `-Version`):
 
 ```powershell
 python -m pip install -r requirements-build.txt
@@ -99,7 +100,7 @@ powershell -ExecutionPolicy Bypass -File scripts\build_exe.ps1
 powershell -ExecutionPolicy Bypass -File scripts\build_release.ps1
 ```
 
-**Run smoke tests** (23 automated checks for ES2017 compatibility, EN/Traditional Chinese I18N parity, port fallback, Hub download URL/filename/consent guards, icon routes, and API endpoints):
+**Run smoke tests** (25 automated checks for ES2017 compatibility, EN/Traditional Chinese I18N parity, port fallback, version comparison, update check endpoint, Hub download URL/filename/consent guards, icon routes, and API endpoints):
 
 ```powershell
 python tests\test_smoke.py
