@@ -31,10 +31,20 @@ else:
 CONFIG_DEFAULT_PATH = os.path.join(BUNDLE_DIR, "config.json")
 CONFIG_LOCAL_PATH = os.path.join(APP_DIR, "config.local.json")
 
-APP_VERSION = "v1.2.1"
+APP_VERSION = "v1.2.2"
 GITHUB_REPO = "Saimairu818/VAM-Assistant"
 GITHUB_RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases"
 CHANGELOG: list[dict[str, Any]] = [
+    {
+        "version": "v1.2.2",
+        "date": "2026-12-24",
+        "zh": [
+            "修正未啟動 VaM 時，在場景或角色卡片點擊「遊玩」只跳出錯誤而未自動切換至「啟動 VaM」頁面的問題",
+        ],
+        "en": [
+            "Fixed clicking Play on a scene or character card when VaM is not running so it redirects directly to the Launch VaM page instead of only showing an error",
+        ],
+    },
     {
         "version": "v1.2.1",
         "date": "2026-12-24",

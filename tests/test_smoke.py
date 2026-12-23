@@ -1,4 +1,4 @@
-"""Smoke tests for VAM Assistant v1.2.1."""
+"""Smoke tests for VAM Assistant v1.2.2."""
 
 from __future__ import annotations
 
@@ -92,7 +92,7 @@ def test_old_chromium_compat() -> None:
         'class="btn-launch-hero"',
     ):
         assert required in html, f"Missing required element {required!r}"
-    print("PASS: old-Chromium compatibility & v1.2.1 UI elements check")
+    print("PASS: old-Chromium compatibility & v1.2.2 UI elements check")
 
 
 def test_endpoints() -> None:
@@ -143,9 +143,9 @@ def test_endpoints() -> None:
                         assert "tutorial_seen" in data, "Missing tutorial_seen in /api/config"
                         for ck in ("theme", "ui_scale", "view_mode", "vault_dir", "inbox_dir", "vamhub_consent", "app_version", "last_seen_version", "changelog", "close_action", "nav_pos"):
                             assert ck in data, f"Missing {ck!r} in /api/config"
-                        assert data["app_version"] == "v1.2.1", f"Unexpected app_version: {data['app_version']!r}"
+                        assert data["app_version"] == "v1.2.2", f"Unexpected app_version: {data['app_version']!r}"
                     elif path == "/api/check_update":
-                        assert data.get("current_version") == "v1.2.1" and "has_update" in data, f"Invalid /api/check_update payload: {data}"
+                        assert data.get("current_version") == "v1.2.2" and "has_update" in data, f"Invalid /api/check_update payload: {data}"
                     elif path == "/api/download_progress":
                         assert data.get("ok") is True and "running" in data, "Invalid /api/download_progress payload"
                     elif path == "/api/stats" and data.get("is_configured"):
@@ -172,6 +172,23 @@ def test_endpoints() -> None:
                                 assert pk in pdata, f"Missing {pk!r} in /api/profile_deps"
                             print(f"PASS: GET /api/profile_deps -> 200 ({len(pbody)} bytes)")
                 print(f"PASS: GET {path} -> 200 ({len(body)} bytes)")
+        # Regression test: POST /api/play when VaM is not running must return ok=True + vam_not_running=True
+        orig_running = srv.vm.is_vam_running
+        try:
+            srv.vm.is_vam_running = lambda: False
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/play",
+                data=json.dumps({"uid": "Test.Scene.1", "scene_path": "Saves/scene/test.json"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=10) as pr:
+                assert pr.status == 200
+                pdata = json.loads(pr.read().decode("utf-8"))
+                assert pdata.get("ok") is True and pdata.get("vam_not_running") is True, f"Unexpected /api/play payload: {pdata}"
+            print("PASS: POST /api/play (VaM stopped -> ok=True, vam_not_running=True)")
+        finally:
+            srv.vm.is_vam_running = orig_running
     finally:
         httpd.shutdown()
         httpd.server_close()
@@ -418,4 +435,4 @@ if __name__ == "__main__":
     test_session_preset_logic()
     test_unmount_package_guard()
     test_endpoints()
-    print("ALL VAM ASSISTANT v1.2.1 SMOKE TESTS PASSED!")
+    print("ALL VAM ASSISTANT v1.2.2 SMOKE TESTS PASSED!")

@@ -1240,11 +1240,10 @@ class VaultHandler(BaseHTTPRequestHandler):
                     return
                 if not vm.is_vam_running():
                     self._send_json({
-                        "ok": False,
+                        "ok": True,
                         "vam_not_running": True,
                         "uid": uid,
                         "scene_path": scene_path,
-                        "error": "VaM.exe is not running.",
                     })
                     return
                 with OP_LOCK:
