@@ -1,4 +1,4 @@
-"""Smoke tests for VAM Assistant v1.2.2."""
+"""Smoke tests for VAM Assistant v1.2.3."""
 
 from __future__ import annotations
 
@@ -92,7 +92,7 @@ def test_old_chromium_compat() -> None:
         'class="btn-launch-hero"',
     ):
         assert required in html, f"Missing required element {required!r}"
-    print("PASS: old-Chromium compatibility & v1.2.2 UI elements check")
+    print("PASS: old-Chromium compatibility & v1.2.3 UI elements check")
 
 
 def test_endpoints() -> None:
@@ -143,9 +143,9 @@ def test_endpoints() -> None:
                         assert "tutorial_seen" in data, "Missing tutorial_seen in /api/config"
                         for ck in ("theme", "ui_scale", "view_mode", "vault_dir", "inbox_dir", "vamhub_consent", "app_version", "last_seen_version", "changelog", "close_action", "nav_pos"):
                             assert ck in data, f"Missing {ck!r} in /api/config"
-                        assert data["app_version"] == "v1.2.2", f"Unexpected app_version: {data['app_version']!r}"
+                        assert data["app_version"] == "v1.2.3", f"Unexpected app_version: {data['app_version']!r}"
                     elif path == "/api/check_update":
-                        assert data.get("current_version") == "v1.2.2" and "has_update" in data, f"Invalid /api/check_update payload: {data}"
+                        assert data.get("current_version") == "v1.2.3" and "has_update" in data, f"Invalid /api/check_update payload: {data}"
                     elif path == "/api/download_progress":
                         assert data.get("ok") is True and "running" in data, "Invalid /api/download_progress payload"
                     elif path == "/api/stats" and data.get("is_configured"):
@@ -422,7 +422,54 @@ def test_self_update_guards() -> None:
 
     res = vm.start_self_update()
     assert res["ok"] is False and "standalone" in res["error"].lower()
-    print("PASS: self-updater URL, target path & frozen guards")
+
+    # End-to-end PowerShell updater script test (versioned rename + in-place replace)
+    if os.name == "nt":
+        import shutil
+        import subprocess
+        import tempfile
+
+        ps_exe = shutil.which("powershell.exe") or "powershell.exe"
+        with tempfile.TemporaryDirectory() as tmp:
+            # Case 1: versioned upgrade (VAM-Assistant-v1.2.1.exe -> VAM-Assistant-v1.2.2.exe)
+            cur1 = os.path.join(tmp, "VAM-Assistant-v1.2.1.exe")
+            tgt1 = os.path.join(tmp, "VAM-Assistant-v1.2.2.exe")
+            stg1 = tgt1 + ".updating"
+            ps1_1 = os.path.join(tmp, "upd1.ps1")
+            open(cur1, "wb").write(b"MZ_OLD_EXE")
+            open(stg1, "wb").write(b"MZ_NEW_EXE")
+            open(ps1_1, "w", encoding="utf-8-sig").write(vm._SELF_UPDATE_PS_SCRIPT)
+            p1 = subprocess.Popen(
+                [ps_exe, "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
+                 "-File", ps1_1, "-OldPid", "999999", "-CurrentExe", cur1, "-StagedExe", stg1, "-TargetExe", tgt1, "-SkipLaunch"],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                creationflags=vm.SELF_UPDATE_CREATION_FLAGS, close_fds=True,
+            )
+            assert p1.wait(timeout=15) == 0
+            assert os.path.isfile(tgt1) and open(tgt1, "rb").read() == b"MZ_NEW_EXE", "Target EXE not swapped"
+            assert not os.path.exists(cur1), "Old versioned EXE was not removed"
+            assert not os.path.exists(stg1), "Staged .updating file was not moved"
+            assert not os.path.exists(ps1_1), "Updater .ps1 did not self-delete"
+
+            # Case 2: in-place replace (VAM-Assistant.exe -> VAM-Assistant.exe)
+            cur2 = os.path.join(tmp, "VAM-Assistant.exe")
+            stg2 = cur2 + ".updating"
+            ps1_2 = os.path.join(tmp, "upd2.ps1")
+            open(cur2, "wb").write(b"MZ_OLD_INPLACE")
+            open(stg2, "wb").write(b"MZ_NEW_INPLACE")
+            open(ps1_2, "w", encoding="utf-8-sig").write(vm._SELF_UPDATE_PS_SCRIPT)
+            p2 = subprocess.Popen(
+                [ps_exe, "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
+                 "-File", ps1_2, "-OldPid", "999999", "-CurrentExe", cur2, "-StagedExe", stg2, "-TargetExe", cur2, "-SkipLaunch"],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                creationflags=vm.SELF_UPDATE_CREATION_FLAGS, close_fds=True,
+            )
+            assert p2.wait(timeout=15) == 0
+            assert os.path.isfile(cur2) and open(cur2, "rb").read() == b"MZ_NEW_INPLACE", "In-place EXE not swapped"
+            assert not os.path.exists(stg2), "In-place staged file was not moved"
+            assert not os.path.exists(ps1_2), "In-place updater .ps1 did not self-delete"
+
+    print("PASS: self-updater URL, target path, frozen guards & real PowerShell swap")
 
 
 if __name__ == "__main__":
@@ -435,4 +482,4 @@ if __name__ == "__main__":
     test_session_preset_logic()
     test_unmount_package_guard()
     test_endpoints()
-    print("ALL VAM ASSISTANT v1.2.2 SMOKE TESTS PASSED!")
+    print("ALL VAM ASSISTANT v1.2.3 SMOKE TESTS PASSED!")

@@ -31,10 +31,20 @@ else:
 CONFIG_DEFAULT_PATH = os.path.join(BUNDLE_DIR, "config.json")
 CONFIG_LOCAL_PATH = os.path.join(APP_DIR, "config.local.json")
 
-APP_VERSION = "v1.2.2"
+APP_VERSION = "v1.2.3"
 GITHUB_REPO = "Saimairu818/VAM-Assistant"
 GITHUB_RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases"
 CHANGELOG: list[dict[str, Any]] = [
+    {
+        "version": "v1.2.3",
+        "date": "2026-12-24",
+        "zh": [
+            "修正一鍵自動更新在 Windows 上因程序旗標衝突導致未執行替換與自動重啟的問題，並強化特殊字元路徑相容性與診斷日誌",
+        ],
+        "en": [
+            "Fixed Windows self-updater PowerShell launch flag conflict that prevented EXE replacement and auto-restart, plus hardened -LiteralPath handling and diagnostics log",
+        ],
+    },
     {
         "version": "v1.2.2",
         "date": "2026-12-24",
@@ -234,6 +244,85 @@ def _set_self_update_state(**kwargs: Any) -> None:
         _SELF_UPDATE_STATE.update(kwargs)
 
 
+SELF_UPDATE_CREATION_FLAGS = 0x08000000 | 0x00000200  # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP (never DETACHED_PROCESS!)
+
+_SELF_UPDATE_PS_SCRIPT = r'''param(
+    [int]$OldPid,
+    [string]$CurrentExe,
+    [string]$StagedExe,
+    [string]$TargetExe,
+    [switch]$SkipLaunch
+)
+$ErrorActionPreference = "SilentlyContinue"
+$logFile = Join-Path $env:TEMP "vama_self_update.log"
+function Write-Log([string]$msg) {
+    $ts = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
+    Add-Content -LiteralPath $logFile -Value "[$ts] $msg" -Encoding UTF8 -ErrorAction SilentlyContinue
+}
+Remove-Item Env:_MEIPASS2 -ErrorAction SilentlyContinue
+Remove-Item Env:_PYI_APPLICATION_HOME_DIR -ErrorAction SilentlyContinue
+Remove-Item Env:_PYI_ARCHIVE_FILE -ErrorAction SilentlyContinue
+Remove-Item Env:_PYI_PARENT_PROCESS_LEVEL -ErrorAction SilentlyContinue
+
+Write-Log "start oldPid=$OldPid current=$CurrentExe staged=$StagedExe target=$TargetExe"
+
+for ($i = 0; $i -lt 60; $i++) {
+    $procAlive = Get-Process -Id $OldPid -ErrorAction SilentlyContinue
+    $unlocked = $false
+    if (-not $procAlive) {
+        if (-not (Test-Path -LiteralPath $CurrentExe)) {
+            $unlocked = $true
+        } else {
+            try {
+                $fs = [System.IO.File]::Open($CurrentExe, 'Open', 'ReadWrite', 'None')
+                $fs.Close()
+                $unlocked = $true
+            } catch {
+                $unlocked = $false
+            }
+        }
+    }
+    if (-not $procAlive -and $unlocked) { break }
+    Start-Sleep -Milliseconds 500
+}
+Write-Log "unlocked wait finished (procAlive=$([bool]$procAlive) unlocked=$unlocked)"
+
+$swapped = $false
+$oldBak = $CurrentExe + ".old"
+for ($j = 0; $j -lt 20; $j++) {
+    try {
+        if ($CurrentExe -ieq $TargetExe) {
+            if (Test-Path -LiteralPath $oldBak) { Remove-Item -LiteralPath $oldBak -Force -ErrorAction Stop }
+            Move-Item -LiteralPath $CurrentExe -Destination $oldBak -Force -ErrorAction Stop
+            Move-Item -LiteralPath $StagedExe -Destination $TargetExe -Force -ErrorAction Stop
+            Remove-Item -LiteralPath $oldBak -Force -ErrorAction SilentlyContinue
+        } else {
+            if (Test-Path -LiteralPath $TargetExe) { Remove-Item -LiteralPath $TargetExe -Force -ErrorAction Stop }
+            Move-Item -LiteralPath $StagedExe -Destination $TargetExe -Force -ErrorAction Stop
+            if (Test-Path -LiteralPath $CurrentExe) { Remove-Item -LiteralPath $CurrentExe -Force -ErrorAction SilentlyContinue }
+        }
+        $swapped = $true
+        break
+    } catch {
+        Write-Log "swap attempt $j failed: $($_.Exception.Message)"
+        if ((Test-Path -LiteralPath $oldBak) -and -not (Test-Path -LiteralPath $CurrentExe)) {
+            Move-Item -LiteralPath $oldBak -Destination $CurrentExe -Force -ErrorAction SilentlyContinue
+        }
+        Start-Sleep -Milliseconds 500
+    }
+}
+Write-Log "swapped=$swapped"
+
+$launchExe = if ($swapped -and (Test-Path -LiteralPath $TargetExe)) { $TargetExe } else { $CurrentExe }
+if (-not $SkipLaunch -and (Test-Path -LiteralPath $launchExe)) {
+    $wd = Split-Path -Parent $launchExe
+    Write-Log "launching $launchExe (wd=$wd)"
+    Start-Process -FilePath $launchExe -WorkingDirectory $wd
+}
+Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
+'''
+
+
 def start_self_update(
     download_url: str = "",
     asset_name: str = "",
@@ -331,67 +420,8 @@ def start_self_update(
                 raise RuntimeError("Downloaded file is not a valid Windows executable.")
 
             _set_self_update_state(phase="applying")
-            ps_script = r'''param(
-    [int]$OldPid,
-    [string]$CurrentExe,
-    [string]$StagedExe,
-    [string]$TargetExe
-)
-$ErrorActionPreference = "SilentlyContinue"
-Remove-Item Env:_MEIPASS2 -ErrorAction SilentlyContinue
-Remove-Item Env:_PYI_APPLICATION_HOME_DIR -ErrorAction SilentlyContinue
-Remove-Item Env:_PYI_ARCHIVE_FILE -ErrorAction SilentlyContinue
-Remove-Item Env:_PYI_PARENT_PROCESS_LEVEL -ErrorAction SilentlyContinue
-
-for ($i = 0; $i -lt 60; $i++) {
-    $procAlive = Get-Process -Id $OldPid -ErrorAction SilentlyContinue
-    $unlocked = $false
-    if (-not $procAlive) {
-        try {
-            $fs = [System.IO.File]::Open($CurrentExe, 'Open', 'ReadWrite', 'None')
-            $fs.Close()
-            $unlocked = $true
-        } catch {
-            $unlocked = $false
-        }
-    }
-    if (-not $procAlive -and $unlocked) { break }
-    Start-Sleep -Milliseconds 500
-}
-
-$swapped = $false
-$oldBak = $CurrentExe + ".old"
-for ($j = 0; $j -lt 20; $j++) {
-    try {
-        if ($CurrentExe -ieq $TargetExe) {
-            if (Test-Path $oldBak) { Remove-Item $oldBak -Force -ErrorAction Stop }
-            Move-Item -Path $CurrentExe -Destination $oldBak -Force -ErrorAction Stop
-            Move-Item -Path $StagedExe -Destination $TargetExe -Force -ErrorAction Stop
-            Remove-Item $oldBak -Force -ErrorAction SilentlyContinue
-        } else {
-            if (Test-Path $TargetExe) { Remove-Item $TargetExe -Force -ErrorAction Stop }
-            Move-Item -Path $StagedExe -Destination $TargetExe -Force -ErrorAction Stop
-            Remove-Item $CurrentExe -Force -ErrorAction SilentlyContinue
-        }
-        $swapped = $true
-        break
-    } catch {
-        if ((Test-Path $oldBak) -and -not (Test-Path $CurrentExe)) {
-            Move-Item -Path $oldBak -Destination $CurrentExe -Force -ErrorAction SilentlyContinue
-        }
-        Start-Sleep -Milliseconds 500
-    }
-}
-
-$launchExe = if ($swapped -and (Test-Path $TargetExe)) { $TargetExe } else { $CurrentExe }
-if (Test-Path $launchExe) {
-    $wd = Split-Path -Parent $launchExe
-    Start-Process -FilePath $launchExe -WorkingDirectory $wd
-}
-Remove-Item -Path $PSCommandPath -Force -ErrorAction SilentlyContinue
-'''
             with open(ps1_path, "w", encoding="utf-8-sig") as f:
-                f.write(ps_script)
+                f.write(_SELF_UPDATE_PS_SCRIPT)
 
             ps_exe = shutil.which("powershell.exe") or "powershell.exe"
             subprocess.Popen(
@@ -413,7 +443,10 @@ Remove-Item -Path $PSCommandPath -Force -ErrorAction SilentlyContinue
                     "-TargetExe",
                     target_exe,
                 ],
-                creationflags=0x08000000 | 0x00000008 | 0x00000200,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=SELF_UPDATE_CREATION_FLAGS,
                 close_fds=True,
             )
             time.sleep(0.8)
