@@ -17,5 +17,6 @@
   "launch_preset": "Plugins_UserDefaults.vap",
   "auto_inject_bridge": true,
   "close_action": "ask",
-  "nav_pos": "top"
+  "nav_pos": "top",
+  "proxy_url": ""
 }

@@ -1,6 +1,6 @@
 # VAM Assistant
 
-> [English](README.md) | **繁體中文**
+> [English](README.md) | **繁體中文** | [简体中文](README.zh-CN.md)
 
 一款輕量、開源的 **Virt-A-Mate (VaM)** Mod 載入器與桌面管理工具，透過 **0-byte NTFS Hardlink** 讓 `AddonPackages` 維持極簡輕巧。支援按需掛載場景、角色與已儲存 Preset 及其依賴（包含遊戲運行中熱切換）、預載 Session Preset 啟動遊戲、直接掃描並下載 VaM Hub 依賴，並可於獨立桌面視窗或 VaM VR 內建瀏覽器中直接操作。
 
@@ -12,7 +12,7 @@
 - **掃描現有 Preset 並一鍵掛載外觀與依賴** — 自動掃描既有的已儲存人物 Preset／Look，識別所需的外觀套件與全部依賴並一鍵掛載。
 - **於應用程式預載 Session Preset 並啟動遊戲** — 可選擇任意 `.bat` 啟動檔（含自訂腳本如 VirtualDesktop）與預載 `Custom\PluginPresets\*.vap` Session Preset 啟動 VaM，自動注入 `VaMVaultBridge.cs`，並提供類 VaM 視覺化插件設定與 `Keybindings.cslist` 快捷鍵編輯器。
 - **依賴掃描與一鍵直接下載** — 針對單一套件、已儲存人物或全庫對接官方 VaM Hub API 掃描依賴，並一鍵將缺少或過舊的依賴直接下載至 `Install_New_Mods`（含即時進度條、取消下載與 ZIP 完整性驗證）。
-- **一鍵自動更新與雙語 VR 介面** — 獨立 Windows 應用程式（`VAM-Assistant-v1.2.3.exe`），內建一鍵自動下載替換更新、系統匣整合、完整 **繁體中文／English** 雙語支援，並嚴格相容 VaM 內建舊版 VR Chromium 瀏覽器（ES2017）。
+- **一鍵自動更新與雙語 VR 介面** — 獨立 Windows 應用程式（`VAM-Assistant-v1.2.4.exe`），內建一鍵自動下載替換更新、系統匣整合、完整 **繁體中文／English** 雙語支援，並嚴格相容 VaM 內建舊版 VR Chromium 瀏覽器（ES2017）。
 
 ## 開發中功能（WIP）
 
@@ -40,7 +40,7 @@
 
 ## 快速上手（一般使用者）
 
-1. 前往 GitHub **Releases** 頁面下載 **`VAM-Assistant-v1.2.3.exe`** 並執行（放置於 VaM 資料夾內可自動偵測路徑）。
+1. 前往 GitHub **Releases** 頁面下載 **`VAM-Assistant-v1.2.4.exe`** 並執行（放置於 VaM 資料夾內可自動偵測路徑）。
 2. 選擇您的 VaM 資料夾（包含 `VaM.exe`），點擊 **💾 儲存並驗證**。
 3. 依序完成 2 步首次設定：
    - **步驟 1**：點擊 **🔌 整合插件與書籤** 安裝 Session 插件與 VR 瀏覽器書籤。
@@ -81,7 +81,7 @@ python src\desktop_app.py
 
 ## 建置與測試
 
-**編譯獨立 `.exe` 執行檔**（輸出 `dist\VAM-Assistant-v1.2.3.exe`，可用 `-Version` 指定版本）：
+**編譯獨立 `.exe` 執行檔**（輸出 `dist\VAM-Assistant-v1.2.4.exe`，可用 `-Version` 指定版本）：
 
 ```powershell
 python -m pip install -r requirements-build.txt

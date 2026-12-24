@@ -26,9 +26,12 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "Microsoft YaHei", sans-serif;
       background: var(--bg);
       color: var(--text);
+    }
+    html[lang="zh-Hans"] body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "Microsoft JhengHei", sans-serif;
     }
     header {
       position: sticky;
@@ -1433,7 +1436,7 @@
       white-space: nowrap;
     }
     .lang-seg-btn .lang-opt {
-      padding: 2px 7px;
+      padding: 2px 5px;
       border-radius: 6px;
       font-weight: 600;
       transition: background 0.15s, color 0.15s;
@@ -1501,7 +1504,7 @@
             <img class="app-logo" src="/assets/icon.png" alt="VAM Assistant" />
             <h1>VAM Assistant</h1>
           </div>
-          <button type="button" class="app-author-tag" id="btnAppVersion" title="Changelog / Check for Updates">v1.2.3 · by Saimairu</button>
+          <button type="button" class="app-author-tag" id="btnAppVersion" title="Changelog / Check for Updates">v1.2.4 · by Saimairu</button>
         </div>
         <nav class="sidebar-nav">
           <button type="button" id="btnInboxPanel" title="Install New Mods"><span class="nav-ico">📥</span><span class="nav-lbl">安裝新 Mod</span><span id="inboxCountBadge" class="nav-badge" style="display:none;">0</span></button>
@@ -1524,7 +1527,9 @@
         </div>
         <div class="sidebar-footer">
           <button type="button" id="btnLangToggle" class="lang-seg-btn" title="Switch Language">
-            <span class="lang-opt" data-lang="zh">中</span>
+            <span class="lang-opt" data-lang="zh">繁</span>
+            <span class="lang-sep">|</span>
+            <span class="lang-opt" data-lang="zh-CN">简</span>
             <span class="lang-sep">|</span>
             <span class="lang-opt" data-lang="en">EN</span>
           </button>
@@ -1761,6 +1766,7 @@
           <button id="btnCloseLibDepsPanel">✕</button>
         </div>
       </div>
+      <div id="libDepsProgressBox" class="inbox-box" style="display:none;border-color:rgba(79,140,255,0.5);"></div>
       <div id="libDepsSummary" class="inbox-box">點擊「⚡ 開始掃描」檢查全庫缺少或過舊的依賴。</div>
       <div class="filters" style="margin-top:10px;">
         <input type="search" id="libDepsSearch" placeholder="搜尋缺少的 Dependency 或來源 Mod…" />
@@ -1871,6 +1877,12 @@
               <option value="quit">關閉並停止伺服器</option>
             </select>
           </div>
+          <div class="filters" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+            <span id="lblProxyCfg" style="font-size:12.5px;min-width:110px;">網路代理（選填）：</span>
+            <input type="text" id="cfgProxyUrl" placeholder="http://127.0.0.1:7890" style="flex:1;min-width:190px;" />
+            <button type="button" id="btnSaveProxy">💾 儲存代理</button>
+          </div>
+          <div id="txtProxyHint" style="font-size:11.5px;color:var(--muted);margin-top:4px;">留空則自動跟隨 Windows 系統代理。內地用戶若無法連線 VaM Hub 或 GitHub，可填入本機代理位址。</div>
         </div>
       </div>
 
@@ -1901,6 +1913,7 @@
             <span id="lblLangCfg" style="font-size:12.5px;margin-left:8px;">介面語言：</span>
             <select id="cfgLangSelect">
               <option value="zh">繁體中文</option>
+              <option value="zh-CN">简体中文</option>
               <option value="en">English</option>
             </select>
           </div>
@@ -1965,7 +1978,7 @@
       <span id="pageInfo" style="font-size:13px;color:var(--muted);">1 / 1</span>
       <button id="nextPage">下一頁 →</button>
     </div>
-    <footer class="app-footer">VAM Assistant <span id="appFooterVer">v1.2.3</span> · Created by <strong>Saimairu</strong> · <a href="https://github.com/Saimairu818/VAM-Assistant" target="_blank" rel="noopener">GitHub</a></footer>
+    <footer class="app-footer">VAM Assistant <span id="appFooterVer">v1.2.4</span> · Created by <strong>Saimairu</strong> · <a href="https://github.com/Saimairu818/VAM-Assistant" target="_blank" rel="noopener">GitHub</a></footer>
   </main>
     </div>
   </div>
@@ -2461,7 +2474,401 @@
         selfUpdateDownloadingNoTotalFmt: '⏳ 正在下載更新 {ver}…（{done} MB）',
         selfUpdateVerifying: '🔍 正在驗證更新檔案…',
         selfUpdateApplying: '🚀 正在自動替換並重新啟動 VAM Assistant…',
-        selfUpdateErrFmt: '⚠️ 自動更新失敗：{err}'
+        selfUpdateErrFmt: '⚠️ 自動更新失敗：{err}',
+        proxyCfgLabel: '網路代理（選填）：',
+        proxySaveBtn: '💾 儲存代理',
+        proxyHint: '留空則自動跟隨 Windows 系統代理。若無法連線 VaM Hub 或 GitHub，可填入本機 HTTP 代理（如 http://127.0.0.1:7890）。',
+        proxySavedToast: '已儲存網路代理設定。',
+        inboxSkippedTitle: '⚠️ 已跳過 {n} 個（未安裝原因）：',
+        inboxErrorsTitle: '❌ 安裝失敗 {n} 個：',
+        inboxInstallToastFmt: '安裝完成：已安裝 {ok} · 跳過 {skip} · 失敗 {fail}',
+        libDepsScanningFmt: '🔍 正在掃描依賴關係 ({done} / {total})… {pct}%',
+        libDepsHubLookupFmt: '🌐 正在查詢 VaM Hub API ({done} / {total})… {pct}%',
+        libDepsScanDoneToast: '掃描完成！缺少：{missing} · VaM Hub 可下載：{hub}'
+      },
+      'zh-CN': {
+        inboxBtn: '📥 安装新 Mod',
+        libDepsBtn: '🔍 全库依赖',
+        maintPanelBtn: '🧰 维护／管理',
+        maintPanelTitle: '🧰 文件库维护与类别管理',
+        settingsBtn: '⚙️ 设置',
+        rescanBtn: '🔄 重新扫描 VaM',
+        unmountBtn: '🧹 全部卸载',
+        langBtn: 'EN',
+        allCreators: '所有作者',
+        mountedOnly: '只显示已挂载',
+        searchPkg: '搜索场景／角色名称、作者、UID…',
+        searchProfile: '搜索已保存人物名称…',
+        prev: '← 上一页',
+        next: '下一页 →',
+        backTop: '↑ 顶部',
+        empty: '找不到符合条件的项目。',
+        catAll: '全部场景／角色',
+        catScene: '🎬 场景',
+        catChar: '👤 角色',
+        catCloth: '👗 服装',
+        catHair: '💇 头发',
+        catAssets: '🧱 其他资产',
+        catProfiles: '⭐ 已保存人物',
+        catFavs: '❤️ 我的最爱',
+        confirmArm: '⚠️ 请再点击一次确认',
+        hubOnly: '只看 VaM Hub 可下载',
+        autoOffload: '关闭 VaM 时自动卸载',
+        noHub: '非 Hub 资源',
+        googleSearch: '🔎 必应搜索',
+        hubPage: '🔗 VaM Hub 页面',
+        hubUpdate: '🔗 VaM Hub 更新页',
+        directDl: '⬇️ 直接下载',
+        statActiveLabel: '常驻',
+        statVaultLabel: '已归档',
+        statMountedLabel: '已挂载',
+        statBridgeLabel: '桥接',
+        cfgNtfsOk: 'NTFS ✓',
+        cfgNtfsWarn: '非 NTFS ⚠️',
+        cfgPluginLabel: '插件',
+        cfgBookmarkLabel: '书签',
+        vaultNewBtn: '📦 扫描并归档新文件',
+        restoreAllBtn: '↩ 全部还原',
+        noPreview: '无预览图',
+        badgeMounted: '已挂载',
+        badgeReady: '已就绪',
+        badgeDeps: '+{n} 依赖',
+        btnPlayInVam: '▶ 在 VaM 中游玩',
+        btnPlay: '▶ 游玩',
+        btnMount: '📌 挂载',
+        btnMountRescan: '📌 挂载并重扫',
+        btnCharMountRescan: '👤 挂载并重扫',
+        btnNoVaultDeps: '无需挂载',
+        btnRescanMini: '↻ 重新扫描 VaM',
+        profileLabel: '人物预设',
+        vaultDepsLabel: 'Vault 依赖',
+        tagScene: '🎬 场景',
+        tagCharacter: '👤 角色',
+        catClothing: '👗 服装',
+        catHairName: '💇 头发',
+        catMorphs: '🧬 体型／脸型 (Morphs)',
+        catSkin: '🎨 皮肤／贴图',
+        catBundle: '🧱 资源包 (AssetBundle)',
+        catLookChar: '👤 外观／角色',
+        catOtherPreset: '🧩 其他／默认',
+        catAudio: '🔊 音讯',
+        catPlugin: '🔌 插件／脚本',
+        inboxEmpty: '<code>{dir}</code> 中目前没有待安装的 <code>.var</code> 文件。',
+        inboxPending: '待安装 <strong>{n}</strong> 个（{mb} MB）：',
+        lastInstallLabel: '上次安装',
+        installedCountLabel: '已安装',
+        depsSatisfied: '🎉 所有依赖资源包皆已具备！',
+        libDepsNoReport: '尚无扫描报告，请点击「⚡ 开始扫描」。',
+        libDepsSummaryFmt: '已检查 <strong>{checked}</strong> · 有问题：<strong>{issues}</strong> · 缺少：<strong style="color:var(--warn);">{missing}</strong> · 旧版：<strong style="color:#93c5fd;">{older}</strong> · VaM Hub 可下载：<strong style="color:var(--ok);">{hub}</strong>',
+        libDepsNone: '没有符合条件的项目！',
+        profileBannerFmt: '<strong>{total}</strong> 个人物预设 · Vault 依赖：<strong>{deps}</strong>（{gb} GB）· 待挂载：<strong>{unmounted}</strong>',
+        catRowActive: '常驻',
+        catRowVault: '归档',
+        batchBtn: '☑️ 批量分类',
+        batchTitle: '☑️ 批量修改分类（将锁定避免重新扫描覆盖）',
+        batchScopeSelected: '多选项目',
+        batchScopeCreator: '依作者批量修改',
+        batchCountFmt: '已选 {n} 项',
+        batchSelectPage: '全选本页',
+        batchClear: '清除选取',
+        batchOnlyCurrentTab: '仅套用於目前分类',
+        batchApplyBtn: '✅ 套用分类',
+        batchAllCreatorsPlaceholder: '请选择作者…',
+        batchSelectLabel: '选取',
+        batchNeedSelect: '请先勾选至少一个项目，或选择一个作者。',
+        batchConfirmHint: '请再点击一次确认将 {scope} 改为「{cat}」（将锁定分类）。',
+        batchUpdatedToast: '已将 {n} 个资源包改为「{cat}」并锁定分类！',
+        setupTitle: '👋 首次使用设置：请输入你的 VaM 安装文件夹（包含 VaM.exe）',
+        setupPlaceholder: '例如：D:\\Games\\VAM',
+        browseBtn: '📂 浏览',
+        saveSetupBtn: '💾 保存并验证',
+        inboxTitle: '📥 安装新 Mod 专区（<code>Install_New_Mods</code>）',
+        openInboxBtn: '📂 打开文件夹',
+        refreshInboxBtn: '🔄 重新检查',
+        installInboxBtn: '⚡ 安装并扫描依赖',
+        libDepsTitle: '🔍 全库 Dependency 扫描',
+        runLibDepsBtn: '⚡ 开始扫描',
+        libDepsPlaceholder: '搜索缺少的 Dependency 或来源 Mod…',
+        libDepsSummaryEmpty: '点击「⚡ 开始扫描」检查全库缺少或过旧的依赖。',
+        copyAllDepsBtn: '📋 复制全部清单',
+        scopeAll: '全部 Mod',
+        scopeScenes: '全部场景 (Scenes)',
+        scopeProfiles: '已保存人物 (Profiles)',
+        kindAll: '全部（缺少 + 旧版）',
+        kindMissing: '只看缺少',
+        kindOlder: '只看旧版',
+        settingsTitle: '⚙️ 系统与界面设置',
+        basicCfgTitle: '基本设置与 VaM 整合',
+        savePathBtn: '💾 保存路径',
+        integrateBtn: '🔌 整合 VaM 插件与书签',
+        refreshTagsBtn: '🏷️ 重新通用结构分类',
+        maintTitle: '🧹 旧版 .var 去重清理 & 坏档检测',
+        scanMaintBtn: '🔎 扫描旧版与坏档',
+        cleanOldBtn: '🗑 清理旧版（移至资源回收筒）',
+        cleanCorruptBtn: '🩺 清理坏档（移至资源回收筒）',
+        catMgrTitle: '类别常驻／归档管理',
+        mountAllProfilesBtn: '⚡ 一键挂载全部人物依赖并重新扫描',
+        profileReady: '已就绪',
+        profileNeeds: '未挂载依赖',
+        profileAll: '全部人物',
+        allOtherAssets: '所有其他资产',
+        sortNewest: '最新修改',
+        sortName: '名称 A–Z',
+        sortCreator: '作者 A–Z',
+        sortSize: '文件最大',
+        sortDeps: '待挂载依赖最多',
+        moveActive: '📤 移回常驻',
+        moveVault: '📥 归档至 Vault',
+        maintEmpty: '尚未扫描。',
+        bridgeWaiting: '等待连接',
+        scanWalking: '🔎 正在建立文件清单…',
+        scanInspecting: '🔎 正在分析 .var 文件与缩略图…',
+        scanSaving: '💾 正在写入资料库…',
+        scanDoneToast: '✅ 扫描完成！共索引 {n} 个资源包。',
+        scanErrToast: '❌ 扫描失败：',
+        setupSavedScanning: '已保存路径，正在后台扫描 Mod 库…',
+        onboardTitle: '🚀 首次初始化完成！请选择你的 Vault 整理方案',
+        onboardSummary: '目前 AddonPackages 有 {count} 个 .var（{gb} GB），尚未归档任何文件至 Vault。',
+        onboardNtfsWarn: '⚠️ 检测到此磁碟不是 NTFS 格式，Hardlink 按需挂载可能无法正常运作。',
+        obFullTitle: '📦 全量 Vault 模式（推荐）',
+        obFullDesc: '保留核心框架／插件／坏档常驻，其余场景、角色、服装、头发与资产全部移入 Vault 按需挂载，启动 VaM 最快且最节省内存。',
+        obFullBtn: '📦 全量归档至 Vault',
+        obFullHint: '请再点击一次确认将 {n} 个资源包移入 AddonPackages_Vault（可随时 Restore All 还原）。',
+        obFullEst: '预计归档：{n} 个（{gb} GB）· 保留常驻：{core} 个核心／插件',
+        obSceneTitle: '🎬 仅归档场景 (Scene Only)',
+        obSceneDesc: '只将 Scene 资源包移入 Vault，角色资产、服装、头发等继续保留在 AddonPackages。',
+        obSceneBtn: '🎬 只归档 Scene',
+        obSceneHint: '请再点击一次确认将 {n} 个 Scene 移入 AddonPackages_Vault。',
+        obSceneEst: '预计归档：{n} 个场景（{gb} GB）',
+        obIntegTitle: '🔌 整合 VaM 插件与书签',
+        obIntegDesc: '部署 VaMVaultBridge 插件并加入浏览器书签与白名单。整合後可直接使用顶部「🎮 启动 VaM」自动加载 Bridge 脚本，或手动於 VaM 内打开 Main Menu → Session Plugins → Add Plugin 选择 Custom\\Scripts\\VaMVaultBridge\\VaMVaultBridge.cs → Save As Default。',
+        obIntegBtn: '🔌 一键整合 VaM',
+        obIntegDoneBtn: '✅ 已完成整合',
+        obIntegStatusDone: '插件：已安装 ✓ · 书签：已加入 ✓',
+        obIntegStatusTodo: '插件：{p} · 书签：{b}',
+        obIntegOk: '已安装 ✓',
+        obIntegMissing: '未安装',
+        obBookmarkOk: '已加入 ✓',
+        obBookmarkMissing: '未加入',
+        obVaultedToast: '已将 {n} 个资源包（{gb} GB）归档至 Vault！',
+        obIntegToast: '已部署插件并更新 VaM 书签与白名单！',
+        tutorialBtn: '❓ 教学',
+        obStep1Badge: '步骤 1 / 2（必做）',
+        obStep1BadgeDone: '步骤 1 / 2（已完成 ✓）',
+        obStep2Badge: '步骤 2 / 2：选择 Vault 归档模式',
+        obStep2Lock: '🔒 请先完成步骤 1（整合 VaM 插件与书签）以解锁 Vault 归档及主界面。',
+        obIntegRequiredSummary: '检测到 VaM 插件或书签尚未整合。请先完成步骤 1，再继续使用主界面。',
+        tutorialTitle: '🎉 欢迎使用 VAM Assistant！快速上手教学',
+        tutorialIntro: '以下步骤将逐一高亮介绍每个按钮的用途。',
+        tutTitle1: '1. 在 VaM 中启用 Bridge 插件',
+        tutBody1: '打开 VaM → Main Menu → Session Plugins → Add Plugin，选择 <code>Custom\\Scripts\\VaMVaultBridge\\VaMVaultBridge.cs</code>，然後点击 <strong>Save As Default</strong>。成功後左上角 <code>桥接：</code> 状态会变为绿色。',
+        tutTitle2: '2. 在 VaM 内建浏览器或桌面窗口打开',
+        tutBody2: '你可以在 VaM 内建浏览器直接点击书签 <strong>VAM Assistant</strong>（<code>{url}</code>），或保留这个独立窗口并排操作。',
+        tutTitle3: '3. 按需加载并自动挂载依赖',
+        tutBody3: '对 Scene 点击 <strong>▶ 在 VaM 中游玩</strong>，或对角色／服装／头发／已保存人物点击 <strong>📌 挂载并重扫</strong>。',
+        tutTitle4: '4. 安装新 Mod 与扫描全库依赖',
+        tutBody4: '将新下载的 <code>.var</code> 放入 <code>Install_New_Mods</code>，再於顶部点击 <strong>📥 检查新 Mod</strong>。',
+        tutTitle5: '5. 使用完毕後一键卸载',
+        tutBody5: '结束後点击 <strong>🧹 全部卸载</strong>，所有原档安全存放在 <code>AddonPackages_Vault</code>。',
+        tutorialDoneBtn: '✅ 了解，开始使用！',
+        tourSkip: '略过导览',
+        tourPrev: '← 上一步',
+        tourNext: '下一步 →',
+        tourFinish: '✅ 完成导览',
+        tourStepFmt: '步骤 {i} / {n}',
+        tourWelcomeTitle: '🎉 欢迎使用 VAM Assistant！',
+        tourWelcomeBody: '接下来将逐一高亮并解说每个按钮的用途。<br/><br/><strong>重要提醒：</strong>若要让 VAMA 即时控制游戏，请使用顶部 <strong>🎮 启动 VaM</strong> 打开游戏（将自动加载 <code>VaMVaultBridge.cs</code>）；或手动在 VaM 中打开 <strong>Main Menu → Session Plugins → Add Plugin → Select File</strong> → 选择 <code>Custom\\Scripts\\VaMVaultBridge\\VaMVaultBridge.cs</code> → 点击 <strong>Save As Default</strong>（并确认 <code>User Preferences → Security → Enable Plugins</code> 已打开）。之後也可於 VaM 内建浏览器点击 <strong>VAM Assistant</strong> 书签（<code>{url}</code>）。',
+        tourLaunchTitle: '🎮 启动 VaM 与 Session Plugins',
+        tourLaunchBody: '动态扫描游戏目录内的 <code>.bat</code> 启动档（包含你自订的 VirtualDesktop 等脚本）与 <code>Custom\\PluginPresets\\*.vap</code>。使用此处启动 VaM 时可自动注入并启用 <code>VaMVaultBridge.cs</code>，亦可直接以类 VaM 控制项编辑 Session Preset 插件参数。',
+        tourStatsTitle: '📊 资源库状态列',
+        tourStatsBody: '即时显示目前 <strong>常驻</strong>（Core／Plugin）、<strong>已归档</strong>（Vault）、<strong>已挂载</strong>（0-byte Hardlink）资源包数量与容量，以及 <strong>桥接</strong>（VaM Bridge 插件）连接状态。',
+        tourInboxTitle: '📥 检查新 Mod（Install_New_Mods）',
+        tourInboxBody: '将新下载的 <code>.var</code> 放进 <code>Install_New_Mods</code> 文件夹後点击此处，可一键分类安装、自动将旧版移至资源回收筒，并即时检查缺少的依赖资源包。',
+        tourLibDepsTitle: '🔍 全库依赖扫描',
+        tourLibDepsBody: '针对全部 Mod、全部场景或已保存人物执行完整依赖扫描，直接对接官方 VaM Hub API 列出可下载或需更新的资源包链接。',
+        tourMaintTitle: '🧰 维护／管理',
+        tourMaintBody: '集中提供 <strong>旧版 .var 去重清理、坏档检测（移至资源回收筒）</strong>，以及 <strong>各类别常驻／归档一键切换</strong>。',
+        tourSettingsTitle: '⚙️ 系统与界面设置',
+        tourSettingsBody: '分为 <strong>功能设置</strong>（VaM 路径、搬移 Vault 与收件箱、关闭 VaM 时自动卸载、重新整合插件与书签）与 <strong>界面设置</strong>（主题颜色、界面大小、默认检视、语言与重看导览）。',
+        tourRescanTitle: '🔄 重新扫描 VaM',
+        tourRescanBody: '通过 Bridge 插件直接通知正在执行中的 VaM 重新扫描 <code>AddonPackages</code>，挂载新资源包或人物预设後可立即生效。',
+        tourUnmountTitle: '🧹 全部卸载（Offload All）',
+        tourUnmountBody: '安全移除 <code>_VaultMounted</code> 内所有 Hardlink 链接（需点击两次确认），让下次启动 VaM 保持极速且节省内存；<strong>Vault 内的原始文件绝不会被删除</strong>。',
+        tourCategoryTitle: '🗂️ 分类切换选单',
+        tourCategoryBody: '快速切换浏览 <strong>场景、角色、服装、头发、其他资产、已保存人物预设</strong> 与 <strong>我的最爱</strong>。',
+        tourSearchTitle: '🔎 搜索与筛选列',
+        tourSearchBody: '可即时搜索资源包名称、作者与 UID，并搭配右侧的作者下拉选单、排序方式与「只显示已挂载」快速找到所需内容。',
+        tourBatchTitle: '☑️ 批量分类修正',
+        tourBatchBody: '若发现自动扫描分类有误，点击此按钮即可进入批量模式，支持 <strong>多选勾选项目</strong> 或 <strong>依作者一次全部修改分类</strong>，修改後会自动锁定，日後重新扫描也不会被覆盖。',
+        tourCardTitle: '🃏 资源包卡片操作',
+        tourCardBody: '点击缩略图可打开 <strong>高解析度大图检视</strong>（支持 1:1 原始尺寸与多场景切换）；右下角 <strong>★</strong> 可加入最爱、<strong>ℹ️</strong> 可检视完整依赖清单（含 VaM Hub 下载链接）；下方按钮可直接在 VaM 游玩或挂载并重扫。',
+        tourGuideTitle: '❓ 教学与语言切换',
+        tourGuideBody: '之後任何时候想重看这份按钮导览，都可以点击 <strong>❓ 教学</strong> 重新打开；旁边的 <strong>EN / 繁中</strong> 按钮可即时切换界面语言。',
+        imgZoomIn: '🔍 原始尺寸',
+        imgZoomFit: '⊡ 符合窗口',
+        imgClickHint: '点击检视大图',
+        depsBtnHint: '检视依赖资源包',
+        depsLoading: '正在加载依赖清单…',
+        depsAllOk: '🎉 所有依赖资源包皆已具备！',
+        depsVaultUnmounted: 'Vault 待挂载（挂载／游玩时自动链接）',
+        depsVaultMounted: 'Vault 已挂载',
+        depsActiveList: '常驻 AddonPackages',
+        refreshAppBtn: '⟳ 刷新助手',
+        refreshAppToast: '已触发重新扫描并刷新资料！',
+        viewList: '☰ 列表',
+        viewSm: '▦ 小图示',
+        viewMd: '⊞ 中图示',
+        viewLg: '⬜ 大图示',
+        uiCfgTitle: '🎨 外观与界面设置',
+        themeCfgLabel: '主题颜色：',
+        themeDark: '🌙 深色模式',
+        themeLight: '☀️ 浅色模式',
+        themeSystem: '🖥 跟随 Windows',
+        scaleCfgLabel: '界面大小：',
+        scaleSm: '小（90%）',
+        scaleMd: '标准（100%）',
+        scaleLg: '大（112%）',
+        scaleXl: '特大（125%）',
+        dirCfgTitle: '📁 搬移 Vault 与新 Mod 收件箱文件夹',
+        obPrefsTitle: '📁 保存位置与卸载设置（默认为游戏文件夹）',
+        vaultDirLabel: 'Vault 文件夹：',
+        inboxDirLabel: '新 Mod 收件箱：',
+        vaultDirHint: '⚠️ Vault 必须与 VaM 位於同一 NTFS 驱动器，才能使用 0-byte Hardlink 按需挂载。',
+        relocateBtn: '📦 套用并搬移文件夹',
+        resetDirsBtn: '↩ 恢复默认游戏目录',
+        relocateConfirmHint: '请再点击一次确认套用并搬移 Vault／新 Mod 收件箱（若已挂载将自动卸载）。',
+        relocateWorking: '正在搬移文件夹与更新设置…',
+        relocateDoneToast: '已完成！搬移 Vault {v} 个文件、收件箱 {i} 个文件。',
+        pickInboxBtn: '📦 选择 .var 并搬移',
+        pickInboxDoneToast: '已搬移 {n} 个 .var 文件至收件箱！',
+        pickInboxNoneToast: '未搬移任何新的 .var 文件。',
+        tabFeatures: '⚙️ 功能设置',
+        tabUI: '🎨 界面设置',
+        viewCfgLabel: '默认检视：',
+        langCfgLabel: '界面语言：',
+        uiHelpTitle: '❓ 导览与提示',
+        replayTourBtn: '❓ 重新观看按钮导览',
+        dlToInbox: '📥 下载至 Inbox',
+        dlInInbox: '✅ 已在 Inbox',
+        dlDownloading: '⏳ 下载中…',
+        dlDoneInbox: '✅ 已存入 Inbox',
+        dlAllHubBtn: '⬇️ 一键下载全部 Hub 依赖至 Inbox ({n})',
+        dlAllStarting: '已开始后台下载 {n} 个 Hub 依赖至 Install_New_Mods…',
+        dlProgressFmt: '⬇️ 正在下载 Hub 依赖 ({done}/{total})：{file}',
+        dlDoneSummaryFmt: '✅ 下载完成：新增 {ok} · 已存在跳过 {skip} · 失败 {fail}（已存入 Install_New_Mods）',
+        dlCancelledSummaryFmt: '⏹ 已取消下载：已完成 {ok} · 跳过 {skip} · 失败 {fail}',
+        dlCancelBtn: '⏹ 取消',
+        dlSingleDoneToast: '已下载 {file} 至 Install_New_Mods！',
+        dlSingleSkipToast: '{file} 已存在於 Install_New_Mods。',
+        hubConsentTitle: '🔞 VaM Hub 使用条款与年龄确认',
+        hubConsentBody: '从 VaM Hub 一键下载依赖资源包至 Install_New_Mods 前，需先确认您已年满 18 岁并同意 <a href="https://hub.virtamate.com/help/terms/" target="_blank" rel="noopener">VaM Hub 使用条款</a>。同意後将记录於本机设置，之後无需重复确认。',
+        hubConsentAgree: '✅ 我已年满 18 岁并同意下载',
+        hubConsentCancel: '取消',
+        updateCfgTitle: '🔄 应用程序更新与版本信息',
+        checkUpdateBtn: '🔄 检查更新',
+        checkingUpdate: '⏳ 正在检查更新…',
+        viewChangelogBtn: '📜 查看更新日志',
+        updateCurrentVer: '目前版本：{ver}',
+        updateUpToDate: '✅ 已是最新版本（{ver}）',
+        updateAvailableFmt: '🚀 发现新版本 {latest}（目前 {cur}）！',
+        updateDownloadBtn: '⬇️ 下载新版',
+        updateReleasePageBtn: '🔗 查看 Release',
+        updateErrFmt: '⚠️ 检查更新失败：{err}',
+        changelogTitleFmt: '🎉 更新日志（{ver}）',
+        changelogUpdatedBanner: '✨ 欢迎使用 {ver}！以下是本次更新内容：',
+        changelogOkBtn: '✅ 知道了',
+        changelogCheckNowBtn: '🔄 立即检查更新',
+        changelogNewBadge: '最新',
+        launchBtn: '🎮 启动 VaM',
+        launchPanelTitle: '🎮 启动 VaM 与 Session Plugins',
+        launchBoxTitle: '🚀 选择启动档（.bat）并启动游戏',
+        launchBatLabel: '启动档：',
+        launchRefreshBtn: '🔄 重新扫描',
+        launchShowBench: '显示 Benchmark',
+        launchPresetLabel: '启动套用 Preset：',
+        launchAutoInject: '启动时自动加载 VaMVaultBridge.cs',
+        launchNowBtn: '▶ 启动 VaM',
+        launchRunning: 'VaM 运行中',
+        launchStopped: 'VaM 未启动',
+        launchPluginsDisabledWarn: '⚠️ 检测到 VaM 的 prefs.json 中 enablePlugins 为关闭状态。请在 VaM 内打开 User Preferences → Security → Enable Plugins，否则 VaMVaultBridge.cs 将不会执行。',
+        launchStartedToast: '已启动 VaM（{bat}）· Bridge：{bridge}',
+        launchAlreadyRunning: 'VaM.exe 已在运行中。',
+        presetEditorTitle: '🧩 Session Plugin Preset 与设置编辑器',
+        presetOpenDataBtn: '📂 打开 PluginData',
+        presetSaveBtn: '💾 保存 Preset',
+        presetNewBtn: '➕ 新增 Preset',
+        presetSetDefaultBtn: '⭐ 设为默认',
+        presetDeleteBtn: '🗑 删除',
+        presetCreateOk: '✅ 建立',
+        presetCancel: '取消',
+        presetSearchPlaceholder: '搜索已安装插件（.cs / .cslist）…',
+        presetAddPluginBtn: '➕ 加入插件',
+        presetQuickBridgeBtn: '🔌 加入 Bridge',
+        presetNotExistHint: '尚未建立 {name}（保存或通过 VAMA 启动 VaM 时将自动建立）。',
+        presetEmptyHint: '此 Preset 目前没有任何 Session Plugin。请从上方选择插件加入。',
+        presetMetaFmt: '目前文件：{name} · 插件数量：{n} · 自动备份於 VaMVaultManager\\backups',
+        presetSavedToast: '已保存 {name}（共 {n} 个插件）！',
+        presetSetDefaultToast: '已保存并设为 VaM 启动默认 Plugins_UserDefaults.vap！',
+        presetDeleteConfirm: '请再点击一次确认将 {name} 移至资源回收筒。',
+        presetDeletedToast: '已将 {name} 移至资源回收筒。',
+        presetSettingsBtn: '⚙️ 设置',
+        presetLabelField: '插件标签 (pluginLabel)：',
+        presetInActive: 'Active ✓',
+        presetNotInActive: '不在 Active ⚠️',
+        presetNoStorables: '此插件尚未在 VaM 中保存过参数。进入 VaM 保存一次後即可显示所有参数。',
+        presetExtraParamsFmt: '从 .cs 扫描到的其他可用参数（{n}）',
+        presetResetBtn: '↺ 重设',
+        presetAddCustomParamBtn: '➕ 加入自订参数',
+        presetAddCustomKeyPh: '参数名称',
+        presetAddCustomValPh: '值',
+        presetInvalidJsonToast: 'JSON 格式错误，请修正後再保存。',
+        presetBridgeAddedToast: '已加入 VaMVaultBridge.cs！',
+        presetBridgeExistsToast: '此 Preset 已包含 VaMVaultBridge.cs（已确保启用）。',
+        exitBtn: '⏻ 结束',
+        exitModalTitle: '⏻ 关闭 VAM Assistant',
+        exitModalBody: '关闭窗口时，是否同时停止后台服务器（VAM Assistant Server）？',
+        exitRemember: '记住我的选择（之後可於设置修改）',
+        exitKeepTray: '保留在系统托盘',
+        exitStopServer: '⏻ 关闭并停止服务器',
+        exitCancel: '取消',
+        closeActionCfgLabel: '关闭窗口时：',
+        closeActionAsk: '每次询问',
+        closeActionTray: '保留后台服务器（系统托盘）',
+        closeActionQuit: '关闭并停止服务器',
+        navPosCfgLabel: '选单位置：',
+        navPosTop: '⬆ 上方',
+        navPosBottom: '⬇ 下方',
+        navPosLeft: '⬅ 左侧',
+        navPosRight: '➡ 右侧',
+        backToLibraryBtn: '← 返回资源库',
+        playRedirectToast: '检测到 VaM 尚未启动，已为你切换至「启动 VaM」页面。',
+        launchFromPlayNoticeFmt: '🎮 检测到 VaM 尚未启动（准备游玩：{uid}）。请先在下方选择启动档启动游戏，启动後再回到资源库点击「▶ 游玩」即可自动加载场景！',
+        statsToggleShow: '📊 状态 ▾',
+        statsToggleHide: '📊 状态 ▸',
+        btnOffloadPkg: '⏏ 卸载',
+        offloadPkgTitle: '⏏ 卸载资源包与依赖',
+        offloadPkgDesc: '将移除 _VaultMounted 内此资源包及其 Vault 依赖的 0-byte Hardlink；AddonPackages_Vault 内的原始文件绝不会被删除。',
+        offloadPkgWarn: '⚠️ 警告：如果 VaM 目前正在运行并使用此场景或任何共用依赖，立即卸载可能会导致执行中的场景贴图遗失、模型异常甚至闪退！建议先关闭 VaM 或确认已切换离该场景。',
+        offloadPkgConfirmBtn: '⏏ 确认卸载（含依赖）',
+        offloadPkgDoneToast: '已卸载 {n} 个资源包链接（含依赖）！',
+        sidebarCollapseHint: '摺叠／展开选单',
+        unmountAllWarnHint: '⚠️ 若 VaM 正在运行可能会影响执行中的场景！请再点击一次确认卸载所有 _VaultMounted 链接。',
+        selfUpdateBtn: '⚡ 一键下载并更新',
+        selfUpdateDownloadingFmt: '⏳ 正在下载更新 {ver}… {pct}%（{done} / {total} MB）',
+        selfUpdateDownloadingNoTotalFmt: '⏳ 正在下载更新 {ver}…（{done} MB）',
+        selfUpdateVerifying: '🔍 正在验证更新文件…',
+        selfUpdateApplying: '🚀 正在自动替换并重新启动 VAM Assistant…',
+        selfUpdateErrFmt: '⚠️ 自动更新失败：{err}',
+        proxyCfgLabel: '网络代理（选填）：',
+        proxySaveBtn: '💾 保存代理',
+        proxyHint: '留空则自动跟随 Windows 系统代理。若无法连接 VaM Hub 或 GitHub，可填入本机 HTTP 代理（如 http://127.0.0.1:7890）。',
+        proxySavedToast: '已保存网络代理设置。',
+        inboxSkippedTitle: '⚠️ 已跳过 {n} 个（未安装原因）：',
+        inboxErrorsTitle: '❌ 安装失败 {n} 个：',
+        inboxInstallToastFmt: '安装完成：已安装 {ok} · 跳过 {skip} · 失败 {fail}',
+        libDepsScanningFmt: '🔍 正在扫描依赖关系 ({done} / {total})… {pct}%',
+        libDepsHubLookupFmt: '🌐 正在查询 VaM Hub API ({done} / {total})… {pct}%',
+        libDepsScanDoneToast: '扫描完成！缺少：{missing} · VaM Hub 可下载：{hub}'
       },
       en: {
         inboxBtn: '📥 Install New Mods',
@@ -2835,7 +3242,17 @@
         selfUpdateDownloadingNoTotalFmt: '⏳ Downloading update {ver}… ({done} MB)',
         selfUpdateVerifying: '🔍 Verifying update executable…',
         selfUpdateApplying: '🚀 Installing update & restarting VAM Assistant…',
-        selfUpdateErrFmt: '⚠️ Auto-update failed: {err}'
+        selfUpdateErrFmt: '⚠️ Auto-update failed: {err}',
+        proxyCfgLabel: 'HTTP Proxy (optional):',
+        proxySaveBtn: '💾 Save Proxy',
+        proxyHint: 'Leave empty to follow the Windows system proxy. Useful if VaM Hub or GitHub requires a local HTTP proxy (e.g. http://127.0.0.1:7890).',
+        proxySavedToast: 'Saved HTTP proxy setting.',
+        inboxSkippedTitle: '⚠️ Skipped {n} file(s):',
+        inboxErrorsTitle: '❌ Failed to install {n} file(s):',
+        inboxInstallToastFmt: 'Install finished: {ok} installed · {skip} skipped · {fail} failed',
+        libDepsScanningFmt: '🔍 Scanning dependencies ({done} / {total})… {pct}%',
+        libDepsHubLookupFmt: '🌐 Querying VaM Hub API ({done} / {total})… {pct}%',
+        libDepsScanDoneToast: 'Scan done! Missing: {missing} · On Hub: {hub}'
       }
     };
 
@@ -2878,7 +3295,7 @@
       defaultInboxDir: '',
       vamhubConsent: false,
       lastConfig: null,
-      appVersion: 'v1.2.3',
+      appVersion: 'v1.2.4',
       selfUpdateActive: false,
       selfUpdateTimer: null,
       lastSeenVersion: '',
@@ -3098,11 +3515,14 @@
       setSidebarBtnLabel('btnRescanVam', t('rescanBtn'));
       setSidebarBtnLabel('btnRefreshApp', t('refreshAppBtn'));
       setSidebarBtnLabel('btnUnmountAll', t('unmountBtn'));
+      document.documentElement.lang = state.lang === 'en' ? 'en' : (state.lang === 'zh-CN' ? 'zh-Hans' : 'zh-Hant');
       const langBtn = document.getElementById('btnLangToggle');
       if (langBtn) {
         const zhOpt = langBtn.querySelector('.lang-opt[data-lang="zh"]');
+        const cnOpt = langBtn.querySelector('.lang-opt[data-lang="zh-CN"]');
         const enOpt = langBtn.querySelector('.lang-opt[data-lang="en"]');
         if (zhOpt) zhOpt.classList.toggle('active', state.lang === 'zh');
+        if (cnOpt) cnOpt.classList.toggle('active', state.lang === 'zh-CN');
         if (enOpt) enOpt.classList.toggle('active', state.lang === 'en');
       }
       const sbBtn = document.getElementById('btnToggleSidebar');
@@ -3125,6 +3545,12 @@
       document.getElementById('btnSettingsTabUI').textContent = t('tabUI');
       document.getElementById('lblViewCfg').textContent = t('viewCfgLabel');
       document.getElementById('lblLangCfg').textContent = t('langCfgLabel');
+      const pLbl = document.getElementById('lblProxyCfg');
+      if (pLbl) pLbl.textContent = t('proxyCfgLabel');
+      const pBtn = document.getElementById('btnSaveProxy');
+      if (pBtn) pBtn.textContent = t('proxySaveBtn');
+      const pHint = document.getElementById('txtProxyHint');
+      if (pHint) pHint.textContent = t('proxyHint');
       document.getElementById('txtUiHelpTitle').textContent = t('uiHelpTitle');
       document.getElementById('btnCfgStartTour').textContent = t('replayTourBtn');
       const cfgVmSel = document.getElementById('cfgViewModeSelect');
@@ -3477,7 +3903,7 @@
       for (let i = 1; i <= maxOpts; i++) {
         const o = document.createElement('option');
         o.value = String(i);
-        o.textContent = (state.lang === 'en' ? 'Page ' : '第 ') + i + (state.lang === 'en' ? '' : ' 頁');
+        o.textContent = state.lang === 'en' ? ('Page ' + i) : (state.lang === 'zh-CN' ? ('第 ' + i + ' 页') : ('第 ' + i + ' 頁'));
         sel.appendChild(o);
       }
       sel.value = String(Math.min(curPage, maxOpts));
@@ -3954,6 +4380,8 @@
       document.getElementById('cfgLangSelect').value = state.lang;
       document.getElementById('cfgVaultDir').value = c.vault_dir || c.default_vault_dir || '';
       document.getElementById('cfgInboxDir').value = c.inbox_dir || c.default_inbox_dir || '';
+      const pInp = document.getElementById('cfgProxyUrl');
+      if (pInp) pInp.value = c.proxy_url || '';
       document.getElementById('obVaultDir').value = c.vault_dir || c.default_vault_dir || '';
       document.getElementById('obInboxDir').value = c.inbox_dir || c.default_inbox_dir || '';
       document.getElementById('obAutoOffload').checked = !!c.auto_offload_on_vam_exit;
@@ -4385,9 +4813,32 @@
       lastMissingDepNames = [];
       for (let i = 0; i < (rep.missing_deps || []).length; i++) lastMissingDepNames.push(rep.missing_deps[i].dep);
       for (let i = 0; i < (rep.older_deps || []).length; i++) lastMissingDepNames.push(rep.older_deps[i].dep);
-      let html = '<div><strong>' + escapeHtml(t('lastInstallLabel')) + '</strong> (' + escapeHtml(rep.timestamp || '') + '): ' + escapeHtml(t('installedCountLabel')) + ' <strong>' + (rep.installed_count || 0) + '</strong></div>';
       const miss = rep.missing_deps || [];
       const old = rep.older_deps || [];
+      const skipped = rep.skipped || [];
+      const errs = rep.errors || [];
+      let metaExtra = '';
+      if (skipped.length > 0) metaExtra += ' · <span style="color:var(--warn);">Skipped: <strong>' + skipped.length + '</strong></span>';
+      if (errs.length > 0) metaExtra += ' · <span style="color:#fca5a5;">Failed: <strong>' + errs.length + '</strong></span>';
+      let html = '<div><strong>' + escapeHtml(t('lastInstallLabel')) + '</strong> (' + escapeHtml(rep.timestamp || '') + '): ' + escapeHtml(t('installedCountLabel')) + ' <strong>' + (rep.installed_count || 0) + '</strong>' + metaExtra + '</div>';
+      if (errs.length > 0) {
+        html += '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;border:1px solid rgba(239,68,68,0.5);background:rgba(239,68,68,0.12);color:#fca5a5;font-size:12.5px;">' +
+          '<strong>' + escapeHtml(t('inboxErrorsTitle').replace('{n}', String(errs.length))) + '</strong>' +
+          '<ul class="dep-list" style="margin-top:4px;">';
+        for (let i = 0; i < errs.length; i++) {
+          html += '<li style="color:#fecaca;border-color:rgba(239,68,68,0.25);">' + escapeHtml(errs[i]) + '</li>';
+        }
+        html += '</ul></div>';
+      }
+      if (skipped.length > 0) {
+        html += '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;border:1px solid rgba(245,158,11,0.5);background:rgba(245,158,11,0.12);color:#fde68a;font-size:12.5px;">' +
+          '<strong>' + escapeHtml(t('inboxSkippedTitle').replace('{n}', String(skipped.length))) + '</strong>' +
+          '<ul class="dep-list" style="margin-top:4px;">';
+        for (let i = 0; i < skipped.length; i++) {
+          html += '<li style="color:#fef3c7;border-color:rgba(245,158,11,0.25);">' + escapeHtml(skipped[i]) + '</li>';
+        }
+        html += '</ul></div>';
+      }
       lastInboxDownloadable = collectDownloadableHubDeps(miss, old);
       if (lastInboxDownloadable.length > 0) {
         const totMb = sumDownloadableMb(lastInboxDownloadable);
@@ -4396,7 +4847,9 @@
           escapeHtml(t('dlAllHubBtn').replace('{n}', String(lastInboxDownloadable.length)) + szTxt) + '</button></div>';
       }
       if (!miss.length && !old.length) {
-        html += '<div style="margin-top:6px;color:var(--ok);font-weight:600;">' + escapeHtml(t('depsSatisfied')) + '</div>';
+        if ((rep.installed_count || 0) > 0 || (!skipped.length && !errs.length)) {
+          html += '<div style="margin-top:6px;color:var(--ok);font-weight:600;">' + escapeHtml(t('depsSatisfied')) + '</div>';
+        }
       } else {
         html += '<ul class="dep-list">';
         for (let i = 0; i < miss.length; i++) html += '<li><div><strong>' + escapeHtml(miss[i].dep) + '</strong></div>' + buildDepLinksHtml(miss[i], false) + '</li>';
@@ -4490,7 +4943,11 @@
     });
 
     async function switchLanguage(nextLang) {
-      state.lang = nextLang === 'en' ? 'en' : 'zh';
+      if (nextLang === 'en' || nextLang === 'zh-CN' || nextLang === 'zh') {
+        state.lang = nextLang;
+      } else {
+        state.lang = 'zh';
+      }
       applyLanguage();
       if (state.lastStats && state.lastStats.is_configured !== false) {
         const jobs = [loadContent()];
@@ -4509,15 +4966,36 @@
       try { await api('/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang: state.lang }) }); } catch (e) {}
     }
 
+    function _nextLangCycle(cur) {
+      if (cur === 'zh') return 'zh-CN';
+      if (cur === 'zh-CN') return 'en';
+      return 'zh';
+    }
+
     document.getElementById('btnLangToggle').addEventListener('click', (e) => {
       const opt = e.target && e.target.closest ? e.target.closest('.lang-opt') : null;
       if (opt && opt.getAttribute('data-lang')) {
         const picked = opt.getAttribute('data-lang');
         if (picked !== state.lang) switchLanguage(picked);
-        else switchLanguage(state.lang === 'zh' ? 'en' : 'zh');
+        else switchLanguage(_nextLangCycle(state.lang));
         return;
       }
-      switchLanguage(state.lang === 'zh' ? 'en' : 'zh');
+      switchLanguage(_nextLangCycle(state.lang));
+    });
+
+    document.getElementById('btnSaveProxy').addEventListener('click', async () => {
+      const val = (document.getElementById('cfgProxyUrl').value || '').trim();
+      try {
+        const r = await api('/api/setup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ proxy_url: val })
+        });
+        if (r && r.config && typeof r.config.proxy_url === 'string') {
+          document.getElementById('cfgProxyUrl').value = r.config.proxy_url;
+        }
+        toast(t('proxySavedToast'));
+      } catch (e) { toast('Failed: ' + e.message, 5000); }
     });
 
     let pendingOffloadUid = '';
@@ -5822,25 +6300,98 @@
       try {
         const rep = await api('/api/install_inbox', { method: 'POST' });
         renderInboxReport(rep);
-        toast('Installed ' + rep.installed_count + ' mod(s).');
+        const toastMsg = t('inboxInstallToastFmt')
+          .replace('{ok}', String(rep.installed_count || 0))
+          .replace('{skip}', String((rep.skipped || []).length))
+          .replace('{fail}', String((rep.errors || []).length));
+        toast(toastMsg, 5500);
         await Promise.all([loadInbox(), loadStats(), loadCreators(), loadContent()]);
       } catch (e) { toast('Failed: ' + e.message); }
       finally { btn.disabled = false; }
     });
 
+    let libDepsPollTimer = null;
+
+    function renderLibDepsProgress(p) {
+      const box = document.getElementById('libDepsProgressBox');
+      if (!box) return;
+      if (!p || !p.running) {
+        box.style.display = 'none';
+        return;
+      }
+      box.style.display = 'block';
+      const done = p.done || 0;
+      const tot = p.total || 0;
+      const pct = tot > 0 ? Math.min(100, Math.round((done / tot) * 100)) : 0;
+      const tpl = p.phase === 'hub_lookup' ? t('libDepsHubLookupFmt') : t('libDepsScanningFmt');
+      const label = tpl
+        .replace('{done}', String(done))
+        .replace('{total}', String(tot))
+        .replace('{pct}', String(pct));
+      box.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:600;">' +
+          '<span>' + escapeHtml(label) + '</span>' +
+        '</div>' +
+        '<div style="margin-top:8px;height:8px;background:rgba(148,163,184,0.2);border-radius:5px;overflow:hidden;">' +
+          '<div style="height:100%;width:' + pct + '%;background:linear-gradient(90deg,#4f8cff,#31c48d);transition:width 0.2s;"></div>' +
+        '</div>';
+    }
+
+    function pollLibDepsProgress() {
+      if (libDepsPollTimer) return;
+      const btn = document.getElementById('btnRunLibDeps');
+      const tick = async () => {
+        try {
+          const p = await api('/api/lib_deps_progress');
+          renderLibDepsProgress(p);
+          if (p && p.running) {
+            if (btn) btn.disabled = true;
+            libDepsPollTimer = setTimeout(tick, 350);
+          } else {
+            libDepsPollTimer = null;
+            if (btn) btn.disabled = false;
+            if (p && p.phase === 'done') {
+              libDepsState.page = 1;
+              await loadLibraryDeps();
+              toast(t('libDepsScanDoneToast')
+                .replace('{missing}', String(p.missing_unique_count || 0))
+                .replace('{hub}', String(p.on_hub_count || 0)), 5000);
+            } else if (p && p.phase === 'error') {
+              toast('Failed: ' + (p.error || 'error'), 5000);
+            }
+          }
+        } catch (e) {
+          libDepsPollTimer = null;
+          if (btn) btn.disabled = false;
+        }
+      };
+      tick();
+    }
+
     document.getElementById('btnLibDepsPanel').addEventListener('click', () => {
       if (state.inLaunchView) closeLaunchPage();
-      const p = document.getElementById('libDepsPanel'); p.classList.toggle('visible'); if (p.classList.contains('visible')) loadLibraryDeps();
+      const p = document.getElementById('libDepsPanel');
+      p.classList.toggle('visible');
+      if (p.classList.contains('visible')) {
+        loadLibraryDeps();
+        api('/api/lib_deps_progress').then(pr => { if (pr && pr.running) pollLibDepsProgress(); }).catch(() => {});
+      }
     });
     document.getElementById('btnCloseLibDepsPanel').addEventListener('click', () => document.getElementById('libDepsPanel').classList.remove('visible'));
     document.getElementById('btnRunLibDeps').addEventListener('click', async (ev) => {
       const btn = ev.currentTarget; btn.disabled = true;
       try {
-        const r = await api('/api/scan_library_deps', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scope: document.getElementById('libDepsScope').value }) });
-        libDepsState.page = 1; await loadLibraryDeps();
-        toast('Scan done! Missing: ' + r.missing_unique_count + ' · On Hub: ' + (r.on_hub_count != null ? r.on_hub_count : 0));
-      } catch (e) { toast('Failed: ' + e.message); }
-      finally { btn.disabled = false; }
+        await api('/api/scan_library_deps', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scope: document.getElementById('libDepsScope').value, async: true })
+        });
+        renderLibDepsProgress({ running: true, phase: 'scanning', done: 0, total: 0 });
+        pollLibDepsProgress();
+      } catch (e) {
+        btn.disabled = false;
+        toast('Failed: ' + e.message);
+      }
     });
     document.getElementById('libDepsSearch').addEventListener('input', (e) => { clearTimeout(libDepsTimer); libDepsTimer = setTimeout(() => { libDepsState.q = e.target.value.trim(); libDepsState.page = 1; loadLibraryDeps(); }, 220); });
     document.getElementById('libDepsKind').addEventListener('change', (e) => { libDepsState.kind = e.target.value; libDepsState.page = 1; loadLibraryDeps(); });
@@ -6437,7 +6988,7 @@
     function renderChangelogModal(isPostUpdate) {
       document.getElementById('changelogModalTitle').textContent = t('changelogTitleFmt').replace('{ver}', state.appVersion);
       const body = document.getElementById('changelogModalBody');
-      const langKey = state.lang === 'en' ? 'en' : 'zh';
+      const langKey = state.lang === 'en' ? 'en' : (state.lang === 'zh-CN' ? 'zh-CN' : 'zh');
       let html = '';
       if (isPostUpdate) {
         html += '<div style="margin-bottom:10px;padding:8px 10px;border-radius:8px;background:rgba(49,196,141,0.14);border:1px solid rgba(49,196,141,0.4);color:var(--ok);font-weight:600;">' +

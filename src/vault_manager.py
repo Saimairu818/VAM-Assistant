@@ -13,6 +13,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 import zipfile
 from collections import deque
@@ -31,15 +32,40 @@ else:
 CONFIG_DEFAULT_PATH = os.path.join(BUNDLE_DIR, "config.json")
 CONFIG_LOCAL_PATH = os.path.join(APP_DIR, "config.local.json")
 
-APP_VERSION = "v1.2.3"
+APP_VERSION = "v1.2.4"
 GITHUB_REPO = "Saimairu818/VAM-Assistant"
 GITHUB_RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases"
 CHANGELOG: list[dict[str, Any]] = [
+    {
+        "version": "v1.2.4",
+        "date": "2026-12-24",
+        "zh": [
+            "新增完整簡體中文（zh-CN）支援（繁｜簡｜EN 三段切換、更新日誌、關閉確認視窗與 README.zh-CN.md）",
+            "強化中國大陸用戶相容性：新增可選 HTTP 代理設定、本機健康檢查自動繞過代理、簡中切換必應搜尋與微軟雅黑字體",
+            "修正 VaM Hub 官方 CDN77（*.rsc.cdn77.org）依賴下載被擋問題，並優化 403／網頁錯誤提示",
+            "全庫依賴掃描新增即時進度條；新 Mod 安裝報告明確列出跳過與失敗原因",
+        ],
+        "zh-CN": [
+            "新增完整简体中文（zh-CN）支持（繁｜简｜EN 三段切换、更新日志、关闭确认窗口与 README.zh-CN.md）",
+            "增强中国大陆用户兼容性：新增可选 HTTP 代理设置、本地健康检查自动绕过代理、简中切换必应搜索与微软雅黑字体",
+            "修复 VaM Hub 官方 CDN77（*.rsc.cdn77.org）依赖下载被拦截问题，并优化 403／网页错误提示",
+            "全库依赖扫描新增实时进度条；新 Mod 安装报告明确列出跳过与失败原因",
+        ],
+        "en": [
+            "Added full Simplified Chinese (zh-CN) localization (3-way toggle, changelog, close dialog, and README.zh-CN.md)",
+            "Improved Mainland China compatibility: optional HTTP proxy setting, localhost health check proxy bypass, Bing China fallback in zh-CN, and Microsoft YaHei font",
+            "Fixed VaM Hub official CDN77 (*.rsc.cdn77.org) dependency downloads being blocked and clarified 403/HTML download errors",
+            "Added live progress bar for Library Dependency Scans and clear skipped/error reasons in Install New Mods reports",
+        ],
+    },
     {
         "version": "v1.2.3",
         "date": "2026-12-24",
         "zh": [
             "修正一鍵自動更新在 Windows 上因程序旗標衝突導致未執行替換與自動重啟的問題，並強化特殊字元路徑相容性與診斷日誌",
+        ],
+        "zh-CN": [
+            "修复一键自动更新在 Windows 上因进程标志冲突导致未执行替换与自动重启的问题，并增强特殊字符路径兼容性与诊断日志",
         ],
         "en": [
             "Fixed Windows self-updater PowerShell launch flag conflict that prevented EXE replacement and auto-restart, plus hardened -LiteralPath handling and diagnostics log",
@@ -50,6 +76,9 @@ CHANGELOG: list[dict[str, Any]] = [
         "date": "2026-12-24",
         "zh": [
             "修正未啟動 VaM 時，在場景或角色卡片點擊「遊玩」只跳出錯誤而未自動切換至「啟動 VaM」頁面的問題",
+        ],
+        "zh-CN": [
+            "修复未启动 VaM 时，在场景或角色卡片点击「游玩」只弹出错误而未自动跳转至「启动 VaM」页面的问题",
         ],
         "en": [
             "Fixed clicking Play on a scene or character card when VaM is not running so it redirects directly to the Launch VaM page instead of only showing an error",
@@ -63,6 +92,12 @@ CHANGELOG: list[dict[str, Any]] = [
             "全新左側可摺疊選單（含品牌標題、狀態列與外部浮動收合按鈕）與獨立全頁「🎮 啟動 VaM」介面",
             "修正啟動遊戲套用 Preset 路徑（Plugins_UserDefaults.vap），新增類 VaM 遊戲內 Keybindings 快捷鍵與滑桿微調編輯器",
             "新增單一套件「⏏ 卸載」功能（含執行中警告提示）與深色主題關閉確認視窗（支援取消重開、保留系統匣或停止伺服器）",
+        ],
+        "zh-CN": [
+            "新增一键自动更新功能（下载新版 EXE、验证后自动替换并重新启动）",
+            "全新左侧可折叠菜单（含品牌标题、状态栏与外部浮动收起按钮）与独立全页「🎮 启动 VaM」界面",
+            "修复启动游戏套用 Preset 路径（Plugins_UserDefaults.vap），新增类 VaM 游戏内 Keybindings 快捷键与滑块微调编辑器",
+            "新增单个资源包「⏏ 卸载」功能（含运行中警告提示）与深色主题关闭确认窗口（支持取消重开、保留系统托盘或停止服务器）",
         ],
         "en": [
             "Added one-click in-app self-updater (downloads, verifies, swaps the EXE, and restarts automatically)",
@@ -80,6 +115,12 @@ CHANGELOG: list[dict[str, Any]] = [
             "內建靜態 .cs / .cslist 參數解析：以類 VaM 遊戲內控制項（開關、滑桿、HSV 調色盤、下拉選單）視覺化編輯插件設定",
             "強化首次設定與互動導覽（13 步），清楚提示在遊戲內 Session Plugins 加入 VaMVaultBridge.cs 或直接透過 VAMA 啟動自動載入",
         ],
+        "zh-CN": [
+            "新增「🎮 启动 VaM」面板：动态扫描游戏目录内的 .bat 启动文件（含自定义启动脚本），一键启动 VaM 并自动加载 VaMVaultBridge.cs",
+            "新增「Session Preset 与插件设置编辑器」：动态扫描 Custom\\PluginPresets\\*.vap，支持添加／排序／停用插件、自动备份与重编 plugin#N 索引",
+            "内置静态 .cs / .cslist 参数解析：以类 VaM 游戏内控件（开关、滑块、HSV 调色盘、下拉菜单）可视化编辑插件设置",
+            "增强首次设置与互动导览（13 步），清晰提示在游戏内 Session Plugins 添加 VaMVaultBridge.cs 或直接通过 VAMA 启动自动加载",
+        ],
         "en": [
             "Added Launch VaM panel: dynamically scans root .bat launchers (including custom scripts) and auto-injects VaMVaultBridge.cs on launch",
             "Added Session Plugin Preset editor: dynamically scans Custom\\PluginPresets\\*.vap with add/reorder/toggle, automatic backups, and safe plugin#N re-indexing",
@@ -94,6 +135,10 @@ CHANGELOG: list[dict[str, Any]] = [
             "新增內建檢查更新功能（開啟應用程式時自動檢查 GitHub Releases 新版本，亦可於設定中手動檢查）",
             "版本更新後首次開啟將自動彈出更新日誌（Changelog）",
         ],
+        "zh-CN": [
+            "新增内置检查更新功能（打开应用时自动检查 GitHub Releases 新版本，也可在设置中手动检查）",
+            "版本更新后首次打开将自动弹出更新日志（Changelog）",
+        ],
         "en": [
             "Added built-in Check for Updates (auto-checks GitHub Releases on launch, plus manual check in Settings)",
             "Automatically shows the What's New changelog popup on first launch after updating",
@@ -107,6 +152,11 @@ CHANGELOG: list[dict[str, Any]] = [
             "修正切換語言時動態卡片與已開啟面板未即時更新的問題",
             "新增作者署名（Saimairu）與 Windows EXE 版本資訊",
         ],
+        "zh-CN": [
+            "新增 VaM Hub 依赖一键下载至 Install_New_Mods（支持单项与批量进度条、取消与 18+ 条款确认）",
+            "修复切换语言时动态卡片与已打开面板未即时更新的问题",
+            "新增作者署名（Saimairu）与 Windows EXE 版本信息",
+        ],
         "en": [
             "Added one-click VaM Hub dependency download into Install_New_Mods (single & batch with live progress, cancel, and 18+ consent)",
             "Fixed live language switching for dynamically rendered cards and open panels",
@@ -117,6 +167,28 @@ CHANGELOG: list[dict[str, Any]] = [
 
 _UPDATE_LOCK = threading.Lock()
 _UPDATE_CACHE: dict[str, Any] = {"ts": 0.0, "data": None}
+
+
+def _normalize_proxy_url(proxy_url: str) -> str:
+    p = str(proxy_url or "").strip()
+    if not p:
+        return ""
+    parsed = urlparse(p)
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.hostname:
+        raise ValueError("Proxy URL must start with http:// or https:// (e.g. http://127.0.0.1:7890)")
+    return p
+
+
+def _open_url(req: urllib.request.Request, timeout: int = 20):
+    proxy = str(CONFIG.get("proxy_url") or "").strip()
+    if proxy:
+        parsed = urlparse(proxy)
+        if parsed.scheme.lower() in ("http", "https") and parsed.hostname:
+            opener = urllib.request.build_opener(
+                urllib.request.ProxyHandler({"http": proxy, "https": proxy})
+            )
+            return opener.open(req, timeout=timeout)
+    return urllib.request.urlopen(req, timeout=timeout)
 
 
 def _parse_version_tuple(ver: str) -> tuple[int, ...]:
@@ -147,7 +219,7 @@ def check_for_updates(force: bool = False) -> dict[str, Any]:
                 "Accept": "application/vnd.github+json",
             },
         )
-        with urllib.request.urlopen(req, timeout=10) as r:
+        with _open_url(req, timeout=10) as r:
             data = json.loads(r.read().decode("utf-8", errors="replace"))
         latest_ver = str(data.get("tag_name") or "").strip()
         rel_url = str(data.get("html_url") or GITHUB_RELEASES_URL).strip()
@@ -393,7 +465,7 @@ def start_self_update(
             )
             downloaded = 0
             total = 0
-            with urllib.request.urlopen(req, timeout=60) as resp:
+            with _open_url(req, timeout=60) as resp:
                 try:
                     total = int(resp.headers.get("Content-Length") or 0)
                 except Exception:
@@ -1458,6 +1530,7 @@ def get_config_status() -> dict[str, Any]:
         "auto_inject_bridge": bool(CONFIG.get("auto_inject_bridge", True)),
         "close_action": str(CONFIG.get("close_action") or "ask"),
         "nav_pos": str(CONFIG.get("nav_pos") or "top"),
+        "proxy_url": str(CONFIG.get("proxy_url") or ""),
     }
 
 
@@ -1478,6 +1551,7 @@ def configure_vam_root(
     auto_inject_bridge: bool | None = None,
     close_action: str | None = None,
     nav_pos: str | None = None,
+    proxy_url: str | None = None,
 ) -> dict[str, Any]:
     cur = _load_config()
     if vam_root is not None:
@@ -1507,8 +1581,10 @@ def configure_vam_root(
             cur["inbox_dir"] = "" if (def_ib and os.path.normcase(valid_ib) == os.path.normcase(os.path.abspath(def_ib))) else valid_ib
     if auto_offload is not None:
         cur["auto_offload_on_vam_exit"] = bool(auto_offload)
-    if lang is not None and lang in ("zh", "en"):
+    if lang is not None and lang in ("zh", "zh-CN", "en"):
         cur["lang"] = lang
+    if proxy_url is not None:
+        cur["proxy_url"] = _normalize_proxy_url(proxy_url)
     if tutorial_seen is not None:
         cur["tutorial_seen"] = bool(tutorial_seen)
     if theme is not None and theme in ("dark", "light", "system"):
@@ -3502,6 +3578,8 @@ def _send_to_recycle_bin(path: str) -> bool:
 
 
 def _google_search_url(dep_uid: str) -> str:
+    if str(CONFIG.get("lang") or "") == "zh-CN":
+        return f"https://cn.bing.com/search?q={quote(dep_uid + ' vam')}"
     return f"https://www.google.com/search?q={quote(dep_uid + ' vam')}"
 
 
@@ -3509,7 +3587,7 @@ def _hub_search_url(dep_uid: str) -> str:
     return _google_search_url(dep_uid)
 
 
-def lookup_hub_packages(dep_uids: list[str], batch_size: int = 80) -> dict[str, dict[str, Any]]:
+def lookup_hub_packages(dep_uids: list[str], batch_size: int = 80, progress_cb=None) -> dict[str, dict[str, Any]]:
     """Batch-resolve package UIDs against the official VaM Hub findPackages API."""
     unique = sorted({d for d in dep_uids if d and "." in d})
     results: dict[str, dict[str, Any]] = {}
@@ -3528,7 +3606,7 @@ def lookup_hub_packages(dep_uids: list[str], batch_size: int = 80) -> dict[str, 
             headers={"Content-Type": "application/json", "User-Agent": "VaMVaultManager/1.0"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=20) as r:
+        with _open_url(req, timeout=20) as r:
             data = json.loads(r.read().decode("utf-8", errors="replace"))
         return data.get("packages", {}) if isinstance(data, dict) else {}
 
@@ -3607,6 +3685,12 @@ def lookup_hub_packages(dep_uids: list[str], batch_size: int = 80) -> dict[str, 
             except Exception:
                 pass
 
+        if progress_cb:
+            try:
+                progress_cb(min(i + len(batch), len(unique)), len(unique))
+            except Exception:
+                pass
+
     return results
 
 
@@ -3648,9 +3732,15 @@ def cancel_hub_download() -> dict[str, Any]:
 def _validate_hub_download_url(url: str) -> str:
     cleaned = (url or "").strip()
     parsed = urlparse(cleaned)
-    if parsed.scheme.lower() != "https" or (parsed.hostname or "").lower() != "hub.virtamate.com":
-        raise ValueError(f"Unsupported download URL (must be https://hub.virtamate.com/...): {cleaned}")
-    return cleaned
+    host = (parsed.hostname or "").lower()
+    path = (parsed.path or "").lower()
+    if parsed.scheme.lower() != "https":
+        raise ValueError(f"Unsupported download URL (must be https://): {cleaned}")
+    if host == "hub.virtamate.com":
+        return cleaned
+    if host.endswith(".rsc.cdn77.org") and path.startswith("/internal_data/attachments/"):
+        return cleaned
+    raise ValueError(f"Unsupported download URL host ({host}): {cleaned}")
 
 
 def _sanitize_var_filename(name: str) -> str:
@@ -3752,7 +3842,7 @@ def download_hub_dep_to_inbox(
 
     tmp_path = ""
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with _open_url(req, timeout=30) as resp:
             final_url = resp.geturl() or ""
             if not final_url.lower().startswith("https://"):
                 return {"ok": False, "dep": dep, "error": "Unexpected non-HTTPS redirect from VaM Hub."}
@@ -3811,7 +3901,7 @@ def download_hub_dep_to_inbox(
                             return {
                                 "ok": False,
                                 "dep": dep,
-                                "error": "VaM Hub did not return a valid .var file (may require login or be unavailable).",
+                                "error": "VaM Hub did not return a valid .var file (may require login or be unavailable — open VaM Hub Page to download manually).",
                             }
                         checked_magic = True
                     out_f.write(chunk)
@@ -3835,6 +3925,19 @@ def download_hub_dep_to_inbox(
             "path": dst_path,
             "size_mb": round(os.path.getsize(dst_path) / (1024 ** 2), 2),
         }
+    except urllib.error.HTTPError as e:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+        if e.code == 403:
+            msg = "VaM Hub returned 403 Forbidden (login required, author restricted, or unavailable — open VaM Hub Page to download manually)."
+        elif e.code == 404:
+            msg = "VaM Hub returned 404 Not Found (file removed from Hub)."
+        else:
+            msg = f"HTTP Error {e.code}: {e.reason}"
+        return {"ok": False, "dep": dep, "error": msg}
     except Exception as e:
         if tmp_path and os.path.exists(tmp_path):
             try:
@@ -4151,21 +4254,40 @@ def install_inbox() -> dict[str, Any]:
     errors: list[str] = []
     installed_uids: list[str] = []
 
+    lang_code = str(CONFIG.get("lang") or "zh")
+    is_en = lang_code == "en"
+    is_cn = lang_code == "zh-CN"
+
     for src_fp, fn in inbox_files:
         uid, creator, pkg_name, ver, pkg_key = parse_var_filename(fn)
         category, _, _, tag, _ = inspect_var(src_fp, fn, profile_ref_keys)
         if category == "Corrupt":
-            errors.append(f"{fn}: 損壞或無法讀取的 .var 壓縮檔（已保留在 Install_New_Mods）")
+            if is_en:
+                errors.append(f"{fn}: Corrupt or unreadable .var archive (kept in Install_New_Mods).")
+            elif is_cn:
+                errors.append(f"{fn}: 损坏或无法读取的 .var 压缩包（已保留在 Install_New_Mods）")
+            else:
+                errors.append(f"{fn}: 損壞或無法讀取的 .var 壓縮檔（已保留在 Install_New_Mods）")
             continue
 
         existing_list = existing_by_key.get(pkg_key, [])
         if existing_list:
             top = existing_list[0]
             if top["version"] > ver:
-                skipped.append(f"{fn}: 本地已有更新版本 {top['uid']}（已跳過）")
+                if is_en:
+                    skipped.append(f"{fn}: Newer version already installed ({top['uid']}).")
+                elif is_cn:
+                    skipped.append(f"{fn}: 本地已有更新版本 {top['uid']}（已跳过）")
+                else:
+                    skipped.append(f"{fn}: 本地已有更新版本 {top['uid']}（已跳過）")
                 continue
             if top["version"] == ver and top["uid"].lower() == uid.lower():
-                skipped.append(f"{fn}: 本地已經安裝相同版本 {top['uid']}（已跳過）")
+                if is_en:
+                    skipped.append(f"{fn}: Same version already installed ({top['uid']}).")
+                elif is_cn:
+                    skipped.append(f"{fn}: 本地已经安装相同版本 {top['uid']}（已跳过）")
+                else:
+                    skipped.append(f"{fn}: 本地已經安裝相同版本 {top['uid']}（已跳過）")
                 continue
 
         if category in ("Core/Framework", "Plugin/Script"):
@@ -4191,7 +4313,12 @@ def install_inbox() -> dict[str, Any]:
             os.makedirs(dest_dir, exist_ok=True)
             shutil.move(src_fp, dst_fp)
         except Exception as e:
-            errors.append(f"{fn}: 搬移失敗 ({e})")
+            if is_en:
+                errors.append(f"{fn}: Move failed ({e}).")
+            elif is_cn:
+                errors.append(f"{fn}: 移动失败 ({e})")
+            else:
+                errors.append(f"{fn}: 搬移失敗 ({e})")
             continue
 
         for old in existing_list:
@@ -4253,7 +4380,31 @@ def get_library_deps_report() -> dict[str, Any] | None:
         return None
 
 
-def scan_library_dependencies(scope: str = "all") -> dict[str, Any]:
+_LIB_DEPS_LOCK = threading.Lock()
+_LIB_DEPS_PROGRESS: dict[str, Any] = {
+    "running": False,
+    "phase": "idle",
+    "scope": "all",
+    "done": 0,
+    "total": 0,
+    "missing_unique_count": 0,
+    "older_unique_count": 0,
+    "on_hub_count": 0,
+    "error": "",
+}
+
+
+def get_lib_deps_progress() -> dict[str, Any]:
+    with _LIB_DEPS_LOCK:
+        return dict(_LIB_DEPS_PROGRESS)
+
+
+def _set_lib_deps_progress(**kwargs: Any) -> None:
+    with _LIB_DEPS_LOCK:
+        _LIB_DEPS_PROGRESS.update(kwargs)
+
+
+def scan_library_dependencies(scope: str = "all", progress_cb=None) -> dict[str, Any]:
     if scope not in ("all", "scenes", "profiles"):
         raise ValueError(f"Invalid scope: {scope}")
 
@@ -4317,7 +4468,9 @@ def scan_library_dependencies(scope: str = "all") -> dict[str, Any]:
     if scope == "all":
         target_uids = [u for u, r in all_rows.items() if r["category"] != "Corrupt"]
         total_checked = len(target_uids)
-        for uid in target_uids:
+        if progress_cb:
+            progress_cb("scanning", 0, total_checked)
+        for idx, uid in enumerate(target_uids, 1):
             has_issue = False
             for d in parsed_deps.get(uid, []):
                 parts = d.rsplit(".", 1)
@@ -4337,15 +4490,23 @@ def scan_library_dependencies(scope: str = "all") -> dict[str, Any]:
                     has_issue = True
             if has_issue:
                 pkgs_with_issues.add(uid)
+            if progress_cb and (idx % 100 == 0 or idx == total_checked):
+                progress_cb("scanning", idx, total_checked)
     elif scope == "scenes":
         scene_uids = [u for u, r in all_rows.items() if r["category"] == "Scene"]
         total_checked = len(scene_uids)
-        for uid in scene_uids:
+        if progress_cb:
+            progress_cb("scanning", 0, total_checked)
+        for idx, uid in enumerate(scene_uids, 1):
             _scan_root_uid(uid, uid)
+            if progress_cb and (idx % 50 == 0 or idx == total_checked):
+                progress_cb("scanning", idx, total_checked)
     else:
         raw_profiles = _scan_raw_profile_files()
         total_checked = len(raw_profiles)
-        for p in raw_profiles:
+        if progress_cb:
+            progress_cb("scanning", 0, total_checked)
+        for idx, p in enumerate(raw_profiles, 1):
             label = p["name"]
             has_issue = False
             for pk in p["ref_keys"]:
@@ -4357,9 +4518,16 @@ def scan_library_dependencies(scope: str = "all") -> dict[str, Any]:
                     _scan_root_uid(cands[0]["uid"], label)
             if has_issue:
                 pkgs_with_issues.add(label)
+            if progress_cb and (idx % 20 == 0 or idx == total_checked):
+                progress_cb("scanning", idx, total_checked)
 
     all_lookup_uids = sorted(set(missing_map.keys()) | set(older_map.keys()))
-    hub_info = lookup_hub_packages(all_lookup_uids)
+    if progress_cb:
+        progress_cb("hub_lookup", 0, len(all_lookup_uids))
+    hub_info = lookup_hub_packages(
+        all_lookup_uids,
+        progress_cb=(lambda d, tot: progress_cb("hub_lookup", d, tot)) if progress_cb else None,
+    )
 
     missing_list = []
     for d, reqs in missing_map.items():
@@ -4412,6 +4580,48 @@ def scan_library_dependencies(scope: str = "all") -> dict[str, Any]:
         json.dump(report, f, ensure_ascii=False)
     os.replace(tmp_path, LAST_LIBRARY_DEPS_REPORT_PATH)
     return report
+
+
+def start_library_deps_scan_async(scope: str = "all") -> dict[str, Any]:
+    if scope not in ("all", "scenes", "profiles"):
+        return {"ok": False, "error": f"Invalid scope: {scope}"}
+    with _LIB_DEPS_LOCK:
+        if _LIB_DEPS_PROGRESS.get("running"):
+            return {"ok": True, "started": False, "already_running": True}
+        _LIB_DEPS_PROGRESS.update(
+            running=True,
+            phase="scanning",
+            scope=scope,
+            done=0,
+            total=0,
+            missing_unique_count=0,
+            older_unique_count=0,
+            on_hub_count=0,
+            error="",
+        )
+
+    def _worker() -> None:
+        try:
+            rep = scan_library_dependencies(
+                scope,
+                progress_cb=lambda phase, done, total: _set_lib_deps_progress(
+                    phase=phase, done=done, total=total
+                ),
+            )
+            _set_lib_deps_progress(
+                running=False,
+                phase="done",
+                missing_unique_count=int(rep.get("missing_unique_count") or 0),
+                older_unique_count=int(rep.get("older_unique_count") or 0),
+                on_hub_count=int(rep.get("on_hub_count") or 0),
+                error="",
+            )
+        except Exception as e:
+            _set_lib_deps_progress(running=False, phase="error", error=str(e))
+
+    t = threading.Thread(target=_worker, daemon=True)
+    t.start()
+    return {"ok": True, "started": True}
 
 
 def get_stats(conn: sqlite3.Connection | None = None) -> dict[str, Any]:

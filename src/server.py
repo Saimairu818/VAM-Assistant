@@ -45,7 +45,9 @@ def set_reopen_callback(cb) -> None:
 def ask_close_server_dialog(lang: str = "en", theme: str = "dark") -> tuple[str, bool]:
     import tkinter as tk
 
-    is_zh = str(lang or "").lower().startswith("zh")
+    lang_low = str(lang or "").lower()
+    is_zh_cn = lang_low in ("zh-cn", "zh_cn", "zh-hans")
+    is_zh_tw = (not is_zh_cn) and lang_low.startswith("zh")
     is_dark = str(theme or "dark").lower() != "light"
     if is_dark:
         bg = "#0f1420"
@@ -121,7 +123,12 @@ def ask_close_server_dialog(lang: str = "en", theme: str = "dark") -> tuple[str,
     title_col = tk.Frame(header, bg=card_bg)
     title_col.pack(side="left", fill="x", expand=True)
 
-    title_txt = "關閉 VAM Assistant？" if is_zh else "Close VAM Assistant?"
+    if is_zh_cn:
+        title_txt = "关闭 VAM Assistant？"
+    elif is_zh_tw:
+        title_txt = "關閉 VAM Assistant？"
+    else:
+        title_txt = "Close VAM Assistant?"
     tk.Label(
         title_col,
         text=title_txt,
@@ -131,11 +138,12 @@ def ask_close_server_dialog(lang: str = "en", theme: str = "dark") -> tuple[str,
         anchor="w",
     ).pack(fill="x")
 
-    sub_txt = (
-        "保留在系統匣可讓 VaM VR 與遊戲內 Bridge 保持連線。"
-        if is_zh
-        else "Keeping the server in tray keeps VaM VR & Bridge connected."
-    )
+    if is_zh_cn:
+        sub_txt = "保留在系统托盘可让 VaM VR 与游戏内 Bridge 保持连接。"
+    elif is_zh_tw:
+        sub_txt = "保留在系統匣可讓 VaM VR 與遊戲內 Bridge 保持連線。"
+    else:
+        sub_txt = "Keeping the server in tray keeps VaM VR & Bridge connected."
     tk.Label(
         title_col,
         text=sub_txt,
@@ -147,11 +155,12 @@ def ask_close_server_dialog(lang: str = "en", theme: str = "dark") -> tuple[str,
         wraplength=340,
     ).pack(fill="x", pady=(2, 0))
 
-    msg = (
-        "關閉視窗時，是否同時停止背景伺服器（VAM Assistant Server）？"
-        if is_zh
-        else "When closing this window, also stop the background VAM Assistant server?"
-    )
+    if is_zh_cn:
+        msg = "关闭窗口时，是否同时停止后台服务器（VAM Assistant Server）？"
+    elif is_zh_tw:
+        msg = "關閉視窗時，是否同時停止背景伺服器（VAM Assistant Server）？"
+    else:
+        msg = "When closing this window, also stop the background VAM Assistant server?"
     tk.Label(
         card,
         text=msg,
@@ -164,7 +173,12 @@ def ask_close_server_dialog(lang: str = "en", theme: str = "dark") -> tuple[str,
     ).pack(fill="x", padx=20, pady=(10, 10))
 
     rem_var = tk.BooleanVar(value=False)
-    rem_txt = "記住我的選擇（之後可於設定修改）" if is_zh else "Remember my choice (changeable in Settings)"
+    if is_zh_cn:
+        rem_txt = "记住我的选择（之后可在设置中修改）"
+    elif is_zh_tw:
+        rem_txt = "記住我的選擇（之後可於設定修改）"
+    else:
+        rem_txt = "Remember my choice (changeable in Settings)"
     chk = tk.Checkbutton(
         card,
         text=rem_txt,
@@ -218,7 +232,7 @@ def ask_close_server_dialog(lang: str = "en", theme: str = "dark") -> tuple[str,
 
     _make_btn(
         btn_frame,
-        "⏻ 關閉並停止伺服器" if is_zh else "⏻ Quit & Stop Server",
+        "⏻ 关闭并停止服务器" if is_zh_cn else ("⏻ 關閉並停止伺服器" if is_zh_tw else "⏻ Quit & Stop Server"),
         "#dc2626",
         "#991b1b",
         "#ffffff",
@@ -227,7 +241,7 @@ def ask_close_server_dialog(lang: str = "en", theme: str = "dark") -> tuple[str,
     )
     _make_btn(
         btn_frame,
-        "保留在系統匣" if is_zh else "Keep in Tray",
+        "保留在系统托盘" if is_zh_cn else ("保留在系統匣" if is_zh_tw else "Keep in Tray"),
         "#2563eb",
         "#1d4ed8",
         "#ffffff",
@@ -236,7 +250,7 @@ def ask_close_server_dialog(lang: str = "en", theme: str = "dark") -> tuple[str,
     )
     _make_btn(
         btn_frame,
-        "取消" if is_zh else "Cancel",
+        "取消" if (is_zh_cn or is_zh_tw) else "Cancel",
         cancel_bg,
         cancel_hover,
         cancel_fg,
@@ -463,6 +477,10 @@ class VaultHandler(BaseHTTPRequestHandler):
 
         if path == "/api/download_progress":
             self._send_json({"ok": True, **vm.get_download_progress()})
+            return
+
+        if path == "/api/lib_deps_progress":
+            self._send_json({"ok": True, **vm.get_lib_deps_progress()})
             return
 
         if path == "/api/check_update":
@@ -919,6 +937,7 @@ class VaultHandler(BaseHTTPRequestHandler):
                     auto_inject_bridge=body.get("auto_inject_bridge"),
                     close_action=body.get("close_action"),
                     nav_pos=body.get("nav_pos"),
+                    proxy_url=body.get("proxy_url"),
                 )
                 has_vam_root = bool((body.get("vam_root") or "").strip())
                 scan_started = _start_background_scan() if (has_vam_root and cfg.get("is_configured")) else False
@@ -966,6 +985,9 @@ class VaultHandler(BaseHTTPRequestHandler):
 
             if path == "/api/scan_library_deps":
                 scope = (body.get("scope") or "all").strip().lower()
+                if body.get("async"):
+                    self._send_json(vm.start_library_deps_scan_async(scope))
+                    return
                 with OP_LOCK:
                     rep = vm.scan_library_dependencies(scope)
                 self._send_json({

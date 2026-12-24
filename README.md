@@ -1,6 +1,6 @@
 # VAM Assistant
 
-> **English** | [繁體中文](README.zh-TW.md)
+> **English** | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md)
 
 A lightweight, open-source **Virt-A-Mate (VaM)** mod loader and desktop utility that keeps `AddonPackages` minimal using **0-byte NTFS hardlinks**. Mount Scenes, Characters, and Saved Presets with their dependencies on demand—even while VaM is running—launch the game with pre-loaded Session Presets, scan and download dependencies directly from the VaM Hub, and manage everything from your desktop or inside VaM's VR Web Browser.
 
@@ -12,7 +12,7 @@ A lightweight, open-source **Virt-A-Mate (VaM)** mod loader and desktop utility 
 - **Scan Existing Presets to Mount Appearances & Dependencies** — Scans your Saved Person Presets/Looks to detect all required appearance packages and dependencies, mounting everything in one click.
 - **Launch VaM with Pre-Loaded Session Presets** — Launch VaM using any `.bat` launcher (including custom scripts like VirtualDesktop) with pre-loaded `Custom\PluginPresets\*.vap` Session Presets, automatic `VaMVaultBridge.cs` injection, VaM-style visual plugin settings, and a built-in `Keybindings.cslist` hotkey editor.
 - **Scan & Download Dependencies Directly** — Scan single packages, Saved Profiles, or your entire library against the official VaM Hub API and download missing or outdated dependencies directly into `Install_New_Mods` (with live progress, cancel support, and ZIP validation).
-- **One-Click Auto-Updater & VR-Ready Bilingual UI** — Standalone Windows app (`VAM-Assistant-v1.2.3.exe`) with in-app self-updating, System Tray integration, full **English / 繁體中文** support, and strict ES2017 compatibility for VaM's embedded VR Chromium browser.
+- **One-Click Auto-Updater & VR-Ready Bilingual UI** — Standalone Windows app (`VAM-Assistant-v1.2.4.exe`) with in-app self-updating, System Tray integration, full **English / 繁體中文** support, and strict ES2017 compatibility for VaM's embedded VR Chromium browser.
 
 ## Roadmap (WIP)
 
@@ -40,7 +40,7 @@ A lightweight, open-source **Virt-A-Mate (VaM)** mod loader and desktop utility 
 
 ## Quick Start (End Users)
 
-1. Download **`VAM-Assistant-v1.2.3.exe`** from the GitHub **Releases** page and run it (placing it inside your VaM folder enables auto-detection).
+1. Download **`VAM-Assistant-v1.2.4.exe`** from the GitHub **Releases** page and run it (placing it inside your VaM folder enables auto-detection).
 2. Select your VaM folder (containing `VaM.exe`) and click **💾 Save & Verify**.
 3. Complete the 2-step Onboarding Card:
    - **Step 1**: Click **🔌 Integrate with VaM** to install the session plugin and browser bookmark.
@@ -81,7 +81,7 @@ python src\desktop_app.py
 
 ## Build & Test
 
-**Compile standalone `.exe` from source** (outputs `dist\VAM-Assistant-v1.2.3.exe`; override with `-Version`):
+**Compile standalone `.exe` from source** (outputs `dist\VAM-Assistant-v1.2.4.exe`; override with `-Version`):
 
 ```powershell
 python -m pip install -r requirements-build.txt

@@ -60,7 +60,9 @@ def _show_error_dialog(title: str, message: str) -> None:
 
 def _server_alive(url: str) -> bool:
     try:
-        with urllib.request.urlopen(url + "/api/config", timeout=1.2) as r:
+        # Bypass system proxies (e.g. Clash/v2rayN) for local 127.0.0.1 health checks
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(url + "/api/config", timeout=1.2) as r:
             if r.status != 200:
                 return False
             data = json.loads(r.read().decode("utf-8"))

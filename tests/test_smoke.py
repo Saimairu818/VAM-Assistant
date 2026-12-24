@@ -1,4 +1,4 @@
-"""Smoke tests for VAM Assistant v1.2.3."""
+"""Smoke tests for VAM Assistant v1.2.4."""
 
 from __future__ import annotations
 
@@ -83,6 +83,9 @@ def test_old_chromium_compat() -> None:
         'id="btnSavePreset"',
         'id="btnBackFromLaunch"',
         'id="cfgCloseActionSelect"',
+        'id="cfgProxyUrl"',
+        'data-lang="zh-CN"',
+        'id="libDepsProgressBox"',
         'id="sidebar"',
         'id="btnToggleSidebar"',
         'id="offloadPkgModalBg"',
@@ -92,7 +95,7 @@ def test_old_chromium_compat() -> None:
         'class="btn-launch-hero"',
     ):
         assert required in html, f"Missing required element {required!r}"
-    print("PASS: old-Chromium compatibility & v1.2.3 UI elements check")
+    print("PASS: old-Chromium compatibility & v1.2.4 UI elements check")
 
 
 def test_endpoints() -> None:
@@ -107,6 +110,7 @@ def test_endpoints() -> None:
             ("/assets/icon.png", "image/png"),
             ("/api/config", "application/json"),
             ("/api/download_progress", "application/json"),
+            ("/api/lib_deps_progress", "application/json"),
             ("/api/check_update", "application/json"),
             ("/api/self_update_progress", "application/json"),
             ("/api/stats", "application/json"),
@@ -141,11 +145,11 @@ def test_endpoints() -> None:
                     if path == "/api/config":
                         assert "detected_vam_root" in data, "Missing detected_vam_root in /api/config"
                         assert "tutorial_seen" in data, "Missing tutorial_seen in /api/config"
-                        for ck in ("theme", "ui_scale", "view_mode", "vault_dir", "inbox_dir", "vamhub_consent", "app_version", "last_seen_version", "changelog", "close_action", "nav_pos"):
+                        for ck in ("theme", "ui_scale", "view_mode", "vault_dir", "inbox_dir", "vamhub_consent", "app_version", "last_seen_version", "changelog", "close_action", "nav_pos", "proxy_url"):
                             assert ck in data, f"Missing {ck!r} in /api/config"
-                        assert data["app_version"] == "v1.2.3", f"Unexpected app_version: {data['app_version']!r}"
+                        assert data["app_version"] == "v1.2.4", f"Unexpected app_version: {data['app_version']!r}"
                     elif path == "/api/check_update":
-                        assert data.get("current_version") == "v1.2.3" and "has_update" in data, f"Invalid /api/check_update payload: {data}"
+                        assert data.get("current_version") == "v1.2.4" and "has_update" in data, f"Invalid /api/check_update payload: {data}"
                     elif path == "/api/download_progress":
                         assert data.get("ok") is True and "running" in data, "Invalid /api/download_progress payload"
                     elif path == "/api/stats" and data.get("is_configured"):
@@ -216,20 +220,68 @@ def test_i18n_hygiene() -> None:
     html_path = os.path.join(SRC_DIR, "web", "index.html")
     vm_path = os.path.join(SRC_DIR, "vault_manager.py")
     bad_tokens = ("嘅", "唔", "喺", "撳", "睇", "搵", "揀", "慳", "呢個", "搬返", "玩完", "一次過")
-    for p in (html_path, vm_path):
+    for p in (
+        html_path,
+        vm_path,
+        os.path.join(PROJ_ROOT, "README.zh-TW.md"),
+        os.path.join(PROJ_ROOT, "README.zh-CN.md"),
+    ):
         txt = open(p, "r", encoding="utf-8").read()
         for tok in bad_tokens:
             assert tok not in txt, f"Found Cantonese token {tok!r} in {p}"
 
     html = open(html_path, "r", encoding="utf-8").read()
-    m_zh = re.search(r"const I18N = \{\s*zh: \{(.*?)\n      \},\s*en: \{(.*?)\n      \}\s*\};", html, re.S)
-    assert m_zh is not None, "Could not parse I18N blocks in index.html"
-    zh_keys = set(re.findall(r"^\s*([a-zA-Z0-9_]+)\s*:", m_zh.group(1), re.M))
-    en_keys = set(re.findall(r"^\s*([a-zA-Z0-9_]+)\s*:", m_zh.group(2), re.M))
-    only_zh = sorted(zh_keys - en_keys)
-    only_en = sorted(en_keys - zh_keys)
-    assert not only_zh and not only_en, f"I18N mismatch: only_zh={only_zh}, only_en={only_en}"
-    print(f"PASS: I18N hygiene (0 Cantonese tokens, {len(zh_keys)}/{len(en_keys)} keys in sync)")
+    m = re.search(
+        r"const I18N = \{\s*zh: \{(.*?)\n      \},\s*'zh-CN': \{(.*?)\n      \},\s*en: \{(.*?)\n      \}\s*\};",
+        html,
+        re.S,
+    )
+    assert m is not None, "Could not parse I18N blocks (zh, zh-CN, en) in index.html"
+    zh_keys = set(re.findall(r"^\s*([a-zA-Z0-9_]+)\s*:", m.group(1), re.M))
+    cn_keys = set(re.findall(r"^\s*([a-zA-Z0-9_]+)\s*:", m.group(2), re.M))
+    en_keys = set(re.findall(r"^\s*([a-zA-Z0-9_]+)\s*:", m.group(3), re.M))
+    assert zh_keys == cn_keys == en_keys, (
+        f"I18N mismatch: zh-en={sorted(zh_keys ^ en_keys)}, zh-cn={sorted(zh_keys ^ cn_keys)}"
+    )
+    # Truncation guard: ensure UTF-16 surrogate-pair emojis never drop trailing chars in zh-CN
+    zh_map = dict(re.findall(r"^\s*([a-zA-Z0-9_]+):\s*'([^']*)'", m.group(1), re.M))
+    cn_map = dict(re.findall(r"^\s*([a-zA-Z0-9_]+):\s*'([^']*)'", m.group(2), re.M))
+    assert cn_map.get("unmountBtn", "").endswith("全部卸载"), f"Truncated unmountBtn: {cn_map.get('unmountBtn')!r}"
+    for k, zv in zh_map.items():
+        if k == "googleSearch":
+            continue
+        cv = cn_map.get(k, "")
+        assert len(cv) >= len(zv) - 2, f"Possible zh-CN truncation for {k}: zh={zv!r} cn={cv!r}"
+    print(f"PASS: I18N hygiene (0 Cantonese tokens, {len(zh_keys)}/{len(cn_keys)}/{len(en_keys)} zh/zh-CN/en keys in sync, no truncation)")
+
+
+def test_cn_support() -> None:
+    vm = srv.vm
+    assert vm._normalize_proxy_url("") == ""
+    assert vm._normalize_proxy_url("http://127.0.0.1:7890") == "http://127.0.0.1:7890"
+    assert vm._normalize_proxy_url("https://proxy.example:8443") == "https://proxy.example:8443"
+    for bad_proxy in ("file:///C:/test", "127.0.0.1:7890", "ftp://proxy:21"):
+        try:
+            vm._normalize_proxy_url(bad_proxy)
+            raise AssertionError(f"Expected ValueError for proxy {bad_proxy!r}")
+        except ValueError:
+            pass
+
+    prev_lang = vm.CONFIG.get("lang")
+    try:
+        vm.CONFIG["lang"] = "zh-CN"
+        assert "cn.bing.com" in vm._google_search_url("Creator.Pkg.1")
+        vm.CONFIG["lang"] = "zh"
+        assert "www.google.com" in vm._google_search_url("Creator.Pkg.1")
+        vm.CONFIG["lang"] = "en"
+        assert "www.google.com" in vm._google_search_url("Creator.Pkg.1")
+    finally:
+        vm.CONFIG["lang"] = prev_lang
+
+    for entry in vm.CHANGELOG:
+        for k in ("zh", "zh-CN", "en"):
+            assert k in entry and entry[k], f"Missing {k!r} in CHANGELOG {entry.get('version')}"
+    print("PASS: Mainland China support (zh-CN changelog, Bing fallback, HTTP proxy validation)")
 
 
 def test_hub_download_guards() -> None:
@@ -237,9 +289,12 @@ def test_hub_download_guards() -> None:
 
     vm = srv.vm
     ok_url = "https://hub.virtamate.com/resources/94/version/81668/download?file=519338"
+    ok_cdn = "https://1424104733.rsc.cdn77.org/internal_data/attachments/45/45183-test.data"
     assert vm._validate_hub_download_url(ok_url) == ok_url
+    assert vm._validate_hub_download_url(ok_cdn) == ok_cdn
     for bad_url in (
         "http://hub.virtamate.com/resources/94/version/81668/download?file=519338",
+        "https://1424104733.rsc.cdn77.org/other/path.var",
         "https://example.com/a.var",
         "file:///C:/Windows/System32/cmd.exe",
     ):
@@ -475,6 +530,7 @@ def test_self_update_guards() -> None:
 if __name__ == "__main__":
     test_old_chromium_compat()
     test_i18n_hygiene()
+    test_cn_support()
     test_port_fallback()
     test_version_compare()
     test_hub_download_guards()
@@ -482,4 +538,4 @@ if __name__ == "__main__":
     test_session_preset_logic()
     test_unmount_package_guard()
     test_endpoints()
-    print("ALL VAM ASSISTANT v1.2.3 SMOKE TESTS PASSED!")
+    print("ALL VAM ASSISTANT v1.2.4 SMOKE TESTS PASSED!")
