@@ -2,49 +2,35 @@
 
 > **English** | [繁體中文](README.zh-TW.md)
 
-A lightweight, open-source **Virt-A-Mate (VaM)** desktop & web utility that keeps `AddonPackages` ultra-light using **0-byte NTFS hardlinks**. Mount Scenes, Characters, and Saved Profiles with their dependencies on demand, launch VaM with your Session Plugin Presets and `VaMVaultBridge.cs` auto-loaded, scan and download missing dependencies from the official VaM Hub API, and control everything from a standalone desktop app or directly inside VaM's VR Web Browser.
+A lightweight, open-source **Virt-A-Mate (VaM)** mod loader and desktop utility that keeps `AddonPackages` minimal using **0-byte NTFS hardlinks**. Mount Scenes, Characters, and Saved Presets with their dependencies on demand—even while VaM is running—launch the game with pre-loaded Session Presets, scan and download dependencies directly from the VaM Hub, and manage everything from your desktop or inside VaM's VR Web Browser.
 
 ## Key Features
 
-### Desktop App & Modern Collapsible Sidebar
-- **Standalone Windows App (`VAM-Assistant-v1.2.3.exe`)**: Opens in a dedicated frameless Edge/Chrome `--app=` window with a single-instance guard and a Windows System Tray menu (**Open VAM Assistant**, **Open Install_New_Mods Folder**, **Offload All Mounted**, **Quit VAM Assistant**).
-- **Collapsible Left Sidebar**: Fixed left menu with brand header & version pill at the top, 8 ordered quick-action items, a **centered collapsible status bar** (`Active`, `Vaulted`, `Mounted`, `Bridge`), a **floating `<` / `>` edge toggle** outside the divider, a bottom **`中 | EN` segmented toggle**, and a **red Exit button** (dark red on hover).
-- **Themed Close-Window Dialog**: Closing the window opens a Dark/Light themed dialog matching the app (with app icon and Windows 11 dark titlebar) letting you choose **Quit & Stop Server**, **Keep in Tray**, or **Cancel** (re-opens window)—with an optional **Remember my choice** checkbox configurable in Settings.
-- **One-Click In-App Auto-Updater & Changelog**: Automatically checks GitHub Releases on launch (plus manual check in **⚙️ Settings → ⚙️ Features**). Downloads the latest `.exe` with live progress, verifies the official GitHub URL, file size, and `MZ` PE header, safely swaps the executable with rollback protection, restarts automatically, and displays the **What's New** changelog popup.
+- **Automatic Mod Classification** — Automatically sorts `.var` packages into **Clothing, Scenes, Characters/Looks, Hair, Morphs, and Other Assets**, with batch re-categorize and lock support so your overrides stay put.
+- **0-Byte Mount & Offload Vault System** — Archives heavy `.var` libraries on the same NTFS drive and hardlinks only what you need into `AddonPackages`. Offload individual packages (with live-VaM warnings), offload all at once, or auto-offload when VaM exits.
+- **Hot-Swap Scenes & Mount Dependencies While Running** — Mount dependencies and load scenes directly into an already-running VaM session from the desktop app or VaM's built-in VR Web Browser via `VaMVaultBridge.cs`.
+- **Scan Existing Presets to Mount Appearances & Dependencies** — Scans your Saved Person Presets/Looks to detect all required appearance packages and dependencies, mounting everything in one click.
+- **Launch VaM with Pre-Loaded Session Presets** — Launch VaM using any `.bat` launcher (including custom scripts like VirtualDesktop) with pre-loaded `Custom\PluginPresets\*.vap` Session Presets, automatic `VaMVaultBridge.cs` injection, VaM-style visual plugin settings, and a built-in `Keybindings.cslist` hotkey editor.
+- **Scan & Download Dependencies Directly** — Scan single packages, Saved Profiles, or your entire library against the official VaM Hub API and download missing or outdated dependencies directly into `Install_New_Mods` (with live progress, cancel support, and ZIP validation).
+- **One-Click Auto-Updater & VR-Ready Bilingual UI** — Standalone Windows app (`VAM-Assistant-v1.2.3.exe`) with in-app self-updating, System Tray integration, full **English / 繁體中文** support, and strict ES2017 compatibility for VaM's embedded VR Chromium browser.
 
-### Launch VaM & Session Plugin Preset Editor
-- **Dedicated Full-Page `🎮 Launch VaM` View**: Anchored permanently as a large hero button at the top-right. Clicking **▶ Play** on a scene or character card while VaM is not running automatically redirects straight to the Launch VaM page.
-- **Dynamic Launcher & Preset Scanning**: Discovers root `.bat` launchers (including custom scripts like VirtualDesktop) and `Custom\PluginPresets\*.vap`, writes VaM's startup preset (`Plugins_UserDefaults.vap`) with automatic backups, and optionally auto-injects `VaMVaultBridge.cs` on launch.
-- **VaM-Style Visual Plugin Settings Editor**: Edits Session Preset plugin parameters with toggles, sliders (including fine/coarse nudge buttons & Reset), HSV color pickers, and dropdowns backed by static `.cs` / `.cslist` schema scanning.
-- **Built-In `Keybindings.cslist` Editor**: Interactively view, bind, and save AcidBubbles Keybindings (`Saves\PluginData\Keybindings\defaults.keybindings`) with automatic backups directly inside the preset drawer.
+## Roadmap (WIP)
 
-### NTFS Hardlink Vault & Safe Offloading
-- **0-Byte On-Demand Mounting**: Moves heavy `.var` packages into the Vault and hardlinks only what you need into `AddonPackages` with zero extra disk usage.
-- **Per-Package `⏏ Offload` & `🧹 Offload All`**: Offload an individual mounted scene/character (including its Vault dependencies) or everything at once—with live-VaM warnings reminding you that offloading during an active session may affect the running scene.
-- **Relocatable Folders & Auto-Offload**: Move your Vault (same NTFS drive as `VaM.exe`) or `Install_New_Mods` inbox anytime from **⚙️ Settings → ⚙️ Features**. Optionally auto-offload mounted packages when `VaM.exe` exits, and use **⟳ Refresh Assistant** for quick incremental rescans.
+- **(WIP) Character Preset Export (with CUA Presets)** — Export complete character presets—including attached Custom Unity Assets (CUA) presets—directly from VAM Assistant.
+- **(WIP) Illusion-Style Character Cards** — Create shareable Illusion-style character cards (images with embedded preset data) for effortless character preset import and export.
 
-### In-Game VR Web Browser Companion
-- **Automatic Local Port Fallback**: Automatically binds to the first available local port (`8765` → `8766–8785` → `18765–18785` → ephemeral OS port) if `8765` is busy, and syncs the VaM browser bookmark (`browse_sites.json`) to the active port.
-- **Sandbox-Safe Bridge Plugin**: Includes `VaMVaultBridge.cs` and a strictly ES2017-compatible Web UI so everything works smoothly inside VaM's embedded Chromium browser.
+<details>
+<summary><strong>More Details & Power-User Tools</strong></summary>
 
-### Smart Classifier, Batch Override, Saved Profiles & Lightbox
-- **Structural Classifier + SQLite WAL Indexer**: Fast, creator-agnostic classification into Scenes, Characters, Clothing, Hair, and Other Assets.
-- **Batch Re-categorize**: Use **☑️ Batch Edit** to reclassify packages by multi-select or by entire creator. Changes are locked (`category_locked`) so future rescans never overwrite them.
-- **Saved Profiles & Favorites**: Browse the **⭐ Saved Profiles** tab with one-click dependency mounting (**⚡ Mount All Profile Deps & Rescan**), plus **❤️ Favorites** for quick access.
-- **Image Inspector Lightbox**: Click any thumbnail or Saved Profile portrait to open a full-size viewer with 1:1 zoom toggle, multi-scene gallery navigation, and keyboard shortcuts (`Esc`, `←`, `→`).
-- **Dependency Inspector**: Click **ℹ️** on any package or Saved Profile to inspect full dependency trees with collapsible lists and VaM Hub links.
+- **Collapsible Left Sidebar & Themed Close Dialog**: Brand header & version pill at the top, centered collapsible status bar (`Active`, `Vaulted`, `Mounted`, `Bridge`), floating `<` / `>` edge toggle, bottom `中 | EN` segmented toggle, red Exit button, and a Dark/Light themed close-window dialog (**Quit & Stop Server**, **Keep in Tray**, or **Cancel**).
+- **Smart Launch Redirect**: Clicking **▶ Play** on a scene or character card while VaM is not running automatically redirects straight to the full-page **🎮 Launch VaM** view.
+- **Install New Mods Inbox**: Native multi-file `.var` mover, automatic sorting into Active/Vault, Recycle Bin versioning, and Unicode/CJK `.var` support.
+- **Saved Profiles, Favorites & Lightbox**: One-click **⚡ Mount All Profile Deps & Rescan**, **❤️ Favorites**, full-size **Image Inspector Lightbox** (1:1 zoom, gallery nav, `Esc`/`←`/`→`), and collapsible **ℹ️ Dependency Inspector**.
+- **2-Step Onboarding & 13-Step Spotlight Tour**: Native folder picker with auto-detection, gated 2-step setup, and replayable interactive guide.
+- **Maintenance & Split Settings**: Old duplicate `.var` cleaner, corrupt/0-byte scanner, Category Active/Vault manager, relocatable Vault/Inbox folders, Dark/Light/System themes, 4 UI scales, and 4 view modes (List / Small / Medium / Large).
+- **Automatic Local Port Fallback**: Automatically binds to the first available local port (`8765` → `8766–8785` → `18765–18785` → ephemeral OS port) and syncs VaM's `browse_sites.json` bookmark.
 
-### Install New Mods Inbox & One-Click VaM Hub Downloader
-- **Native Move-to-Inbox Picker**: Click **📦 Move .var Files** to pick downloaded `.var` files and move them into `Install_New_Mods` without manual dragging.
-- **Automated Sorting & Recycling**: Automatically sorts installed packages into Active/Vault, moves superseded versions to the Windows Recycle Bin, and supports Unicode/CJK `.var` package references.
-- **One-Click VaM Hub Download to Inbox**: Download individual missing/older VaM Hub dependencies or click **⬇️ Download All Hub Deps to Inbox** directly into `Install_New_Mods` with live progress, cancel support, one-time 18+ Terms-of-Use confirmation, and atomic `.var` ZIP validation.
-- **Full Library Dependency Scanner**: Open **🔍 Library Deps** to batch-check dependencies against the official VaM Hub `findPackages` API, complete with direct download, VaM Hub page, and Google search links.
-
-### Guided Setup, 13-Step Interactive Tour & Maintenance Tools
-- **2-Step First-Run Onboarding**: Uses a native folder picker and auto-detects your VaM folder when placed inside it (e.g. `D:\Games\VAM`). Step 1 integrates the VaM session plugin and browser bookmark before unlocking Step 2 (custom Vault/Inbox paths, auto-offload on VaM exit, and **📦 Vault All Assets** vs **🎬 Vault Scenes Only** archiving).
-- **13-Step Interactive Spotlight Tour**: Highlights each control and explains what it does. Replay anytime from **❓ Guide** or **⚙️ Settings → 🎨 Appearance & UI**.
-- **Maintenance Panel**: Dedicated **🧰 Maintenance** view featuring an old `.var` duplicate cleaner, corrupt/0-byte file scanner, and Category Active/Vault manager.
-- **Split Settings & Bilingual UI**: Organized into **⚙️ Features** and **🎨 Appearance & UI** (Dark / Light / Follow Windows theme, 4 UI scales, 4 view modes: List / Small / Medium / Large). Complete **English / 繁體中文** localization kept 100% in sync.
+</details>
 
 ## Safety & Privacy Guarantees
 
