@@ -453,6 +453,101 @@
     .onboard-step-locked {
       opacity: 0.52;
     }
+    .cua-pill {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(139, 92, 246, 0.2);
+      border: 1px solid rgba(139, 92, 246, 0.55);
+      color: #c4b5fd;
+      font-size: 10.5px;
+      font-weight: 700;
+      vertical-align: middle;
+    }
+    body.theme-light .cua-pill {
+      background: rgba(124, 58, 237, 0.12);
+      color: #6d28d9;
+    }
+    .extract-row {
+      margin-top: 10px;
+    }
+    .extract-row label.field-lbl {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .extract-row input[type="text"],
+    .extract-row select {
+      width: 100%;
+    }
+    .extract-cua-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(139, 92, 246, 0.08);
+      border: 1px solid rgba(139, 92, 246, 0.35);
+      font-size: 12.5px;
+    }
+    .extract-cua-list {
+      margin: 6px 0 8px 18px;
+      padding: 0;
+      color: var(--text);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .extract-status {
+      margin-top: 10px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      line-height: 1.55;
+      word-break: break-word;
+    }
+    .extract-status.ok {
+      border-color: rgba(34, 197, 94, 0.55);
+      background: rgba(34, 197, 94, 0.1);
+    }
+    .extract-status.err {
+      border-color: rgba(239, 68, 68, 0.55);
+      background: rgba(239, 68, 68, 0.1);
+    }
+    .del-list-box {
+      max-height: 180px;
+      overflow-y: auto;
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      line-height: 1.55;
+      word-break: break-all;
+    }
+    .del-recycle-note {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(34, 197, 94, 0.1);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      color: var(--ok);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .btn-del-inline {
+      padding: 2px 7px;
+      font-size: 12px;
+      margin-left: 8px;
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+    body.theme-light .btn-del-inline {
+      color: #dc2626;
+    }
     .onboard-lock-hint {
       margin: 6px 0 10px;
       padding: 8px 11px;
@@ -1504,7 +1599,7 @@
             <img class="app-logo" src="/assets/icon.png" alt="VAM Assistant" />
             <h1>VAM Assistant</h1>
           </div>
-          <button type="button" class="app-author-tag" id="btnAppVersion" title="Changelog / Check for Updates">v1.2.4 · by Saimairu</button>
+          <button type="button" class="app-author-tag" id="btnAppVersion" title="Changelog / Check for Updates">v1.3.0 · by Saimairu</button>
         </div>
         <nav class="sidebar-nav">
           <button type="button" id="btnInboxPanel" title="Install New Mods"><span class="nav-ico">📥</span><span class="nav-lbl">安裝新 Mod</span><span id="inboxCountBadge" class="nav-badge" style="display:none;">0</span></button>
@@ -1967,6 +2062,7 @@
           <option value="Plugin/Script">🔌 插件／腳本</option>
         </select>
         <button class="primary" id="btnBatchApply">✅ 套用分類</button>
+        <button class="danger" id="btnBatchDelete">🗑️ 移至資源回收筒</button>
       </div>
     </div>
 
@@ -1978,7 +2074,7 @@
       <span id="pageInfo" style="font-size:13px;color:var(--muted);">1 / 1</span>
       <button id="nextPage">下一頁 →</button>
     </div>
-    <footer class="app-footer">VAM Assistant <span id="appFooterVer">v1.2.4</span> · Created by <strong>Saimairu</strong> · <a href="https://github.com/Saimairu818/VAM-Assistant" target="_blank" rel="noopener">GitHub</a></footer>
+    <footer class="app-footer">VAM Assistant <span id="appFooterVer">v1.3.0</span> · Created by <strong>Saimairu</strong> · <a href="https://github.com/Saimairu818/VAM-Assistant" target="_blank" rel="noopener">GitHub</a></footer>
   </main>
     </div>
   </div>
@@ -2052,6 +2148,79 @@
       <div class="actions" style="margin-top:14px;justify-content:flex-end;flex-wrap:wrap;gap:8px;">
         <button id="btnOffloadPkgCancel">取消</button>
         <button class="danger" id="btnOffloadPkgConfirm">⏏ 確認卸載（含依賴）</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="deleteModalBg" class="modal-bg">
+    <div class="modal" style="max-width:520px;">
+      <div class="panel-head">
+        <span id="deleteModalTitle">🗑️ 移至 Windows 資源回收筒</span>
+        <button id="btnCloseDeleteModal">✕</button>
+      </div>
+      <div id="deleteModalSummary" style="font-size:13px;line-height:1.6;"></div>
+      <div id="deleteModalList" class="del-list-box" style="display:none;"></div>
+      <div id="deleteCuaWrap" style="display:none;margin-top:10px;">
+        <label class="toggle"><input type="checkbox" id="chkDeleteCuaFiles" checked /> <span id="lblDeleteCuaFiles">同時移除關聯的 CUA 預設、自動觸發與 0-Delta Morph 檔案</span></label>
+        <div id="deleteCuaList" class="del-list-box" style="margin-top:6px;"></div>
+      </div>
+      <div id="deleteModalWarn" class="warn-box" style="display:none;margin-top:10px;"></div>
+      <div id="deleteRecycleNote" class="del-recycle-note">♻️ 所有刪除檔案將移至 Windows 資源回收筒，可隨時還原。</div>
+      <div class="actions" style="margin-top:14px;justify-content:flex-end;flex-wrap:wrap;gap:8px;">
+        <button id="btnDeleteModalCancel">取消</button>
+        <button class="danger" id="btnDeleteModalConfirm">🗑️ 確認移至資源回收筒</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="extractPresetModalBg" class="modal-bg">
+    <div class="modal" style="max-width:560px;">
+      <div class="panel-head">
+        <span id="extractPresetTitle">🎭 從場景抽取角色預設</span>
+        <button id="btnCloseExtractPreset">✕</button>
+      </div>
+      <div id="extractPresetSceneMeta" style="font-size:12px;color:var(--muted);margin-bottom:8px;word-break:break-all;"></div>
+      <div class="extract-row">
+        <label class="field-lbl" for="extractPersonSelect" id="lblExtractPerson">目標人物（Person Atom）：</label>
+        <select id="extractPersonSelect"></select>
+      </div>
+      <div class="extract-row">
+        <label class="field-lbl" for="extractPresetName" id="lblExtractPresetName">輸出預設名稱：</label>
+        <input type="text" id="extractPresetName" placeholder="CharacterName" />
+        <div id="extractFilePreview" style="font-size:11.5px;color:var(--muted);margin-top:4px;word-break:break-all;"></div>
+      </div>
+      <div class="extract-row" style="display:flex;flex-wrap:wrap;gap:14px;">
+        <label class="toggle"><input type="checkbox" id="extractIncludeClothing" checked /> <span id="lblExtractIncludeClothing">包含服飾（取消勾選則只抽素體外型與頭髮）</span></label>
+        <label class="toggle"><input type="checkbox" id="extractOverwrite" /> <span id="lblExtractOverwrite">覆蓋同名預設</span></label>
+      </div>
+      <div id="extractCuaBox" class="extract-cua-box" style="display:none;">
+        <div id="extractCuaTitle" style="font-weight:700;">🧩 偵測到綁定於此人物的 CUA（頭髮／飾物）：</div>
+        <ul id="extractCuaList" class="extract-cua-list"></ul>
+        <label class="toggle" style="margin-top:4px;"><input type="checkbox" id="extractIncludeCua" checked /> <span id="lblExtractIncludeCua">連同 ParentLink CUA 匯出 Blazedust CUAManager 預設與自動觸發（免開 VaM）</span></label>
+        <div id="extractTriggerWrap" style="margin-top:8px;">
+          <div class="extract-row" style="margin-top:6px;">
+            <label class="field-lbl" for="extractTriggerMode" id="lblExtractTriggerMode">自動觸發 Morph 模式：</label>
+            <select id="extractTriggerMode">
+              <option value="auto">自動建立專屬 0-Delta 空 Morph（推薦，不衝突）</option>
+              <option value="existing">使用場景現有自訂 Morph</option>
+            </select>
+          </div>
+          <div id="extractTriggerMorphRow" class="extract-row" style="display:none;margin-top:6px;">
+            <label class="field-lbl" for="extractTriggerMorphSelect" id="lblExtractTriggerMorph">選擇觸發 Morph：</label>
+            <select id="extractTriggerMorphSelect"></select>
+          </div>
+          <label class="toggle" style="margin-top:8px;"><input type="checkbox" id="extractUseBridge" /> <span id="lblExtractUseBridge">改用 VaM Bridge 即時擷取（備用，需 VaM 執行中）</span></label>
+          <div id="extractAutoOffloadWrap" style="display:none;margin-top:6px;">
+            <label class="toggle"><input type="checkbox" id="extractAutoOffload" checked /> <span id="lblExtractAutoOffload">完成抽取後自動卸載臨時掛載的場景</span></label>
+          </div>
+        </div>
+      </div>
+      <div id="extractWarnBox" class="warn-box" style="display:none;margin-top:10px;"></div>
+      <div id="extractPresetStatus" class="extract-status" style="display:none;"></div>
+      <div class="actions" style="margin-top:14px;justify-content:flex-end;flex-wrap:wrap;gap:8px;">
+        <button id="btnExtractGoProfiles" style="display:none;">⭐ 前往已儲存角色</button>
+        <button id="btnExtractPresetCancel">取消</button>
+        <button class="primary" id="btnExtractPresetSubmit">🎭 抽取預設</button>
       </div>
     </div>
   </div>
@@ -2484,7 +2653,57 @@
         inboxInstallToastFmt: '安裝完成：已安裝 {ok} · 跳過 {skip} · 失敗 {fail}',
         libDepsScanningFmt: '🔍 正在掃描依賴關係 ({done} / {total})… {pct}%',
         libDepsHubLookupFmt: '🌐 正在查詢 VaM Hub API ({done} / {total})… {pct}%',
-        libDepsScanDoneToast: '掃描完成！缺少：{missing} · VaM Hub 可下載：{hub}'
+        libDepsScanDoneToast: '掃描完成！缺少：{missing} · VaM Hub 可下載：{hub}',
+        extractPresetBtnHint: '從此場景抽取角色預設（.vap）',
+        extractPresetTitle: '🎭 從場景抽取角色預設',
+        extractPersonLabel: '目標人物（Person Atom）：',
+        extractPresetNameLabel: '輸出預設名稱：',
+        extractIncludeClothingLabel: '包含服飾（取消勾選則只抽素體外型與頭髮）',
+        extractOverwriteLabel: '覆蓋同名預設',
+        extractCuaTitleFmt: '🧩 偵測到 {n} 個 ParentLink CUA（頭髮／飾物）：',
+        extractIncludeCuaLabel: '連同 ParentLink CUA 匯出 Blazedust CUAManager 預設與自動觸發（免開 VaM）',
+        extractUseBridgeLabel: '改用 VaM Bridge 即時擷取（備用，需 VaM 執行中）',
+        extractCancelBtn: '取消',
+        extractTriggerModeLabel: '自動觸發 Morph 模式：',
+        extractTriggerAuto: '自動建立專屬 0-Delta 空 Morph（推薦，不衝突）',
+        extractTriggerExisting: '使用場景現有自訂 Morph',
+        extractTriggerMorphLabel: '選擇觸發 Morph：',
+        extractAutoOffloadLabel: '完成抽取後自動卸載臨時掛載的場景',
+        extractSubmitOffline: '🎭 離線抽取 .vap',
+        extractSubmitCuaOffline: '🧩 離線抽取 .vap + CUA',
+        extractSubmitCua: '🧩 透過 VaM 抽取 .vap + CUA',
+        extractGoProfiles: '⭐ 前往已儲存角色',
+        extractLoadingScene: '正在讀取場景人物資訊…',
+        extractNoPersons: '此場景中未找到任何 Person Atom。',
+        extractCuamMissingWarn: '⚠️ 未在套件庫偵測到 Blazedust CUAManager。仍可匯出預設檔，但需安裝並載入 CUAManager 插件才會自動觸發 CUA。',
+        extractVamNotRunningWarn: '⚠️ 偵測到 VaM 目前未執行：純離線 .vap 抽取可直接進行；若要連同 CUA 抽取精準骨骼座標，請先啟動 VaM 並載入 VaMVaultBridge.cs。',
+        extractPluginsNoteFmt: 'ℹ️ 此人物身上掛載了外掛：{list}（純 .vap 不含場景／人物插件設定）。',
+        extractOfflineDoneFmt: '✅ 已離線抽出預設：{vap}（{n} 個外觀區塊）',
+        extractCuaRunning: '⏳ 正在透過 VaM 載入場景並擷取 CUA 骨骼座標，請稍候…',
+        extractCuaDoneFmt: '✅ 已完成抽取！\n• .vap：{vap}\n• CUAManager 預設：{preset}（{n} 個 CUA）\n• 自動觸發：{trigger}\n• 觸發 Morph：{morph}\n\n💡 請在 VaM 重新載入 CUAManager 插件（或下次啟動 VaM）以讓新的自動觸發規則生效。',
+        extractCuaOffloadedFmt: '\n🧹 已自動卸載 {n} 個臨時掛載套件。',
+        extractNoCustomMorphs: '（此人物沒有自訂 Morph）',
+        extractCuaLinkedLabel: '已連動 CUAManager 預設：',
+        extractVamRedirectToast: '請先啟動 VaM（已為您切換至啟動頁面），啟動後再執行 CUA 抽取。',
+        delBtnHint: '移至 Windows 資源回收筒',
+        batchDeleteBtn: '🗑️ 移至資源回收筒',
+        delModalTitle: '🗑️ 移至 Windows 資源回收筒',
+        delModalCancel: '取消',
+        delModalConfirm: '🗑️ 確認移至資源回收筒',
+        delRecycleNote: '♻️ 所有刪除檔案將移至 Windows 資源回收筒，可隨時還原。',
+        delLoadingPreview: '正在檢查檔案與依賴關係…',
+        delPkgSummaryFmt: '即將把 <strong>{n}</strong> 個 .var 套件（約 <strong>{mb} MB</strong>）移至資源回收筒：',
+        delRevDepsWarnFmt: '⚠️ 警告：共有 {n} 個其他套件依賴即將刪除的套件（部分列示如下），刪除後可能導致缺少依賴：\n{list}',
+        delVamRunningWarn: '⚠️ 偵測到 VaM 目前正在執行中，若刪除已掛載的套件可能影響目前場景。',
+        delMountedNoteFmt: 'ℹ️ 其中 {n} 個套件目前已掛載，刪除前會先安全解除 NTFS 硬連結。',
+        delProfileSummaryFmt: '即將把角色預設 <strong>{name}</strong>（共 {n} 個檔案，{kb} KB）移至資源回收筒：',
+        delCuaFilesLabel: '同時移除關聯的 CUA 預設、自動觸發與 0-Delta Morph（{n} 個檔案）',
+        delInboxFileSummaryFmt: '即將把待安裝檔案 <strong>{name}</strong> 移至資源回收筒。',
+        delInboxAllSummaryFmt: '即將把待安裝資料夾（Install_New_Mods）內全部 <strong>{n}</strong> 個 .var 檔案移至資源回收筒。',
+        delInboxClearAllBtn: '🗑️ 清空待安裝',
+        delDoneToastFmt: '已移至資源回收筒：{n} 項',
+        delNoneMatched: '找不到符合條件的項目。',
+        delErrPrefix: '刪除失敗：'
       },
       'zh-CN': {
         inboxBtn: '📥 安装新 Mod',
@@ -2868,7 +3087,57 @@
         inboxInstallToastFmt: '安装完成：已安装 {ok} · 跳过 {skip} · 失败 {fail}',
         libDepsScanningFmt: '🔍 正在扫描依赖关系 ({done} / {total})… {pct}%',
         libDepsHubLookupFmt: '🌐 正在查询 VaM Hub API ({done} / {total})… {pct}%',
-        libDepsScanDoneToast: '扫描完成！缺少：{missing} · VaM Hub 可下载：{hub}'
+        libDepsScanDoneToast: '扫描完成！缺少：{missing} · VaM Hub 可下载：{hub}',
+        extractPresetBtnHint: '从此场景抽取角色预设（.vap）',
+        extractPresetTitle: '🎭 从场景抽取角色预设',
+        extractPersonLabel: '目标人物（Person Atom）：',
+        extractPresetNameLabel: '输出预设名称：',
+        extractIncludeClothingLabel: '包含服饰（取消勾选则只抽素体外型与头发）',
+        extractOverwriteLabel: '覆盖同名预设',
+        extractCuaTitleFmt: '🧩 检测到 {n} 个 ParentLink CUA（头发／饰物）：',
+        extractIncludeCuaLabel: '连同 ParentLink CUA 导出 Blazedust CUAManager 预设与自动触发（免开 VaM）',
+        extractUseBridgeLabel: '改用 VaM Bridge 实时捕获（备用，需 VaM 运行中）',
+        extractCancelBtn: '取消',
+        extractTriggerModeLabel: '自动触发 Morph 模式：',
+        extractTriggerAuto: '自动创建专属 0-Delta 空 Morph（推荐，不冲突）',
+        extractTriggerExisting: '使用场景现有自定义 Morph',
+        extractTriggerMorphLabel: '选择触发 Morph：',
+        extractAutoOffloadLabel: '完成抽取后自动卸载临时挂载的场景',
+        extractSubmitOffline: '🎭 离线抽取 .vap',
+        extractSubmitCuaOffline: '🧩 离线抽取 .vap + CUA',
+        extractSubmitCua: '🧩 通过 VaM 抽取 .vap + CUA',
+        extractGoProfiles: '⭐ 前往已保存角色',
+        extractLoadingScene: '正在读取场景人物信息…',
+        extractNoPersons: '此场景中未找到任何 Person Atom。',
+        extractCuamMissingWarn: '⚠️ 未在套件库检测到 Blazedust CUAManager。仍可导出预设文件，但需安装并加载 CUAManager 插件才会自动触发 CUA。',
+        extractVamNotRunningWarn: '⚠️ 检测到 VaM 当前未运行：纯离线 .vap 抽取可直接进行；若要连同 CUA 抽取精准骨骼坐标，请先启动 VaM 并加载 VaMVaultBridge.cs。',
+        extractPluginsNoteFmt: 'ℹ️ 此人物身上挂载了插件：{list}（纯 .vap 不含场景／人物插件设置）。',
+        extractOfflineDoneFmt: '✅ 已离线抽出预设：{vap}（{n} 个外观区块）',
+        extractCuaRunning: '⏳ 正在通过 VaM 加载场景并捕获 CUA 骨骼坐标，请稍候…',
+        extractCuaDoneFmt: '✅ 已完成抽取！\n• .vap：{vap}\n• CUAManager 预设：{preset}（{n} 个 CUA）\n• 自动触发：{trigger}\n• 触发 Morph：{morph}\n\n💡 请在 VaM 重新加载 CUAManager 插件（或下次启动 VaM）以让新的自动触发规则生效。',
+        extractCuaOffloadedFmt: '\n🧹 已自动卸载 {n} 个临时挂载套件。',
+        extractNoCustomMorphs: '（此人物没有自定义 Morph）',
+        extractCuaLinkedLabel: '已联动 CUAManager 预设：',
+        extractVamRedirectToast: '请先启动 VaM（已为您切换至启动页面），启动后再执行 CUA 抽取。',
+        delBtnHint: '移至 Windows 回收站',
+        batchDeleteBtn: '🗑️ 移至回收站',
+        delModalTitle: '🗑️ 移至 Windows 回收站',
+        delModalCancel: '取消',
+        delModalConfirm: '🗑️ 确认移至回收站',
+        delRecycleNote: '♻️ 所有删除文件将移至 Windows 回收站，可随时还原。',
+        delLoadingPreview: '正在检查文件与依赖关系…',
+        delPkgSummaryFmt: '即将把 <strong>{n}</strong> 个 .var 套件（约 <strong>{mb} MB</strong>）移至回收站：',
+        delRevDepsWarnFmt: '⚠️ 警告：共有 {n} 个其他套件依赖即将删除的套件（部分列示如下），删除后可能导致缺少依赖：\n{list}',
+        delVamRunningWarn: '⚠️ 检测到 VaM 当前正在运行中，若删除已挂载的套件可能影响当前场景。',
+        delMountedNoteFmt: 'ℹ️ 其中 {n} 个套件当前已挂载，删除前会先安全解除 NTFS 硬链接。',
+        delProfileSummaryFmt: '即将把角色预设 <strong>{name}</strong>（共 {n} 个文件，{kb} KB）移至回收站：',
+        delCuaFilesLabel: '同时移除关联的 CUA 预设、自动触发与 0-Delta Morph（{n} 个文件）',
+        delInboxFileSummaryFmt: '即将把待安装文件 <strong>{name}</strong> 移至回收站。',
+        delInboxAllSummaryFmt: '即将把待安装文件夹（Install_New_Mods）内全部 <strong>{n}</strong> 个 .var 文件移至回收站。',
+        delInboxClearAllBtn: '🗑️ 清空待安装',
+        delDoneToastFmt: '已移至回收站：{n} 项',
+        delNoneMatched: '找不到符合条件的项目。',
+        delErrPrefix: '删除失败：'
       },
       en: {
         inboxBtn: '📥 Install New Mods',
@@ -3252,7 +3521,57 @@
         inboxInstallToastFmt: 'Install finished: {ok} installed · {skip} skipped · {fail} failed',
         libDepsScanningFmt: '🔍 Scanning dependencies ({done} / {total})… {pct}%',
         libDepsHubLookupFmt: '🌐 Querying VaM Hub API ({done} / {total})… {pct}%',
-        libDepsScanDoneToast: 'Scan done! Missing: {missing} · On Hub: {hub}'
+        libDepsScanDoneToast: 'Scan done! Missing: {missing} · On Hub: {hub}',
+        extractPresetBtnHint: 'Extract character preset (.vap) from this scene',
+        extractPresetTitle: '🎭 Extract Character Preset from Scene',
+        extractPersonLabel: 'Target Person Atom:',
+        extractPresetNameLabel: 'Output Preset Name:',
+        extractIncludeClothingLabel: 'Include clothing (uncheck for look + hair only)',
+        extractOverwriteLabel: 'Overwrite existing preset with same name',
+        extractCuaTitleFmt: '🧩 Detected {n} ParentLink CUA item(s) on this Person:',
+        extractIncludeCuaLabel: 'Also export Blazedust CUAManager preset & auto-trigger (offline, no VaM needed)',
+        extractUseBridgeLabel: 'Use VaM Bridge live capture instead (fallback, requires VaM running)',
+        extractCancelBtn: 'Cancel',
+        extractTriggerModeLabel: 'Auto-Trigger Morph Mode:',
+        extractTriggerAuto: 'Auto-create dedicated 0-Delta Morph (Recommended, no conflicts)',
+        extractTriggerExisting: 'Use an existing custom Morph from scene',
+        extractTriggerMorphLabel: 'Trigger Morph:',
+        extractAutoOffloadLabel: 'Auto-offload temporarily mounted scene after extraction',
+        extractSubmitOffline: '🎭 Extract .vap Offline',
+        extractSubmitCuaOffline: '🧩 Extract .vap + CUA Offline',
+        extractSubmitCua: '🧩 Extract .vap + CUA via VaM',
+        extractGoProfiles: '⭐ Open Saved Profiles',
+        extractLoadingScene: 'Reading scene Person atoms…',
+        extractNoPersons: 'No Person atoms found in this scene.',
+        extractCuamMissingWarn: '⚠️ Blazedust CUAManager was not detected in your library. Files will still be exported, but CUAManager must be loaded in VaM for auto-triggers to fire.',
+        extractVamNotRunningWarn: '⚠️ VaM is not currently running: offline .vap extraction works immediately, while CUA bone-local extraction requires VaM running with VaMVaultBridge.cs loaded.',
+        extractPluginsNoteFmt: 'ℹ️ Plugins on this Person: {list} (pure .vap presets do not include scene/person plugins).',
+        extractOfflineDoneFmt: '✅ Extracted offline preset: {vap} ({n} appearance storables)',
+        extractCuaRunning: '⏳ Loading scene in VaM and capturing CUA bone transforms…',
+        extractCuaDoneFmt: '✅ Extraction complete!\n• .vap: {vap}\n• CUAManager Preset: {preset} ({n} CUA item(s))\n• Auto-Trigger: {trigger}\n• Trigger Morph: {morph}\n\n💡 Reload the CUAManager plugin in VaM (or restart VaM) to activate the new auto-trigger.',
+        extractCuaOffloadedFmt: '\n🧹 Auto-offloaded {n} temporarily mounted package(s).',
+        extractNoCustomMorphs: '(No custom morphs found on this Person)',
+        extractCuaLinkedLabel: 'Linked CUAManager preset(s):',
+        extractVamRedirectToast: 'Please launch VaM first (switched to Launch page), then retry CUA extraction.',
+        delBtnHint: 'Move to Windows Recycle Bin',
+        batchDeleteBtn: '🗑️ Move to Recycle Bin',
+        delModalTitle: '🗑️ Move to Windows Recycle Bin',
+        delModalCancel: 'Cancel',
+        delModalConfirm: '🗑️ Confirm Move to Recycle Bin',
+        delRecycleNote: '♻️ Deleted files are sent to the Windows Recycle Bin and can be restored anytime.',
+        delLoadingPreview: 'Checking files and dependencies…',
+        delPkgSummaryFmt: 'Move <strong>{n}</strong> .var package(s) (~<strong>{mb} MB</strong>) to the Recycle Bin:',
+        delRevDepsWarnFmt: '⚠️ Warning: {n} other package(s) depend on what you are deleting (sample below), which may cause missing dependencies:\n{list}',
+        delVamRunningWarn: '⚠️ VaM is currently running. Deleting mounted packages may disrupt the active scene.',
+        delMountedNoteFmt: 'ℹ️ {n} package(s) are currently mounted and will be safely unlinked first.',
+        delProfileSummaryFmt: 'Move saved profile <strong>{name}</strong> ({n} file(s), {kb} KB) to the Recycle Bin:',
+        delCuaFilesLabel: 'Also recycle linked CUA preset, auto-trigger & 0-Delta morph files ({n} file(s))',
+        delInboxFileSummaryFmt: 'Move pending inbox file <strong>{name}</strong> to the Recycle Bin.',
+        delInboxAllSummaryFmt: 'Move all <strong>{n}</strong> pending .var file(s) in Install_New_Mods to the Recycle Bin.',
+        delInboxClearAllBtn: '🗑️ Clear Inbox',
+        delDoneToastFmt: 'Moved to Recycle Bin: {n} item(s)',
+        delNoneMatched: 'No matching items found.',
+        delErrPrefix: 'Delete failed: '
       }
     };
 
@@ -3295,7 +3614,7 @@
       defaultInboxDir: '',
       vamhubConsent: false,
       lastConfig: null,
-      appVersion: 'v1.2.4',
+      appVersion: 'v1.3.0',
       selfUpdateActive: false,
       selfUpdateTimer: null,
       lastSeenVersion: '',
@@ -3606,6 +3925,49 @@
       document.getElementById('btnBackTop').textContent = t('backTop');
       document.getElementById('empty').textContent = t('empty');
       document.getElementById('searchInput').placeholder = state.tab === 'profiles' ? t('searchProfile') : t('searchPkg');
+
+      // Extract Preset modal static labels
+      const epTitle = document.getElementById('extractPresetTitle');
+      if (epTitle) epTitle.textContent = t('extractPresetTitle');
+      const epPersonLbl = document.getElementById('lblExtractPerson');
+      if (epPersonLbl) epPersonLbl.textContent = t('extractPersonLabel');
+      const epNameLbl = document.getElementById('lblExtractPresetName');
+      if (epNameLbl) epNameLbl.textContent = t('extractPresetNameLabel');
+      const epClothLbl = document.getElementById('lblExtractIncludeClothing');
+      if (epClothLbl) epClothLbl.textContent = t('extractIncludeClothingLabel');
+      const epOverLbl = document.getElementById('lblExtractOverwrite');
+      if (epOverLbl) epOverLbl.textContent = t('extractOverwriteLabel');
+      const epCuaLbl = document.getElementById('lblExtractIncludeCua');
+      if (epCuaLbl) epCuaLbl.textContent = t('extractIncludeCuaLabel');
+      const epTrigModeLbl = document.getElementById('lblExtractTriggerMode');
+      if (epTrigModeLbl) epTrigModeLbl.textContent = t('extractTriggerModeLabel');
+      const epTrigModeSel = document.getElementById('extractTriggerMode');
+      if (epTrigModeSel && epTrigModeSel.options.length >= 2) {
+        epTrigModeSel.options[0].textContent = t('extractTriggerAuto');
+        epTrigModeSel.options[1].textContent = t('extractTriggerExisting');
+      }
+      const epTrigMorphLbl = document.getElementById('lblExtractTriggerMorph');
+      if (epTrigMorphLbl) epTrigMorphLbl.textContent = t('extractTriggerMorphLabel');
+      const epAutoOffLbl = document.getElementById('lblExtractAutoOffload');
+      if (epAutoOffLbl) epAutoOffLbl.textContent = t('extractAutoOffloadLabel');
+      const epUseBridgeLbl = document.getElementById('lblExtractUseBridge');
+      if (epUseBridgeLbl) epUseBridgeLbl.textContent = t('extractUseBridgeLabel');
+      const epCancel = document.getElementById('btnExtractPresetCancel');
+      if (epCancel) epCancel.textContent = t('extractCancelBtn');
+      const epGoProf = document.getElementById('btnExtractGoProfiles');
+      if (epGoProf) epGoProf.textContent = t('extractGoProfiles');
+
+      // Delete modal & batch delete button static labels
+      const bdBtn = document.getElementById('btnBatchDelete');
+      if (bdBtn) bdBtn.textContent = t('batchDeleteBtn');
+      const dmTitle = document.getElementById('deleteModalTitle');
+      if (dmTitle) dmTitle.textContent = t('delModalTitle');
+      const dmCancel = document.getElementById('btnDeleteModalCancel');
+      if (dmCancel) dmCancel.textContent = t('delModalCancel');
+      const dmConfirm = document.getElementById('btnDeleteModalConfirm');
+      if (dmConfirm) dmConfirm.textContent = t('delModalConfirm');
+      const dmNote = document.getElementById('deleteRecycleNote');
+      if (dmNote) dmNote.textContent = t('delRecycleNote');
 
       // Batch category bar
       document.getElementById('btnBatchMode').textContent = t('batchBtn');
@@ -4466,6 +4828,9 @@
 
     function renderDepsModalContent(d) {
       let html = '<div><strong>Active:</strong> ' + d.active.length + ' · <strong>Vault Mounted:</strong> ' + d.vault_mounted.length + ' · <strong>Vault Unmounted:</strong> ' + d.vault_unmounted.length + ' · <strong style="color:var(--warn);">Missing:</strong> ' + d.missing.length + ' · <strong style="color:#93c5fd;">Older:</strong> ' + d.older.length + '</div>';
+      if (d.cua_presets && d.cua_presets.length) {
+        html += '<div style="margin-top:8px;font-size:12px;color:#c4b5fd;"><strong>' + escapeHtml(t('extractCuaLinkedLabel')) + '</strong> ' + escapeHtml(d.cua_presets.join(', ')) + '</div>';
+      }
       lastModalDownloadable = collectDownloadableHubDeps(d.missing, d.older);
       if (lastModalDownloadable.length > 0) {
         const totMb = sumDownloadableMb(lastModalDownloadable);
@@ -4577,11 +4942,12 @@
             badge +
             '<div class="card-tools">' +
               '<button class="mini-btn btn-profile-deps" title="' + escapeHtml(t('depsBtnHint')) + '">ℹ️</button>' +
+              '<button class="mini-btn btn-delete-profile" title="' + escapeHtml(t('delBtnHint')) + '">🗑️</button>' +
             '</div>' +
           '</div>' +
           '<div class="card-body">' +
             '<div class="meta-row"><span class="creator">' + escapeHtml(t('profileLabel')) + '</span><span>' + escapeHtml(t('vaultDepsLabel')) + ': ' + p.total_vault_deps + '</span></div>' +
-            '<div class="pkg-title">' + escapeHtml(p.name) + '</div>' +
+            '<div class="pkg-title">' + escapeHtml(p.name) + (p.has_cua_preset ? '<span class="cua-pill">🧩 CUA</span>' : '') + '</div>' +
             '<div class="card-actions"><button class="char-btn btn-mount-profile" ' + (p.total_vault_deps === 0 ? 'disabled' : '') + '>' + btnLabel + '</button></div>' +
           '</div>';
         const pImgEl = card.querySelector('.thumb-wrap img');
@@ -4596,6 +4962,13 @@
           pDepsBtn.addEventListener('click', (ev) => {
             ev.stopPropagation();
             openProfileDepsModal(p.rel_path, p.name);
+          });
+        }
+        const pDelBtn = card.querySelector('.btn-delete-profile');
+        if (pDelBtn) {
+          pDelBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            openDeleteProfileModal(p.rel_path);
           });
         }
         card.querySelector('.btn-mount-profile').addEventListener('click', async (ev) => {
@@ -4683,8 +5056,10 @@
             (item.is_mounted ? '<span class="badge">' + escapeHtml(t('badgeMounted')) + '</span>' : '') +
             batchCheckHtml +
             '<div class="card-tools">' +
+              (isSceneCat && firstScene ? '<button class="mini-btn btn-extract-preset" title="' + escapeHtml(t('extractPresetBtnHint')) + '">&#127917;</button>' : '') +
               '<button class="mini-btn btn-fav ' + (item.is_favorite ? 'fav-on' : '') + '" title="Favorite">' + (item.is_favorite ? '★' : '☆') + '</button>' +
               '<button class="mini-btn btn-deps" title="' + escapeHtml(t('depsBtnHint')) + '">ℹ️</button>' +
+              '<button class="mini-btn btn-delete-pkg" title="' + escapeHtml(t('delBtnHint')) + '">🗑️</button>' +
             '</div>' +
           '</div>' +
           '<div class="card-body">' +
@@ -4753,6 +5128,23 @@
         });
 
         card.querySelector('.btn-deps').addEventListener('click', () => openDepsModal(item.uid));
+
+        const delPkgBtn = card.querySelector('.btn-delete-pkg');
+        if (delPkgBtn) {
+          delPkgBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            openDeletePackagesModal({ uids: [item.uid] });
+          });
+        }
+
+        const extractBtn = card.querySelector('.btn-extract-preset');
+        if (extractBtn) {
+          extractBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const scenePath = selEl ? selEl.value : (firstScene ? firstScene.path : '');
+            if (scenePath) openExtractPresetModal(item, scenePath);
+          });
+        }
 
         const tagBtn = card.querySelector('button.tag-pill');
         if (tagBtn) {
@@ -4870,8 +5262,25 @@
             inboxPendingMap[String(pend[i].filename).toLowerCase()] = true;
           }
         }
-        if (d.pending_count === 0) box.innerHTML = t('inboxEmpty').replace('{dir}', escapeHtml(d.inbox_dir));
-        else box.innerHTML = t('inboxPending').replace('{n}', String(d.pending_count)).replace('{mb}', String(d.pending_mb)) + '<ul class="dep-list">' + pend.map(p => '<li><span>' + escapeHtml(p.filename) + '</span><span>' + p.size_mb + ' MB</span></li>').join('') + '</ul>';
+        if (d.pending_count === 0) {
+          box.innerHTML = t('inboxEmpty').replace('{dir}', escapeHtml(d.inbox_dir));
+        } else {
+          box.innerHTML =
+            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
+              '<span>' + t('inboxPending').replace('{n}', String(d.pending_count)).replace('{mb}', String(d.pending_mb)) + '</span>' +
+              '<button class="danger" id="btnClearInboxAll" style="padding:4px 10px;font-size:12px;">' + escapeHtml(t('delInboxClearAllBtn')) + '</button>' +
+            '</div>' +
+            '<ul class="dep-list">' + pend.map(p => '<li><span>' + escapeHtml(p.filename) + '</span><span>' + p.size_mb + ' MB<button class="btn-del-inline btn-del-inbox-item" data-fn="' + escapeHtml(p.filename) + '" title="' + escapeHtml(t('delBtnHint')) + '">🗑️</button></span></li>').join('') + '</ul>';
+          const clearBtn = document.getElementById('btnClearInboxAll');
+          if (clearBtn) clearBtn.addEventListener('click', () => openDeleteInboxModal([], true, d.pending_count));
+          const itemBtns = box.querySelectorAll('.btn-del-inbox-item');
+          for (let bi = 0; bi < itemBtns.length; bi++) {
+            itemBtns[bi].addEventListener('click', (ev) => {
+              const fn = ev.currentTarget.getAttribute('data-fn') || '';
+              if (fn) openDeleteInboxModal([fn], false, 1);
+            });
+          }
+        }
         if (d.last_report) renderInboxReport(d.last_report);
       } catch (e) { box.textContent = 'Error: ' + e.message; }
     }
@@ -5025,6 +5434,534 @@
         toast(t('offloadPkgDoneToast').replace('{n}', String(r.unmounted_count || 0)), 5000);
         await Promise.all([loadStats(), loadScenes()]);
       } catch (e) { toast('Failed: ' + e.message, 5000); }
+    });
+
+    const extractState = {
+      uid: '',
+      scenePath: '',
+      persons: [],
+      cuamStatus: 'missing',
+      vamRunning: false,
+      pollTimer: null
+    };
+
+    function sanitizePresetNameClient(raw) {
+      let s = String(raw || '').trim();
+      if (s.toLowerCase().indexOf('preset_') === 0 && s.length > 7) s = s.slice(7).trim();
+      s = s.replace(/[<>:"/\\|?*]+/g, '_').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '');
+      return s || 'Extracted';
+    }
+
+    function updateExtractFilePreview() {
+      const nameVal = sanitizePresetNameClient(document.getElementById('extractPresetName').value);
+      const incCua = document.getElementById('extractCuaBox').style.display !== 'none' && document.getElementById('extractIncludeCua').checked;
+      const useBridge = incCua && document.getElementById('extractUseBridge').checked;
+      let txt = 'Custom/Atom/Person/Appearance/Preset_' + nameVal + '.vap (+ .jpg)';
+      if (incCua) {
+        txt += '  +  preset_' + nameVal + '.json  +  options_VAMA_' + nameVal + '.json';
+      }
+      document.getElementById('extractFilePreview').textContent = txt;
+      if (!incCua) {
+        document.getElementById('btnExtractPresetSubmit').textContent = t('extractSubmitOffline');
+      } else if (useBridge) {
+        document.getElementById('btnExtractPresetSubmit').textContent = t('extractSubmitCua');
+      } else {
+        document.getElementById('btnExtractPresetSubmit').textContent = t('extractSubmitCuaOffline');
+      }
+    }
+
+    function updateExtractWarnings() {
+      const pSel = document.getElementById('extractPersonSelect');
+      const idx = parseInt(pSel.value || '0', 10);
+      const person = extractState.persons[idx] || extractState.persons[0];
+      const warnBox = document.getElementById('extractWarnBox');
+      if (!person) {
+        warnBox.style.display = 'none';
+        return;
+      }
+      const cuas = person.linked_cuas || [];
+      const incCua = document.getElementById('extractCuaBox').style.display !== 'none' && document.getElementById('extractIncludeCua').checked;
+      const useBridge = incCua && document.getElementById('extractUseBridge').checked;
+      const warns = [];
+      if (cuas.length > 0) {
+        if (useBridge && !extractState.vamRunning) warns.push(t('extractVamNotRunningWarn'));
+        if (extractState.cuamStatus === 'missing') warns.push(t('extractCuamMissingWarn'));
+      }
+      if (person.person_plugins && person.person_plugins.length > 0) {
+        warns.push(t('extractPluginsNoteFmt').replace('{list}', person.person_plugins.slice(0, 6).join(', ')));
+      }
+      if (warns.length > 0) {
+        warnBox.style.display = 'block';
+        warnBox.textContent = warns.join('\n');
+        warnBox.style.whiteSpace = 'pre-line';
+      } else {
+        warnBox.style.display = 'none';
+      }
+    }
+
+    function syncExtractPersonDetails() {
+      const pSel = document.getElementById('extractPersonSelect');
+      const idx = parseInt(pSel.value || '0', 10);
+      const person = extractState.persons[idx] || extractState.persons[0];
+      const cuaBox = document.getElementById('extractCuaBox');
+      const cuaList = document.getElementById('extractCuaList');
+      const morphSel = document.getElementById('extractTriggerMorphSelect');
+
+      if (!person) {
+        cuaBox.style.display = 'none';
+        document.getElementById('extractWarnBox').style.display = 'none';
+        updateExtractFilePreview();
+        return;
+      }
+
+      const cuas = person.linked_cuas || [];
+      if (cuas.length > 0) {
+        cuaBox.style.display = 'block';
+        document.getElementById('extractCuaTitle').textContent = t('extractCuaTitleFmt').replace('{n}', String(cuas.length));
+        cuaList.innerHTML = cuas.map((c) => {
+          const detail = (c.link_rb ? ' → ' + c.link_rb : '') + (c.asset_name ? ' (' + c.asset_name + ')' : '');
+          return '<li>' + escapeHtml(c.id + detail) + '</li>';
+        }).join('');
+        document.getElementById('extractIncludeCua').checked = true;
+        document.getElementById('extractUseBridge').checked = false;
+      } else {
+        cuaBox.style.display = 'none';
+        document.getElementById('extractIncludeCua').checked = false;
+        document.getElementById('extractUseBridge').checked = false;
+      }
+
+      const morphs = person.custom_morphs || [];
+      if (morphs.length > 0) {
+        morphSel.innerHTML = morphs.map((m) => '<option value="' + escapeHtml(m.name) + '">' + escapeHtml(m.name + ' (' + m.value + ')') + '</option>').join('');
+      } else {
+        morphSel.innerHTML = '<option value="">' + escapeHtml(t('extractNoCustomMorphs')) + '</option>';
+      }
+
+      syncExtractTriggerControls();
+    }
+
+    function syncExtractTriggerControls() {
+      const incCua = document.getElementById('extractCuaBox').style.display !== 'none' && document.getElementById('extractIncludeCua').checked;
+      document.getElementById('extractTriggerWrap').style.display = incCua ? 'block' : 'none';
+      const isExisting = document.getElementById('extractTriggerMode').value === 'existing';
+      document.getElementById('extractTriggerMorphRow').style.display = (incCua && isExisting) ? 'block' : 'none';
+      const useBridge = incCua && document.getElementById('extractUseBridge').checked;
+      document.getElementById('extractAutoOffloadWrap').style.display = useBridge ? 'block' : 'none';
+      updateExtractWarnings();
+      updateExtractFilePreview();
+    }
+
+    function closeExtractPresetModal() {
+      if (extractState.pollTimer) {
+        clearInterval(extractState.pollTimer);
+        extractState.pollTimer = null;
+      }
+      document.getElementById('extractPresetModalBg').classList.remove('visible');
+    }
+
+    async function openExtractPresetModal(item, scenePath) {
+      if (extractState.pollTimer) {
+        clearInterval(extractState.pollTimer);
+        extractState.pollTimer = null;
+      }
+      extractState.uid = item.uid;
+      extractState.scenePath = scenePath;
+      extractState.persons = [];
+
+      const bg = document.getElementById('extractPresetModalBg');
+      const statusEl = document.getElementById('extractPresetStatus');
+      const goProfBtn = document.getElementById('btnExtractGoProfiles');
+      const submitBtn = document.getElementById('btnExtractPresetSubmit');
+      document.getElementById('extractPresetSceneMeta').textContent = item.uid + ' · ' + scenePath;
+      document.getElementById('extractPersonSelect').innerHTML = '';
+      document.getElementById('extractPresetName').value = sanitizePresetNameClient(item.pkg_name);
+      document.getElementById('extractCuaBox').style.display = 'none';
+      document.getElementById('extractWarnBox').style.display = 'none';
+      document.getElementById('extractOverwrite').checked = false;
+      document.getElementById('extractIncludeClothing').checked = true;
+      document.getElementById('extractTriggerMode').value = 'auto';
+      goProfBtn.style.display = 'none';
+      submitBtn.disabled = true;
+      statusEl.className = 'extract-status';
+      statusEl.style.display = 'block';
+      statusEl.textContent = t('extractLoadingScene');
+      bg.classList.add('visible');
+
+      try {
+        const res = await api('/api/scene_persons?uid=' + encodeURIComponent(item.uid) + '&scene_path=' + encodeURIComponent(scenePath));
+        extractState.persons = res.persons || [];
+        extractState.cuamStatus = res.cuamanager_status || 'missing';
+        extractState.vamRunning = !!res.vam_running;
+        if (res.suggested_name) {
+          document.getElementById('extractPresetName').value = res.suggested_name;
+        }
+        const pSel = document.getElementById('extractPersonSelect');
+        if (!extractState.persons.length) {
+          statusEl.className = 'extract-status err';
+          statusEl.textContent = t('extractNoPersons');
+          return;
+        }
+        pSel.innerHTML = extractState.persons.map((p, i) => {
+          const cuaTag = (p.linked_cuas && p.linked_cuas.length) ? ' · 🧩' + p.linked_cuas.length : '';
+          const label = p.atom_id + ' (' + p.gender + ' · ' + p.hair_count + 'H/' + p.clothing_count + 'C' + cuaTag + ')';
+          return '<option value="' + i + '">' + escapeHtml(label) + '</option>';
+        }).join('');
+        statusEl.style.display = 'none';
+        submitBtn.disabled = false;
+        syncExtractPersonDetails();
+      } catch (e) {
+        statusEl.className = 'extract-status err';
+        statusEl.textContent = 'Error: ' + e.message;
+      }
+    }
+
+    document.getElementById('btnCloseExtractPreset').addEventListener('click', closeExtractPresetModal);
+    document.getElementById('btnExtractPresetCancel').addEventListener('click', closeExtractPresetModal);
+    document.getElementById('extractPresetModalBg').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeExtractPresetModal(); });
+    document.getElementById('extractPersonSelect').addEventListener('change', syncExtractPersonDetails);
+    document.getElementById('extractPresetName').addEventListener('input', updateExtractFilePreview);
+    document.getElementById('extractIncludeCua').addEventListener('change', syncExtractTriggerControls);
+    document.getElementById('extractUseBridge').addEventListener('change', syncExtractTriggerControls);
+    document.getElementById('extractTriggerMode').addEventListener('change', syncExtractTriggerControls);
+    document.getElementById('btnExtractGoProfiles').addEventListener('click', () => {
+      closeExtractPresetModal();
+      switchTab('profiles');
+    });
+
+    document.getElementById('btnExtractPresetSubmit').addEventListener('click', async () => {
+      const idx = parseInt(document.getElementById('extractPersonSelect').value || '0', 10);
+      const person = extractState.persons[idx] || extractState.persons[0];
+      if (!person) return;
+      const presetName = document.getElementById('extractPresetName').value.trim();
+      const includeClothing = document.getElementById('extractIncludeClothing').checked;
+      const includeCua = document.getElementById('extractCuaBox').style.display !== 'none' && document.getElementById('extractIncludeCua').checked;
+      const useBridge = includeCua && document.getElementById('extractUseBridge').checked;
+      const triggerMode = document.getElementById('extractTriggerMode').value;
+      const triggerMorphName = document.getElementById('extractTriggerMorphSelect').value || '';
+      const autoOffloadAfter = document.getElementById('extractAutoOffload').checked;
+      const overwrite = document.getElementById('extractOverwrite').checked;
+
+      const submitBtn = document.getElementById('btnExtractPresetSubmit');
+      const statusEl = document.getElementById('extractPresetStatus');
+      const goProfBtn = document.getElementById('btnExtractGoProfiles');
+      submitBtn.disabled = true;
+      goProfBtn.style.display = 'none';
+      statusEl.className = 'extract-status';
+      statusEl.style.display = 'block';
+      statusEl.style.whiteSpace = 'pre-line';
+      statusEl.textContent = useBridge ? t('extractCuaRunning') : t('extractLoadingScene');
+
+      try {
+        const res = await api('/api/extract_preset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            uid: extractState.uid,
+            scene_path: extractState.scenePath,
+            person_id: person.atom_id,
+            preset_name: presetName,
+            include_clothing: includeClothing,
+            include_cua: includeCua,
+            use_bridge: useBridge,
+            trigger_mode: triggerMode,
+            trigger_morph_name: triggerMorphName,
+            auto_offload_after: autoOffloadAfter,
+            overwrite: overwrite
+          })
+        });
+        if (res.vam_not_running) {
+          closeExtractPresetModal();
+          toast(t('extractVamRedirectToast'), 5000);
+          await openLaunchPage(extractState.uid);
+          return;
+        }
+        if (!includeCua) {
+          statusEl.className = 'extract-status ok';
+          statusEl.textContent = t('extractOfflineDoneFmt')
+            .replace('{vap}', res.vap_rel_path || '')
+            .replace('{n}', String(res.storables_count || 0));
+          goProfBtn.style.display = '';
+          toast(statusEl.textContent, 4500);
+          await loadStats();
+          submitBtn.disabled = false;
+          return;
+        }
+        if (!useBridge) {
+          const msg = t('extractCuaDoneFmt')
+            .replace('{vap}', res.vap_rel_path || '')
+            .replace('{preset}', res.cuam_preset_rel_path || '')
+            .replace('{n}', String(res.cua_count || 0))
+            .replace('{trigger}', res.cuam_trigger_rel_path || '')
+            .replace('{morph}', res.trigger_morph_name || '');
+          statusEl.className = 'extract-status ok';
+          statusEl.textContent = msg;
+          goProfBtn.style.display = '';
+          toast(t('extractOfflineDoneFmt').replace('{vap}', res.vap_rel_path || '').replace('{n}', String(res.cua_count || 0)), 5000);
+          await loadStats();
+          submitBtn.disabled = false;
+          return;
+        }
+
+        // Async CUA extraction polling
+        extractState.pollTimer = setInterval(async () => {
+          try {
+            const prog = await api('/api/extract_preset_progress');
+            if (prog.running) {
+              statusEl.textContent = t('extractCuaRunning') + (prog.message ? '\n' + prog.message : '');
+              return;
+            }
+            clearInterval(extractState.pollTimer);
+            extractState.pollTimer = null;
+            submitBtn.disabled = false;
+            if (prog.phase === 'done' && prog.result) {
+              const rr = prog.result;
+              let msg = t('extractCuaDoneFmt')
+                .replace('{vap}', rr.vap_rel_path || '')
+                .replace('{preset}', rr.cuam_preset_rel_path || '')
+                .replace('{n}', String(rr.cua_count || 0))
+                .replace('{trigger}', rr.cuam_trigger_rel_path || '')
+                .replace('{morph}', rr.trigger_morph_name || '');
+              if (rr.offloaded_count && rr.offloaded_count > 0) {
+                msg += t('extractCuaOffloadedFmt').replace('{n}', String(rr.offloaded_count));
+              }
+              statusEl.className = 'extract-status ok';
+              statusEl.textContent = msg;
+              goProfBtn.style.display = '';
+              toast(t('extractOfflineDoneFmt').replace('{vap}', rr.vap_rel_path || '').replace('{n}', String(rr.cua_count || 0)), 5000);
+              await Promise.all([loadStats(), loadScenes()]);
+            } else {
+              statusEl.className = 'extract-status err';
+              statusEl.textContent = 'Error: ' + (prog.error || 'Unknown error');
+            }
+          } catch (pe) {
+            clearInterval(extractState.pollTimer);
+            extractState.pollTimer = null;
+            submitBtn.disabled = false;
+            statusEl.className = 'extract-status err';
+            statusEl.textContent = 'Error: ' + pe.message;
+          }
+        }, 500);
+      } catch (e) {
+        statusEl.className = 'extract-status err';
+        statusEl.textContent = 'Error: ' + e.message;
+        submitBtn.disabled = false;
+      }
+    });
+
+    let pendingDeleteCtx = null;
+
+    function closeDeleteModal() {
+      pendingDeleteCtx = null;
+      document.getElementById('deleteModalBg').classList.remove('visible');
+    }
+
+    async function openDeletePackagesModal(opts) {
+      const bg = document.getElementById('deleteModalBg');
+      const sumEl = document.getElementById('deleteModalSummary');
+      const listEl = document.getElementById('deleteModalList');
+      const cuaWrap = document.getElementById('deleteCuaWrap');
+      const warnEl = document.getElementById('deleteModalWarn');
+      const confirmBtn = document.getElementById('btnDeleteModalConfirm');
+
+      pendingDeleteCtx = { kind: 'packages', opts: opts };
+      cuaWrap.style.display = 'none';
+      listEl.style.display = 'none';
+      warnEl.style.display = 'none';
+      sumEl.textContent = t('delLoadingPreview');
+      confirmBtn.disabled = true;
+      bg.classList.add('visible');
+
+      try {
+        const preview = await api('/api/delete_preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            kind: 'packages',
+            uids: opts.uids || null,
+            creator: opts.creator || '',
+            only_current_tab: !!opts.only_current_tab,
+            source_tab: opts.source_tab || '',
+            source_subcat: opts.source_subcat || ''
+          })
+        });
+        if (!preview.count) {
+          sumEl.textContent = t('delNoneMatched');
+          return;
+        }
+        sumEl.innerHTML = t('delPkgSummaryFmt')
+          .replace('{n}', String(preview.count))
+          .replace('{mb}', String(preview.total_mb));
+        if (preview.sample_uids && preview.sample_uids.length) {
+          const more = preview.count > preview.sample_uids.length ? '\n… +' + (preview.count - preview.sample_uids.length) : '';
+          listEl.textContent = preview.sample_uids.join('\n') + more;
+          listEl.style.whiteSpace = 'pre-line';
+          listEl.style.display = 'block';
+        }
+        const warns = [];
+        if (preview.mounted_count > 0) {
+          warns.push(t('delMountedNoteFmt').replace('{n}', String(preview.mounted_count)));
+        }
+        if (preview.vam_running && preview.mounted_count > 0) {
+          warns.push(t('delVamRunningWarn'));
+        }
+        if (preview.reverse_deps_count > 0) {
+          warns.push(
+            t('delRevDepsWarnFmt')
+              .replace('{n}', String(preview.reverse_deps_count))
+              .replace('{list}', (preview.reverse_deps_sample || []).join(', '))
+          );
+        }
+        if (warns.length) {
+          warnEl.textContent = warns.join('\n\n');
+          warnEl.style.whiteSpace = 'pre-line';
+          warnEl.style.display = 'block';
+        }
+        confirmBtn.disabled = false;
+      } catch (e) {
+        sumEl.textContent = t('delErrPrefix') + e.message;
+      }
+    }
+
+    async function openDeleteProfileModal(relPath) {
+      const bg = document.getElementById('deleteModalBg');
+      const sumEl = document.getElementById('deleteModalSummary');
+      const listEl = document.getElementById('deleteModalList');
+      const cuaWrap = document.getElementById('deleteCuaWrap');
+      const cuaList = document.getElementById('deleteCuaList');
+      const warnEl = document.getElementById('deleteModalWarn');
+      const confirmBtn = document.getElementById('btnDeleteModalConfirm');
+
+      pendingDeleteCtx = { kind: 'profile', rel: relPath };
+      cuaWrap.style.display = 'none';
+      listEl.style.display = 'none';
+      warnEl.style.display = 'none';
+      sumEl.textContent = t('delLoadingPreview');
+      confirmBtn.disabled = true;
+      bg.classList.add('visible');
+
+      try {
+        const preview = await api('/api/delete_preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind: 'profile', rel: relPath })
+        });
+        const prim = preview.primary_files || [];
+        const cua = preview.cua_files || [];
+        sumEl.innerHTML = t('delProfileSummaryFmt')
+          .replace('{name}', escapeHtml(preview.name || relPath))
+          .replace('{n}', String(prim.length))
+          .replace('{kb}', String(preview.total_kb || 0));
+        listEl.textContent = prim.join('\n');
+        listEl.style.whiteSpace = 'pre-line';
+        listEl.style.display = 'block';
+        if (cua.length > 0) {
+          document.getElementById('chkDeleteCuaFiles').checked = true;
+          document.getElementById('lblDeleteCuaFiles').textContent = t('delCuaFilesLabel').replace('{n}', String(cua.length));
+          cuaList.textContent = cua.join('\n');
+          cuaList.style.whiteSpace = 'pre-line';
+          cuaWrap.style.display = 'block';
+        }
+        confirmBtn.disabled = false;
+      } catch (e) {
+        sumEl.textContent = t('delErrPrefix') + e.message;
+      }
+    }
+
+    function openDeleteInboxModal(filenames, deleteAll, count) {
+      const bg = document.getElementById('deleteModalBg');
+      const sumEl = document.getElementById('deleteModalSummary');
+      const listEl = document.getElementById('deleteModalList');
+      const cuaWrap = document.getElementById('deleteCuaWrap');
+      const warnEl = document.getElementById('deleteModalWarn');
+      const confirmBtn = document.getElementById('btnDeleteModalConfirm');
+
+      pendingDeleteCtx = { kind: 'inbox', filenames: filenames, deleteAll: !!deleteAll };
+      cuaWrap.style.display = 'none';
+      warnEl.style.display = 'none';
+      if (deleteAll) {
+        sumEl.innerHTML = t('delInboxAllSummaryFmt').replace('{n}', String(count || 0));
+        listEl.style.display = 'none';
+      } else {
+        sumEl.innerHTML = t('delInboxFileSummaryFmt').replace('{name}', escapeHtml(filenames[0] || ''));
+        listEl.style.display = 'none';
+      }
+      confirmBtn.disabled = false;
+      bg.classList.add('visible');
+    }
+
+    document.getElementById('btnCloseDeleteModal').addEventListener('click', closeDeleteModal);
+    document.getElementById('btnDeleteModalCancel').addEventListener('click', closeDeleteModal);
+    document.getElementById('deleteModalBg').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeDeleteModal(); });
+
+    const batchDeleteBtn = document.getElementById('btnBatchDelete');
+    if (batchDeleteBtn) {
+      batchDeleteBtn.addEventListener('click', () => {
+        if (state.batchScope === 'creator') {
+          const creator = document.getElementById('batchCreatorSelect').value || '';
+          if (!creator) { toast(t('delNoneMatched')); return; }
+          openDeletePackagesModal({
+            creator: creator,
+            only_current_tab: document.getElementById('batchOnlyCurrentTab').checked,
+            source_tab: state.tab,
+            source_subcat: state.subcat
+          });
+        } else {
+          const uids = Object.keys(state.selectedUids);
+          if (!uids.length) { toast(t('delNoneMatched')); return; }
+          openDeletePackagesModal({ uids: uids });
+        }
+      });
+    }
+
+    document.getElementById('btnDeleteModalConfirm').addEventListener('click', async () => {
+      const ctx = pendingDeleteCtx;
+      if (!ctx) return;
+      const btn = document.getElementById('btnDeleteModalConfirm');
+      btn.disabled = true;
+      try {
+        if (ctx.kind === 'packages') {
+          const res = await api('/api/delete_packages', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              uids: ctx.opts.uids || null,
+              creator: ctx.opts.creator || '',
+              only_current_tab: !!ctx.opts.only_current_tab,
+              source_tab: ctx.opts.source_tab || '',
+              source_subcat: ctx.opts.source_subcat || ''
+            })
+          });
+          closeDeleteModal();
+          if (state.batchMode) {
+            state.selectedUids = {};
+            updateBatchCountLabel();
+          }
+          toast(t('delDoneToastFmt').replace('{n}', String(res.deleted_count || 0)), 4500);
+          await Promise.all([loadStats(), loadCreators(), loadScenes()]);
+        } else if (ctx.kind === 'profile') {
+          const delCua = document.getElementById('deleteCuaWrap').style.display !== 'none' && document.getElementById('chkDeleteCuaFiles').checked;
+          const res = await api('/api/delete_profile', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ rel: ctx.rel, delete_cua_files: delCua })
+          });
+          closeDeleteModal();
+          toast(t('delDoneToastFmt').replace('{n}', String(res.deleted_count || 0)), 4500);
+          await Promise.all([loadStats(), loadProfiles()]);
+        } else if (ctx.kind === 'inbox') {
+          const res = await api('/api/delete_inbox', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ filenames: ctx.filenames || [], delete_all: !!ctx.deleteAll })
+          });
+          closeDeleteModal();
+          toast(t('delDoneToastFmt').replace('{n}', String(res.deleted_count || 0)), 4500);
+          await Promise.all([loadStats(), loadInbox()]);
+        }
+      } catch (e) {
+        toast(t('delErrPrefix') + e.message, 5000);
+        btn.disabled = false;
+      }
     });
 
     (function initSidebarCollapse() {

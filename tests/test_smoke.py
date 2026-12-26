@@ -1,4 +1,4 @@
-"""Smoke tests for VAM Assistant v1.2.4."""
+"""Smoke tests for VAM Assistant v1.3.0."""
 
 from __future__ import annotations
 
@@ -92,10 +92,13 @@ def test_old_chromium_compat() -> None:
         'id="btnOffloadPkgConfirm"',
         'id="btnExitApp"',
         'id="exitModalBg"',
+        'id="extractPresetModalBg"',
+        'id="deleteModalBg"',
+        'id="btnBatchDelete"',
         'class="btn-launch-hero"',
     ):
         assert required in html, f"Missing required element {required!r}"
-    print("PASS: old-Chromium compatibility & v1.2.4 UI elements check")
+    print("PASS: old-Chromium compatibility & v1.3.0 UI elements check")
 
 
 def test_endpoints() -> None:
@@ -147,9 +150,9 @@ def test_endpoints() -> None:
                         assert "tutorial_seen" in data, "Missing tutorial_seen in /api/config"
                         for ck in ("theme", "ui_scale", "view_mode", "vault_dir", "inbox_dir", "vamhub_consent", "app_version", "last_seen_version", "changelog", "close_action", "nav_pos", "proxy_url"):
                             assert ck in data, f"Missing {ck!r} in /api/config"
-                        assert data["app_version"] == "v1.2.4", f"Unexpected app_version: {data['app_version']!r}"
+                        assert data["app_version"] == "v1.3.0", f"Unexpected app_version: {data['app_version']!r}"
                     elif path == "/api/check_update":
-                        assert data.get("current_version") == "v1.2.4" and "has_update" in data, f"Invalid /api/check_update payload: {data}"
+                        assert data.get("current_version") == "v1.3.0" and "has_update" in data, f"Invalid /api/check_update payload: {data}"
                     elif path == "/api/download_progress":
                         assert data.get("ok") is True and "running" in data, "Invalid /api/download_progress payload"
                     elif path == "/api/stats" and data.get("is_configured"):
@@ -527,6 +530,293 @@ def test_self_update_guards() -> None:
     print("PASS: self-updater URL, target path, frozen guards & real PowerShell swap")
 
 
+def test_scene_preset_extractor() -> None:
+    import tempfile
+    import zipfile
+
+    vm = srv.vm
+    orig_vam_root = vm.VAM_ROOT
+    orig_active = vm.ACTIVE_DIR
+    orig_vault = vm.VAULT_DIR
+    orig_profile_dirs = list(vm.PROFILE_DIRS)
+    orig_find = vm._find_package_file
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            vm.VAM_ROOT = tmp
+            vm.ACTIVE_DIR = os.path.join(tmp, "AddonPackages")
+            vm.VAULT_DIR = os.path.join(tmp, "AddonPackages_Vault")
+            vm.PROFILE_DIRS = [os.path.join(tmp, "Custom", "Atom", "Person", "Appearance")]
+            os.makedirs(vm.ACTIVE_DIR, exist_ok=True)
+            os.makedirs(vm.VAULT_DIR, exist_ok=True)
+
+            # Build synthetic .var scene with Person (posed hip) + ParentLinked CUA + PhysicsLink CUA (ignored) + SELF:/ refs
+            scene_json = {
+                "atoms": [
+                    {
+                        "id": "Heroine",
+                        "type": "Person",
+                        "storables": [
+                            {"id": "control", "position": {"x": 0, "y": 0, "z": 0}},
+                            {
+                                "id": "hip",
+                                "rootPosition": {"x": "0", "y": "1.0", "z": "0"},
+                                "rootRotation": {"x": "0", "y": "0", "z": "0"},
+                            },
+                            {"id": "abdomen", "position": {"x": "0", "y": "0.1", "z": "0"}, "rotation": {"x": "0", "y": "0", "z": "0"}},
+                            {"id": "abdomen2", "position": {"x": "0", "y": "0.1", "z": "0"}, "rotation": {"x": "0", "y": "0", "z": "0"}},
+                            {"id": "chest", "position": {"x": "0", "y": "0.1", "z": "0"}, "rotation": {"x": "0", "y": "0", "z": "0"}},
+                            {"id": "neck", "position": {"x": "0", "y": "0.2", "z": "0"}, "rotation": {"x": "0", "y": "0", "z": "0"}},
+                            {"id": "head", "position": {"x": "0", "y": "0.1", "z": "0"}, "rotation": {"x": "0", "y": "0", "z": "0"}},
+                            {"id": "PluginManager", "plugins": {"plugin#0": "SELF:/Custom/Scripts/SomePlugin.cs"}},
+                            {"id": "plugin#0_SomePlugin", "enabled": "true"},
+                            {
+                                "id": "geometry",
+                                "character": "Female Custom",
+                                "clothing": [
+                                    {"id": "TestMaker.Outfit.1:/Custom/Clothing/Female/Dress.vam", "internalId": "TestMaker:Dress", "enabled": "true"}
+                                ],
+                                "hair": [
+                                    {"id": "HairMaker.Long.1:/Custom/Hair/Female/LongHair.vam", "internalId": "HairMaker:LongHair", "enabled": "true"}
+                                ],
+                                "morphs": [
+                                    {"uid": "SELF:/Custom/Atom/Person/Morphs/female/HeroFace.vmi", "name": "HeroFace", "value": "0.85"},
+                                ],
+                            },
+                            {"id": "skin", "Diffuse Color": {"h": 0, "s": 0, "v": 1}},
+                            {"id": "HairMaker:LongHairSim", "enabled": "true"},
+                            {"id": "TestMaker:DressMaterialCombined", "url": "SELF:/Custom/Textures/dress.png"},
+                        ],
+                    },
+                    {
+                        "id": "CUA_HeroHair",
+                        "type": "CustomUnityAsset",
+                        "containerPosition": {"x": "0.0", "y": "1.65", "z": "0.02"},
+                        "containerRotation": {"x": "0", "y": "0", "z": "0"},
+                        "storables": [
+                            {"id": "control", "linkTo": "Heroine:head", "positionState": "ParentLink", "rotationState": "ParentLink"},
+                            {"id": "asset", "assetUrl": "SELF:/Custom/Assets/hair.assetbundle"},
+                        ],
+                    },
+                    {
+                        "id": "CUA_PhysicsIgnored",
+                        "type": "CustomUnityAsset",
+                        "storables": [
+                            {"id": "control", "linkTo": "Heroine:rHand", "positionState": "PhysicsLink", "rotationState": "PhysicsLink"},
+                            {"id": "asset", "assetUrl": "SELF:/Custom/Assets/prop.assetbundle"},
+                        ],
+                    },
+                ]
+            }
+            var_path = os.path.join(vm.VAULT_DIR, "Author.HeroScene.1.var")
+            with zipfile.ZipFile(var_path, "w") as zf:
+                zf.writestr("Saves/scene/HeroScene.json", json.dumps(scene_json))
+                zf.writestr("Saves/scene/HeroScene.jpg", b"\xff\xd8\xff\xe0MOCKJPG")
+
+            vm._find_package_file = lambda uid: (var_path, {"uid": uid, "location": "vault", "rel_path": "Author.HeroScene.1.var", "thumb_entry": "Saves/scene/HeroScene.jpg"})
+
+            # 0. Unity Euler <-> Quaternion round-trip (normal + gimbal lock)
+            for test_ang in ((12.5, 47.0, 330.0), (90.0, 25.0, 0.0), (270.0, 140.0, 0.0), (355.0, 0.5, 2.0)):
+                q1 = vm._unity_euler_to_quat(*test_ang)
+                e_rt = vm._quat_to_unity_euler(q1)
+                q2 = vm._unity_euler_to_quat(*e_rt)
+                dot = abs(sum(a * b for a, b in zip(q1, q2)))
+                assert dot > 0.99999, f"Euler round-trip failed for {test_ang}: got {e_rt}, dot={dot}"
+
+            # 1. Inspect scene persons (strictly ParentLink CUA only!)
+            info = vm.inspect_scene_persons("Author.HeroScene.1", "Saves/scene/HeroScene.json")
+            assert info["ok"] is True and len(info["persons"]) == 1
+            p0 = info["persons"][0]
+            assert p0["atom_id"] == "Heroine" and p0["gender"] == "female"
+            assert len(p0["linked_cuas"]) == 1 and p0["linked_cuas"][0]["id"] == "CUA_HeroHair"
+            assert p0["linked_cuas"][0]["link_rb"] == "head"
+            assert len(p0["custom_morphs"]) == 1 and p0["custom_morphs"][0]["name"] == "HeroFace"
+            assert p0["person_plugins"] == ["SomePlugin.cs"]
+
+            # 2. Build .vap (include_clothing=True vs False)
+            person_atom = scene_json["atoms"][0]
+            vap_full = vm._build_vap_from_person(person_atom, "Author.HeroScene.1", include_clothing=True)
+            sids_full = {s["id"] for s in vap_full["storables"]}
+            assert "geometry" in sids_full and "skin" in sids_full
+            assert "HairMaker:LongHairSim" in sids_full and "TestMaker:DressMaterialCombined" in sids_full
+            assert "control" not in sids_full and "hip" not in sids_full and "PluginManager" not in sids_full and "plugin#0_SomePlugin" not in sids_full
+            assert "SELF:/" not in json.dumps(vap_full), "SELF:/ was not rewritten in full .vap"
+            assert "Author.HeroScene.1:/Custom/Textures/dress.png" in json.dumps(vap_full)
+
+            vap_look = vm._build_vap_from_person(person_atom, "Author.HeroScene.1", include_clothing=False)
+            sids_look = {s["id"] for s in vap_look["storables"]}
+            assert "HairMaker:LongHairSim" in sids_look
+            assert "TestMaker:DressMaterialCombined" not in sids_look
+            geom_look = next(s for s in vap_look["storables"] if s["id"] == "geometry")
+            assert geom_look["clothing"] == [], "Clothing should be stripped when include_clothing=False"
+
+            # 3. Full offline ParentLink CUA extraction (no VaM needed!) + thumbnail naming (Preset_<Name>.jpg)
+            off_res = vm.extract_scene_preset_cua_offline(
+                "Author.HeroScene.1",
+                "Saves/scene/HeroScene.json",
+                "Heroine",
+                "HeroineOff",
+                include_clothing=True,
+                trigger_mode="auto",
+                overwrite=True,
+            )
+            assert off_res["ok"] is True and off_res["mode"] == "cua_offline" and off_res["cua_count"] == 1
+            vap_fp = os.path.join(tmp, off_res["vap_rel_path"].replace("/", os.sep))
+            jpg_fp = os.path.splitext(vap_fp)[0] + ".jpg"
+            assert os.path.isfile(vap_fp), "Missing extracted .vap"
+            assert os.path.isfile(jpg_fp), "Expected Preset_<Name>.jpg (without .vap) for VaM browser"
+            assert not os.path.exists(vap_fp + ".jpg"), "Should NOT write Preset_<Name>.vap.jpg"
+            assert off_res["thumb_rel_path"].endswith("Preset_HeroineOff.jpg")
+
+            # Verify 0-delta trigger morph + CUAManager preset + FK offset + options_VAMA trigger
+            morph_uid = off_res["trigger_morph_rel_path"]
+            morph_name = off_res["trigger_morph_name"]
+            vmb_path = os.path.join(tmp, morph_uid[:-4].replace("/", os.sep) + ".vmb")
+            vmi_path = os.path.join(tmp, morph_uid.replace("/", os.sep))
+            assert open(vmb_path, "rb").read() == b"\x00\x00\x00\x00"
+            vmi_data = json.load(open(vmi_path, "r", encoding="utf-8"))
+            assert vmi_data["id"] == morph_name and vmi_data["numDeltas"] == "0"
+
+            p_json = json.load(open(os.path.join(tmp, off_res["cuam_preset_rel_path"].replace("/", os.sep)), "r", encoding="utf-8"))
+            t_json = json.load(open(os.path.join(tmp, off_res["cuam_trigger_rel_path"].replace("/", os.sep)), "r", encoding="utf-8"))
+            assert p_json["type"] == "linkedAsset" and len(p_json["items"]) == 1
+            assert "Author.HeroScene.1:/Custom/Assets/hair.assetbundle" in json.dumps(p_json)
+            cuab_st = next(s for s in p_json["items"][0]["atoms"][0]["storables"] if s["id"] == "cuabLinkTo")
+            assert cuab_st["linkTo"] == "head"
+            assert abs(float(cuab_st["posy"]) - 0.05) < 1e-4, f"Expected FK offset posy=0.05, got {cuab_st['posy']}"
+            assert abs(float(cuab_st["posz"]) - 0.02) < 1e-4, f"Expected FK offset posz=0.02, got {cuab_st['posz']}"
+            assert t_json["autoMorphLoaders"][0]["type"] == "CUAMPreset"
+            assert t_json["autoMorphLoaders"][0]["preset"] == "HeroineOff"
+
+            # Verify Saved Profile CUA dependency chaining
+            _, tmap = vm._load_cuam_trigger_map()
+            matched_presets, cua_refs = vm._get_linked_cuam_info(open(vap_fp, "r", encoding="utf-8").read(), tmap)
+            assert matched_presets == ["HeroineOff"]
+            assert "Author.HeroScene.1" in cua_refs
+            print("PASS: scene->preset extractor (ParentLink-only, offline FK CUA, Preset_.jpg thumb, Euler round-trip, profile chaining)")
+        finally:
+            vm.VAM_ROOT = orig_vam_root
+            vm.ACTIVE_DIR = orig_active
+            vm.VAULT_DIR = orig_vault
+            vm.PROFILE_DIRS = orig_profile_dirs
+            vm._find_package_file = orig_find
+
+
+def test_recycle_bin_delete_guards() -> None:
+    import sqlite3
+    import tempfile
+
+    vm = srv.vm
+    orig_vam_root = vm.VAM_ROOT
+    orig_active = vm.ACTIVE_DIR
+    orig_mounted = vm.MOUNTED_DIR
+    orig_vault = vm.VAULT_DIR
+    orig_inbox = vm.INBOX_DIR
+    orig_db = vm.DB_PATH
+    orig_profile_dirs = list(vm.PROFILE_DIRS)
+    orig_recycle = vm._send_to_recycle_bin
+    recycled: list[str] = []
+
+    def fake_recycle(path: str) -> bool:
+        if os.path.exists(path):
+            recycled.append(path)
+            os.remove(path)
+            return True
+        return False
+
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            vm.VAM_ROOT = tmp
+            vm.ACTIVE_DIR = os.path.join(tmp, "AddonPackages")
+            vm.MOUNTED_DIR = os.path.join(vm.ACTIVE_DIR, "_VaultMounted")
+            vm.VAULT_DIR = os.path.join(tmp, "AddonPackages_Vault")
+            vm.INBOX_DIR = os.path.join(tmp, "Install_New_Mods")
+            vm.DB_PATH = os.path.join(tmp, "vault.db")
+            vm.PROFILE_DIRS = [os.path.join(tmp, "Custom", "Atom", "Person", "Appearance")]
+            vm._send_to_recycle_bin = fake_recycle
+            os.makedirs(vm.MOUNTED_DIR, exist_ok=True)
+            os.makedirs(vm.VAULT_DIR, exist_ok=True)
+            os.makedirs(vm.INBOX_DIR, exist_ok=True)
+            os.makedirs(vm.PROFILE_DIRS[0], exist_ok=True)
+
+            # 1. Packages: hardlink unmount + reverse-dep warning + recycle + DB delete
+            dep_var = os.path.join(vm.VAULT_DIR, "Maker.Dep.1.var")
+            dep_link = os.path.join(vm.MOUNTED_DIR, "Maker.Dep.1.var")
+            scene_var = os.path.join(vm.VAULT_DIR, "Maker.Scene.1.var")
+            open(dep_var, "wb").write(b"DEP")
+            os.link(dep_var, dep_link)
+            open(scene_var, "wb").write(b"SCENE")
+
+            conn = vm.get_conn()
+            vm.init_db(conn)
+            conn.executemany(
+                "INSERT INTO packages (uid, creator, pkg_name, version, pkg_key, location, rel_path, size_bytes, mtime, category, scenes_json, deps_json, is_mounted) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                [
+                    ("Maker.Dep.1", "Maker", "Dep", 1, "maker.dep", "vault", "Maker.Dep.1.var", 3, 1.0, "Hair", "[]", "[]", 1),
+                    ("Maker.Scene.1", "Maker", "Scene", 1, "maker.scene", "vault", "Maker.Scene.1.var", 5, 1.0, "Scene", "[]", json.dumps(["Maker.Dep.1"]), 0),
+                ],
+            )
+            conn.commit()
+            conn.close()
+
+            prev = vm.preview_delete_packages(uids=["Maker.Dep.1"])
+            assert prev["count"] == 1 and prev["mounted_count"] == 1
+            assert prev["reverse_deps_count"] == 1 and prev["reverse_deps_sample"] == ["Maker.Scene.1"]
+
+            dres = vm.delete_packages(uids=["Maker.Dep.1"])
+            assert dres["deleted_count"] == 1 and dres["unlinked_count"] == 1
+            assert not os.path.exists(dep_link), "Mounted hardlink should be unlinked"
+            assert not os.path.exists(dep_var) and dep_var in recycled, "Vault file should be sent to Recycle Bin"
+            conn = vm.get_conn()
+            rem = [r[0] for r in conn.execute("SELECT uid FROM packages").fetchall()]
+            conn.close()
+            assert rem == ["Maker.Scene.1"]
+
+            # 2. Profile + linked CUA files + traversal guard
+            recycled.clear()
+            vap_fp = os.path.join(vm.PROFILE_DIRS[0], "Preset_Alice.vap")
+            jpg_fp = os.path.join(vm.PROFILE_DIRS[0], "Preset_Alice.jpg")
+            morph_uid, morph_name = vm._create_vama_trigger_morph("VAMA_CUA_Alice", "female")
+            cuam_paths = vm._write_cuam_preset_and_trigger("Alice", [], "Author.Alice.1", morph_name)
+            vap_data = {"storables": [{"id": "geometry", "morphs": [{"uid": morph_uid, "name": morph_name, "value": "1"}]}]}
+            open(vap_fp, "w", encoding="utf-8").write(json.dumps(vap_data))
+            open(jpg_fp, "wb").write(b"\xff\xd8\xff\xe0JPG")
+
+            rel_vap = os.path.relpath(vap_fp, tmp).replace("\\", "/")
+            pprev = vm.preview_delete_profile(rel_vap)
+            assert len(pprev["primary_files"]) == 2
+            assert len(pprev["cua_files"]) == 4, f"Expected preset + options_VAMA + vmi + vmb, got {pprev['cua_files']}"
+
+            pres = vm.delete_profile(rel_vap, delete_cua_files=True)
+            assert pres["deleted_count"] == 6, f"Expected 6 recycled files, got {pres}"
+            assert not os.path.exists(vap_fp) and not os.path.exists(jpg_fp)
+            assert not os.path.exists(os.path.join(tmp, cuam_paths["cuam_preset_rel_path"].replace("/", os.sep)))
+            assert not os.path.exists(os.path.join(tmp, cuam_paths["cuam_trigger_rel_path"].replace("/", os.sep)))
+
+            try:
+                vm.delete_profile("Custom/Atom/Person/Appearance/../../../secret.txt")
+                raise AssertionError("Expected ValueError for profile path traversal")
+            except ValueError:
+                pass
+
+            # 3. Inbox delete + traversal guard
+            recycled.clear()
+            inb_fp = os.path.join(vm.INBOX_DIR, "New.Mod.1.var")
+            open(inb_fp, "wb").write(b"MOD")
+            ires = vm.delete_inbox_files(filenames=["New.Mod.1.var", "../evil.var"])
+            assert ires["deleted_count"] == 1 and ires["deleted_files"] == ["New.Mod.1.var"]
+            assert len(ires["errors"]) == 1 and not os.path.exists(inb_fp)
+            print("PASS: universal Recycle Bin delete (hardlink unlink, reverse deps, profile+CUA cleanup, traversal guards)")
+        finally:
+            vm.VAM_ROOT = orig_vam_root
+            vm.ACTIVE_DIR = orig_active
+            vm.MOUNTED_DIR = orig_mounted
+            vm.VAULT_DIR = orig_vault
+            vm.INBOX_DIR = orig_inbox
+            vm.DB_PATH = orig_db
+            vm.PROFILE_DIRS = orig_profile_dirs
+            vm._send_to_recycle_bin = orig_recycle
+
+
 if __name__ == "__main__":
     test_old_chromium_compat()
     test_i18n_hygiene()
@@ -537,5 +827,7 @@ if __name__ == "__main__":
     test_self_update_guards()
     test_session_preset_logic()
     test_unmount_package_guard()
+    test_scene_preset_extractor()
+    test_recycle_bin_delete_guards()
     test_endpoints()
-    print("ALL VAM ASSISTANT v1.2.4 SMOKE TESTS PASSED!")
+    print("ALL VAM ASSISTANT v1.3.0 SMOKE TESTS PASSED!")

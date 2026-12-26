@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import copy
 import ctypes
+import io
 import json
+import math
 import os
 import re
 import shutil
@@ -32,10 +35,32 @@ else:
 CONFIG_DEFAULT_PATH = os.path.join(BUNDLE_DIR, "config.json")
 CONFIG_LOCAL_PATH = os.path.join(APP_DIR, "config.local.json")
 
-APP_VERSION = "v1.2.4"
+APP_VERSION = "v1.3.0"
 GITHUB_REPO = "Saimairu818/VAM-Assistant"
 GITHUB_RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases"
 CHANGELOG: list[dict[str, Any]] = [
+    {
+        "version": "v1.3.0",
+        "date": "2026-12-26",
+        "zh": [
+            "新增「🎭 從場景抽取角色預設」：免開 VaM 直接從 .var 場景秒抽 .vap 外觀與 VaM 相容縮圖（Preset_<名稱>.jpg），自動改寫 SELF:/ 引用、支援多人物選擇與「純外型去衫」模式",
+            "新增離線 ParentLink CUA 抽取與 Blazedust CUAManager 自動觸發：透過 Daz3D 正向運動學（FK）免開遊戲直接算出 cuabLinkTo 偏移，寫入 preset_<名稱>.json、零衝突 options_VAMA_<名稱>.json 與可選 0-Delta 空 Morph（亦保留 VaMVaultBridge.cs 即時擷取備用模式）",
+            "已儲存角色（Saved Profiles）支援 CUA 依賴連動與「🧩 CUA」徽章：檢視或一鍵掛載時自動包含關聯 CUAManager 預設所需的 .var 依賴",
+            "新增全站「🗑️ 安全刪除至 Windows 資源回收筒」：支援單一套件、批次多選／依作者、已儲存角色（可選連同清理 CUA 預設／觸發／空 Morph）與待安裝 Inbox 檔案，內建 NTFS 硬連結安全解除與反向依賴警告",
+        ],
+        "zh-CN": [
+            "新增「🎭 从场景抽取角色预设」：免开 VaM 直接从 .var 场景秒抽 .vap 外观与 VaM 兼容缩略图（Preset_<名称>.jpg），自动改写 SELF:/ 引用、支持多人物选择与「纯外型去衣」模式",
+            "新增离线 ParentLink CUA 抽取与 Blazedust CUAManager 自动触发：通过 Daz3D 正向运动学（FK）免开游戏直接计算 cuabLinkTo 偏移，写入 preset_<名称>.json、零冲突 options_VAMA_<名称>.json 与可选 0-Delta 空 Morph（亦保留 VaMVaultBridge.cs 实时捕获备用模式）",
+            "已保存角色（Saved Profiles）支持 CUA 依赖联动与「🧩 CUA」徽章：查看或一键挂载时自动包含关联 CUAManager 预设所需的 .var 依赖",
+            "新增全站「🗑️ 安全删除至 Windows 回收站」：支持单个资源包、批量多选／按作者、已保存角色（可选连同清理 CUA 预设／触发／空 Morph）与待安装 Inbox 文件，内置 NTFS 硬链接安全解除与反向依赖警告",
+        ],
+        "en": [
+            "Added Scene -> Character Preset Extractor: extract .vap looks and VaM-compatible Preset_<Name>.jpg thumbnails straight from .var scenes offline, with SELF:/ rewriting, multi-Person selection, and look-only (strip clothing) mode",
+            "Added offline ParentLink CUA extraction with Blazedust CUAManager auto-triggers: uses Daz3D forward kinematics (FK) to compute cuabLinkTo offsets without launching VaM, writing preset_<Name>.json, zero-conflict options_VAMA_<Name>.json, and optional 0-delta trigger morphs (plus optional VaMVaultBridge.cs live capture fallback)",
+            "Added Saved Profiles CUA dependency chaining (with CUA badge): profile inspection and one-click mounting automatically include .var dependencies referenced by linked CUAManager presets",
+            "Added universal Safe Delete to Windows Recycle Bin: delete single .var cards, batch-delete by multi-select or creator, delete Saved Profiles (with optional linked CUA preset/trigger/morph cleanup), and delete pending Inbox files with NTFS hardlink guards and reverse-dependency warnings",
+        ],
+    },
     {
         "version": "v1.2.4",
         "date": "2026-12-24",
@@ -1371,6 +1396,7 @@ LAST_LIBRARY_DEPS_REPORT_PATH = ""
 IPC_DIR = ""
 CMD_PATH = ""
 STATUS_PATH = ""
+CUA_EXTRACT_RESULT_PATH = ""
 PROFILE_DIRS: list[str] = []
 ACTIVE_PORT: int = 0
 
@@ -1387,7 +1413,7 @@ def set_active_port(port: int) -> None:
 def reload_paths() -> None:
     global CONFIG, VAM_ROOT, DATA_DIR, ACTIVE_DIR, MOUNTED_DIR, VAULT_DIR, INBOX_DIR
     global DB_PATH, LAST_INSTALL_REPORT_PATH, LAST_LIBRARY_DEPS_REPORT_PATH
-    global IPC_DIR, CMD_PATH, STATUS_PATH, PROFILE_DIRS
+    global IPC_DIR, CMD_PATH, STATUS_PATH, CUA_EXTRACT_RESULT_PATH, PROFILE_DIRS
 
     CONFIG = _load_config()
     VAM_ROOT = str(CONFIG.get("vam_root") or "").strip()
@@ -1402,6 +1428,7 @@ def reload_paths() -> None:
     IPC_DIR = os.path.join(VAM_ROOT, "Saves", "PluginData", "VaMVaultBridge") if VAM_ROOT else ""
     CMD_PATH = os.path.join(IPC_DIR, "cmd.json") if IPC_DIR else ""
     STATUS_PATH = os.path.join(IPC_DIR, "status.json") if IPC_DIR else ""
+    CUA_EXTRACT_RESULT_PATH = os.path.join(IPC_DIR, "cua_extract_result.json") if IPC_DIR else ""
     PROFILE_DIRS = (
         [
             os.path.join(VAM_ROOT, "Custom", "Atom", "Person", "Appearance"),
@@ -1956,6 +1983,7 @@ def _count_profile_files() -> int:
 def _scan_raw_profile_files() -> list[dict[str, Any]]:
     seen: set[str] = set()
     items: list[dict[str, Any]] = []
+    cuam_mtime, trigger_map = _load_cuam_trigger_map()
     with _CACHE_LOCK:
         for base in PROFILE_DIRS:
             if not os.path.isdir(base):
@@ -1973,8 +2001,9 @@ def _scan_raw_profile_files() -> list[dict[str, Any]]:
                         st = os.stat(fp)
                     except OSError:
                         continue
+                    cache_ts = st.st_mtime + cuam_mtime * 0.0001
                     cached = _PROFILE_FILE_CACHE.get(nfp)
-                    if cached is not None and abs(cached[0] - st.st_mtime) < 1e-3:
+                    if cached is not None and abs(cached[0] - cache_ts) < 1e-6:
                         items.append(cached[1])
                         continue
                     try:
@@ -1988,6 +2017,11 @@ def _scan_raw_profile_files() -> list[dict[str, Any]]:
                         parts = ref.rsplit(".", 1)
                         if len(parts) == 2 and "." in parts[0]:
                             ref_keys.add(parts[0].lower())
+                    cua_presets, cua_refs = _get_linked_cuam_info(txt, trigger_map)
+                    for ref in cua_refs:
+                        parts = ref.rsplit(".", 1)
+                        if len(parts) == 2 and "." in parts[0]:
+                            ref_keys.add(parts[0].lower())
                     entry = {
                         "rel_path": os.path.relpath(fp, VAM_ROOT).replace("\\", "/"),
                         "name": os.path.splitext(fn)[0],
@@ -1995,8 +2029,10 @@ def _scan_raw_profile_files() -> list[dict[str, Any]]:
                         "mtime": st.st_mtime,
                         "thumb_rel": _find_profile_thumb(fp),
                         "ref_keys": ref_keys,
+                        "cua_presets": cua_presets,
+                        "has_cua_preset": bool(cua_presets),
                     }
-                    _PROFILE_FILE_CACHE[nfp] = (st.st_mtime, entry)
+                    _PROFILE_FILE_CACHE[nfp] = (cache_ts, entry)
                     items.append(entry)
         # Evict deleted files
         stale = [k for k in _PROFILE_FILE_CACHE if k not in seen]
@@ -2544,6 +2580,10 @@ def get_profile_deps_detail(rel_path: str) -> dict[str, Any]:
         if len(parts) == 2 and "." in parts[0]:
             direct_refs.add(ref)
 
+    _, trigger_map = _load_cuam_trigger_map()
+    cua_presets, cua_refs = _get_linked_cuam_info(txt, trigger_map)
+    direct_refs.update(cua_refs)
+
     conn = get_conn()
     all_rows = {
         r["uid"]: r
@@ -2632,6 +2672,7 @@ def get_profile_deps_detail(rel_path: str) -> dict[str, Any]:
         "rel_path": os.path.relpath(full, VAM_ROOT).replace("\\", "/"),
         "name": os.path.splitext(os.path.basename(full))[0],
         "direct_count": len(direct_refs),
+        "cua_presets": cua_presets,
         "active": sorted(active_deps),
         "vault_mounted": sorted(vault_mounted),
         "vault_unmounted": sorted(vault_unmounted),
@@ -3198,7 +3239,8 @@ def mount_package(uid: str, conn: sqlite3.Connection | None = None) -> dict[str,
 def list_saved_profiles() -> dict[str, Any]:
     global _PROFILES_GRAPH_CACHE
     raw_profiles = _scan_raw_profile_files()
-    profile_sig = tuple(sorted((p["rel_path"], p["mtime"]) for p in raw_profiles))
+    cuam_mtime, _ = _load_cuam_trigger_map()
+    profile_sig = tuple(sorted((p["rel_path"], p["mtime"], tuple(p.get("cua_presets") or ())) for p in raw_profiles))
 
     conn = get_conn()
     pkg_count, vault_count = conn.execute(
@@ -3207,7 +3249,7 @@ def list_saved_profiles() -> dict[str, Any]:
     mounted_uids = {
         r["uid"] for r in conn.execute("SELECT uid FROM packages WHERE is_mounted = 1")
     }
-    signature = (profile_sig, pkg_count, vault_count)
+    signature = (profile_sig, pkg_count, vault_count, cuam_mtime)
 
     with _CACHE_LOCK:
         cached = _PROFILES_GRAPH_CACHE if (_PROFILES_GRAPH_CACHE is not None and _PROFILES_GRAPH_CACHE[0] == signature) else None
@@ -3284,6 +3326,8 @@ def list_saved_profiles() -> dict[str, Any]:
                     "thumb_rel": p["thumb_rel"],
                     "vault_uids": sorted(direct_vault_uids),
                     "trans_vault": tuple(sorted(trans_vault)),
+                    "cua_presets": list(p.get("cua_presets") or []),
+                    "has_cua_preset": bool(p.get("has_cua_preset")),
                 }
             )
 
@@ -3309,6 +3353,8 @@ def list_saved_profiles() -> dict[str, Any]:
                 "total_vault_deps": len(tv),
                 "unmounted_vault_count": len(unmounted),
                 "is_ready": len(unmounted) == 0,
+                "cua_presets": list(cp.get("cua_presets") or []),
+                "has_cua_preset": bool(cp.get("has_cua_preset")),
             }
         )
 
@@ -3575,6 +3621,381 @@ def _send_to_recycle_bin(path: str) -> bool:
     op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI
     res = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
     return res == 0 and not op.fAnyOperationsAborted
+
+
+# ---------------------------------------------------------------------------
+# Universal Safe Delete (Windows Recycle Bin only + NTFS hardlink guard)
+# ---------------------------------------------------------------------------
+
+def _resolve_package_rows(
+    conn: sqlite3.Connection,
+    uids: list[str] | None = None,
+    creator: str = "",
+    only_current_tab: bool = False,
+    source_tab: str = "",
+    source_subcat: str = "",
+) -> list[sqlite3.Row]:
+    clean_uids = [str(u).strip() for u in (uids or []) if str(u).strip()]
+    clean_creator = (creator or "").strip()
+    cols = "uid, pkg_key, version, location, rel_path, size_bytes, is_mounted, scenes_json"
+    if clean_uids:
+        placeholders = ",".join("?" for _ in clean_uids)
+        return conn.execute(
+            f"SELECT {cols} FROM packages WHERE uid IN ({placeholders})",
+            clean_uids,
+        ).fetchall()
+    if clean_creator:
+        where = ["LOWER(creator) = LOWER(?)"]
+        params: list[Any] = [clean_creator]
+        if only_current_tab:
+            st = (source_tab or "all").strip().lower()
+            sc = (source_subcat or "").strip()
+            if st == "scene":
+                where.extend(["location = 'vault'", "category = 'Scene'", "tag = 'scene'"])
+            elif st == "character":
+                where.append("location = 'vault' AND ((category = 'Scene' AND tag = 'character') OR category = 'Look/Character')")
+            elif st == "clothing":
+                where.extend(["location = 'vault'", "category = 'Clothing'"])
+            elif st == "hair":
+                where.extend(["location = 'vault'", "category = 'Hair'"])
+            elif st == "assets":
+                where.append("location = 'vault'")
+                if sc in OTHER_ASSET_CATEGORIES:
+                    where.append("category = ?")
+                    params.append(sc)
+                else:
+                    where.append("category IN ('Morphs','Skin/Texture','AssetBundle','Other/Preset','Audio')")
+            elif st == "favorites":
+                where.append("is_favorite = 1")
+            else:
+                where.append("location = 'vault' AND category IN ('Scene', 'Look/Character')")
+        else:
+            where.append("location = 'vault'")
+        return conn.execute(
+            f"SELECT {cols} FROM packages WHERE {' AND '.join(where)}",
+            params,
+        ).fetchall()
+    raise ValueError("Must provide uids or creator")
+
+
+def preview_delete_packages(
+    uids: list[str] | None = None,
+    creator: str = "",
+    only_current_tab: bool = False,
+    source_tab: str = "",
+    source_subcat: str = "",
+) -> dict[str, Any]:
+    conn = get_conn()
+    try:
+        rows = _resolve_package_rows(
+            conn,
+            uids=uids,
+            creator=creator,
+            only_current_tab=only_current_tab,
+            source_tab=source_tab,
+            source_subcat=source_subcat,
+        )
+        target_uids = {r["uid"] for r in rows}
+        target_keys = {r["pkg_key"] for r in rows}
+        total_bytes = sum(int(r["size_bytes"] or 0) for r in rows)
+        mounted_count = sum(1 for r in rows if r["location"] == "vault" and r["is_mounted"])
+
+        other_rows = conn.execute("SELECT uid, pkg_key, deps_json FROM packages").fetchall()
+        surviving_keys: set[str] = set()
+        for o in other_rows:
+            if o["uid"] not in target_uids:
+                surviving_keys.add(o["pkg_key"])
+        doomed_keys = {k for k in target_keys if k not in surviving_keys}
+
+        rev_deps: list[str] = []
+        if doomed_keys:
+            for o in other_rows:
+                if o["uid"] in target_uids:
+                    continue
+                try:
+                    deps = json.loads(o["deps_json"] or "[]")
+                except Exception:
+                    deps = []
+                hit = False
+                for d in deps:
+                    if not isinstance(d, str) or "." not in d:
+                        continue
+                    pk = d.rsplit(".", 1)[0].lower()
+                    if pk in doomed_keys:
+                        hit = True
+                        break
+                if hit:
+                    rev_deps.append(o["uid"])
+        rev_deps.sort()
+    finally:
+        conn.close()
+
+    return {
+        "ok": True,
+        "kind": "packages",
+        "count": len(rows),
+        "total_mb": round(total_bytes / (1024 ** 2), 1),
+        "mounted_count": mounted_count,
+        "vam_running": is_vam_running(),
+        "sample_uids": sorted(target_uids)[:15],
+        "reverse_deps_count": len(rev_deps),
+        "reverse_deps_sample": rev_deps[:15],
+    }
+
+
+def delete_packages(
+    uids: list[str] | None = None,
+    creator: str = "",
+    only_current_tab: bool = False,
+    source_tab: str = "",
+    source_subcat: str = "",
+) -> dict[str, Any]:
+    conn = get_conn()
+    deleted_uids: list[str] = []
+    unlinked_count = 0
+    freed_bytes = 0
+    errors: list[str] = []
+    try:
+        rows = _resolve_package_rows(
+            conn,
+            uids=uids,
+            creator=creator,
+            only_current_tab=only_current_tab,
+            source_tab=source_tab,
+            source_subcat=source_subcat,
+        )
+        for r in rows:
+            uid = r["uid"]
+            base = VAULT_DIR if r["location"] == "vault" else ACTIVE_DIR
+            real_path = os.path.join(base, r["rel_path"])
+
+            # Safely unlink NTFS hardlink in _VaultMounted if mounted
+            if r["location"] == "vault" and r["is_mounted"]:
+                mounted_path = os.path.join(MOUNTED_DIR, os.path.basename(r["rel_path"]))
+                if os.path.isfile(real_path) and os.path.isfile(mounted_path):
+                    try:
+                        st = os.stat(mounted_path)
+                        if st.st_nlink >= 2 and os.path.samefile(real_path, mounted_path):
+                            os.unlink(mounted_path)
+                            unlinked_count += 1
+                    except Exception as e:
+                        errors.append(f"{uid} (unlink): {e}")
+                        continue
+
+            if os.path.isfile(real_path):
+                ok = _send_to_recycle_bin(real_path)
+                if not ok:
+                    errors.append(f"{uid}: failed to move to Recycle Bin")
+                    continue
+
+            conn.execute("DELETE FROM packages WHERE uid = ?", (uid,))
+            deleted_uids.append(uid)
+            freed_bytes += int(r["size_bytes"] or 0)
+        conn.commit()
+    finally:
+        conn.close()
+
+    if deleted_uids:
+        invalidate_profiles_cache()
+
+    return {
+        "ok": True,
+        "deleted_count": len(deleted_uids),
+        "deleted_uids": deleted_uids,
+        "unlinked_count": unlinked_count,
+        "freed_mb": round(freed_bytes / (1024 ** 2), 1),
+        "errors": errors[:20],
+    }
+
+
+def _collect_profile_delete_files(rel_path: str) -> dict[str, Any]:
+    norm = (rel_path or "").replace("/", os.sep).replace("\\", os.sep)
+    full = os.path.realpath(os.path.join(VAM_ROOT, norm))
+    valid_path = False
+    for base in PROFILE_DIRS:
+        base_real = os.path.realpath(base)
+        try:
+            if (
+                os.path.commonpath([base_real, full]) == base_real
+                and os.path.isfile(full)
+                and full.lower().endswith((".vap", ".json"))
+            ):
+                valid_path = True
+                break
+        except ValueError:
+            continue
+    if not valid_path:
+        raise ValueError(f"Profile not found: {rel_path}")
+
+    stem, _ = os.path.splitext(full)
+    primary_abs: list[str] = []
+    seen_abs: set[str] = set()
+
+    def _add_primary(p: str) -> None:
+        rp = os.path.realpath(p)
+        key = os.path.normcase(rp)
+        if os.path.isfile(rp) and key not in seen_abs:
+            seen_abs.add(key)
+            primary_abs.append(rp)
+
+    _add_primary(full)
+    for ext in IMAGE_EXTS:
+        _add_primary(stem + ext)
+        _add_primary(full + ext)
+
+    cua_abs: list[str] = []
+
+    def _add_cua(p: str) -> None:
+        rp = os.path.realpath(p)
+        key = os.path.normcase(rp)
+        if os.path.isfile(rp) and key not in seen_abs:
+            seen_abs.add(key)
+            cua_abs.append(rp)
+
+    try:
+        with open(full, "r", encoding="utf-8", errors="ignore") as f:
+            txt = f.read()
+    except Exception:
+        txt = ""
+
+    if txt:
+        _, trigger_map = _load_cuam_trigger_map()
+        cua_presets, _ = _get_linked_cuam_info(txt, trigger_map)
+        pdir = _cuam_presets_dir()
+        ddir = _cuam_data_dir()
+        for pn in cua_presets:
+            opt_fp = os.path.join(ddir, f"options_VAMA_{pn}.json")
+            if os.path.isfile(opt_fp):
+                _add_cua(opt_fp)
+            pfp = os.path.join(pdir, f"preset_{pn}.json")
+            if os.path.isfile(pfp):
+                _add_cua(pfp)
+                for ext in (".jpg", ".jpeg", ".png"):
+                    _add_cua(os.path.join(pdir, f"preset_{pn}{ext}"))
+
+        morph_root = os.path.realpath(os.path.join(VAM_ROOT, "Custom", "Atom", "Person", "Morphs"))
+        try:
+            obj = json.loads(txt)
+            if isinstance(obj, dict):
+                for st in obj.get("storables") or []:
+                    if isinstance(st, dict) and st.get("id") == "geometry":
+                        for mo in st.get("morphs") or []:
+                            if not isinstance(mo, dict):
+                                continue
+                            mu = str(mo.get("uid") or "").replace("\\", "/")
+                            if "vama_triggers/" not in mu.lower() or not mu.lower().endswith(".vmi"):
+                                continue
+                            vmi_abs = os.path.realpath(os.path.join(VAM_ROOT, mu.replace("/", os.sep)))
+                            try:
+                                if os.path.commonpath([morph_root, vmi_abs]) == morph_root:
+                                    _add_cua(vmi_abs)
+                                    _add_cua(os.path.splitext(vmi_abs)[0] + ".vmb")
+                            except ValueError:
+                                continue
+                        break
+        except Exception:
+            pass
+
+    total_bytes = sum(os.path.getsize(p) for p in (primary_abs + cua_abs) if os.path.isfile(p))
+    return {
+        "ok": True,
+        "kind": "profile",
+        "name": os.path.splitext(os.path.basename(full))[0],
+        "rel_path": os.path.relpath(full, VAM_ROOT).replace("\\", "/"),
+        "primary_files": [os.path.relpath(p, VAM_ROOT).replace("\\", "/") for p in primary_abs],
+        "cua_files": [os.path.relpath(p, VAM_ROOT).replace("\\", "/") for p in cua_abs],
+        "primary_abs": primary_abs,
+        "cua_abs": cua_abs,
+        "total_kb": round(total_bytes / 1024, 1),
+    }
+
+
+def preview_delete_profile(rel_path: str) -> dict[str, Any]:
+    info = _collect_profile_delete_files(rel_path)
+    return {
+        "ok": True,
+        "kind": "profile",
+        "name": info["name"],
+        "rel_path": info["rel_path"],
+        "primary_files": info["primary_files"],
+        "cua_files": info["cua_files"],
+        "total_kb": info["total_kb"],
+        "vam_running": is_vam_running(),
+    }
+
+
+def delete_profile(rel_path: str, delete_cua_files: bool = True) -> dict[str, Any]:
+    info = _collect_profile_delete_files(rel_path)
+    targets = list(info["primary_abs"])
+    if delete_cua_files:
+        targets.extend(info["cua_abs"])
+
+    deleted_files: list[str] = []
+    errors: list[str] = []
+    for fp in targets:
+        if not os.path.isfile(fp):
+            continue
+        rel = os.path.relpath(fp, VAM_ROOT).replace("\\", "/")
+        if _send_to_recycle_bin(fp):
+            deleted_files.append(rel)
+        else:
+            errors.append(f"{rel}: failed to move to Recycle Bin")
+
+    invalidate_profiles_cache()
+    return {
+        "ok": True,
+        "deleted_count": len(deleted_files),
+        "deleted_files": deleted_files,
+        "errors": errors[:20],
+    }
+
+
+def delete_inbox_files(filenames: list[str] | None = None, delete_all: bool = False) -> dict[str, Any]:
+    if not INBOX_DIR or not os.path.isdir(INBOX_DIR):
+        return {"ok": True, "deleted_count": 0, "deleted_files": [], "errors": []}
+    inbox_real = os.path.realpath(INBOX_DIR)
+    targets: list[tuple[str, str]] = []
+    errors: list[str] = []
+
+    if delete_all:
+        for fn in sorted(os.listdir(inbox_real)):
+            if fn.lower().endswith(".var"):
+                fp = os.path.realpath(os.path.join(inbox_real, fn))
+                if os.path.isfile(fp):
+                    try:
+                        if os.path.commonpath([inbox_real, fp]) == inbox_real:
+                            targets.append((fn, fp))
+                    except ValueError:
+                        continue
+    else:
+        for raw_fn in filenames or []:
+            fn = str(raw_fn or "").strip()
+            if not fn or os.path.basename(fn) != fn or ".." in fn or "/" in fn or "\\" in fn:
+                errors.append(f"Invalid filename: {raw_fn}")
+                continue
+            fp = os.path.realpath(os.path.join(inbox_real, fn))
+            try:
+                if os.path.commonpath([inbox_real, fp]) != inbox_real or not os.path.isfile(fp):
+                    errors.append(f"File not found in inbox: {fn}")
+                    continue
+            except ValueError:
+                errors.append(f"Invalid path: {fn}")
+                continue
+            targets.append((fn, fp))
+
+    deleted_files: list[str] = []
+    for fn, fp in targets:
+        if _send_to_recycle_bin(fp):
+            deleted_files.append(fn)
+        else:
+            errors.append(f"{fn}: failed to move to Recycle Bin")
+
+    return {
+        "ok": True,
+        "deleted_count": len(deleted_files),
+        "deleted_files": deleted_files,
+        "errors": errors[:20],
+    }
 
 
 def _google_search_url(dep_uid: str) -> str:
@@ -4745,6 +5166,1159 @@ def get_stats(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
         "tutorial_seen": bool(CONFIG.get("tutorial_seen", False)),
         "lang": str(CONFIG.get("lang", "zh")),
     }
+
+
+# ---------------------------------------------------------------------------
+# Scene -> Preset Extractor (Offline .vap + Hybrid CUAManager Auto-Trigger)
+# ---------------------------------------------------------------------------
+
+APPEARANCE_CORE_STORABLE_IDS = {
+    "geometry",
+    "rescaleObject",
+    "skin",
+    "textures",
+    "irises",
+    "sclera",
+    "lacrimals",
+    "teeth",
+    "tongue",
+    "mouth",
+    "FemaleEyelashes",
+    "MaleEyelashes",
+    "BendFix",
+    "FemaleAnatomy",
+    "FemaleAnatomyAlt",
+    "MaleAnatomy",
+    "MaleGenitalia",
+    "BreastControl",
+    "BreastInOut",
+    "BreastPhysicsMesh",
+    "GluteControl",
+    "GluteInOut",
+    "LowerPhysicsMesh",
+    "SoftBodyPhysicsEnabler",
+    "EyelidControl",
+    "AutoJawMouthMorph",
+    "AutoExpressions",
+    "FemaleAutoGenitalia",
+    "AutoColliderFemaleAutoColliders",
+}
+
+_SELF_REF_RE = re.compile(r"(?i)(?<![A-Za-z0-9_.-])SELF:[/\\]")
+_ITEM_STORABLE_HINTS = ("Material", "Sim", "WrapControl", "ItemControl", ":plugin#")
+
+_EXTRACT_LOCK = threading.Lock()
+_EXTRACT_STATE: dict[str, Any] = {
+    "running": False,
+    "phase": "idle",
+    "message": "",
+    "error": "",
+    "result": None,
+    "uid": "",
+    "preset_name": "",
+}
+
+
+def get_extract_preset_progress() -> dict[str, Any]:
+    with _EXTRACT_LOCK:
+        return dict(_EXTRACT_STATE)
+
+
+def _set_extract_progress(**kwargs: Any) -> None:
+    with _EXTRACT_LOCK:
+        _EXTRACT_STATE.update(kwargs)
+
+
+def _rewrite_self_refs(obj: Any, source_uid: str) -> Any:
+    if not source_uid:
+        return obj
+    if isinstance(obj, str):
+        return _SELF_REF_RE.sub(lambda m: f"{source_uid}:/", obj)
+    if isinstance(obj, list):
+        return [_rewrite_self_refs(x, source_uid) for x in obj]
+    if isinstance(obj, dict):
+        return {k: _rewrite_self_refs(v, source_uid) for k, v in obj.items()}
+    return obj
+
+
+def _sanitize_preset_name(name: str) -> str:
+    s = str(name or "").strip()
+    if s.lower().startswith("preset_") and len(s) > 7:
+        s = s[7:].strip()
+    s = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", s)
+    s = re.sub(r"\s+", " ", s).strip(" .")
+    if len(s) > 80:
+        s = s[:80].strip(" .")
+    return s or "Extracted"
+
+
+def _detect_person_gender(geometry: dict[str, Any]) -> str:
+    ch = str(geometry.get("character") or "").lower()
+    if "male" in ch and "female" not in ch:
+        return "male"
+    return "female"
+
+
+def _cuam_presets_dir() -> str:
+    return os.path.join(VAM_ROOT, "Custom", "Scripts", "Blazedust", "CUAManager", "presets") if VAM_ROOT else ""
+
+
+def _cuam_data_dir() -> str:
+    return os.path.join(VAM_ROOT, "Saves", "PluginData", "Blazedust", "CUAManager") if VAM_ROOT else ""
+
+
+def _load_cuam_trigger_map() -> tuple[float, dict[str, str]]:
+    """Scan Blazedust CUAManager options_*.json files -> (max_mtime, {morph_lower: preset_name})."""
+    if not VAM_ROOT:
+        return 0.0, {}
+    trigger_map: dict[str, str] = {}
+    max_mtime = 0.0
+    dirs = [_cuam_data_dir(), _cuam_presets_dir()]
+    for d in dirs:
+        if not d or not os.path.isdir(d):
+            continue
+        try:
+            entries = os.listdir(d)
+        except OSError:
+            continue
+        for fn in entries:
+            fl = fn.lower()
+            if not (fl.startswith("options_") and fl.endswith(".json")):
+                continue
+            fp = os.path.join(d, fn)
+            try:
+                st = os.stat(fp)
+                if st.st_mtime > max_mtime:
+                    max_mtime = st.st_mtime
+                with open(fp, "r", encoding="utf-8-sig", errors="ignore") as f:
+                    data = json.load(f)
+            except Exception:
+                continue
+            loaders = data.get("autoMorphLoaders") if isinstance(data, dict) else None
+            if not isinstance(loaders, list):
+                continue
+            for item in loaders:
+                if not isinstance(item, dict):
+                    continue
+                morph_name = str(item.get("id") or "").strip()
+                preset_name = str(item.get("preset") or "").strip()
+                ptype = str(item.get("type") or "CUAMPreset").strip()
+                if morph_name and preset_name and ptype in ("", "CUAMPreset"):
+                    trigger_map[morph_name.lower()] = preset_name
+    return max_mtime, trigger_map
+
+
+def _get_linked_cuam_info(profile_txt: str, trigger_map: dict[str, str]) -> tuple[list[str], set[str]]:
+    """Find CUAManager presets triggered by a profile's morphs and collect their .var refs."""
+    if not profile_txt or not trigger_map:
+        return [], set()
+    txt_low = profile_txt.lower()
+    candidate_keys = [k for k in trigger_map.keys() if k in txt_low]
+    if not candidate_keys:
+        return [], set()
+
+    matched_presets: list[str] = []
+    seen_presets: set[str] = set()
+    try:
+        obj = json.loads(profile_txt)
+        morph_names: set[str] = set()
+        if isinstance(obj, dict):
+            for st in obj.get("storables") or []:
+                if isinstance(st, dict) and st.get("id") == "geometry":
+                    for mo in st.get("morphs") or []:
+                        if not isinstance(mo, dict):
+                            continue
+                        mn = str(mo.get("name") or "").strip().lower()
+                        if mn:
+                            morph_names.add(mn)
+                        mu = str(mo.get("uid") or "").strip()
+                        if mu:
+                            stem = os.path.splitext(os.path.basename(mu.replace("\\", "/")))[0].lower()
+                            if stem:
+                                morph_names.add(stem)
+                    break
+        for k in candidate_keys:
+            if k in morph_names:
+                pn = trigger_map[k]
+                if pn not in seen_presets:
+                    seen_presets.add(pn)
+                    matched_presets.append(pn)
+    except Exception:
+        for k in candidate_keys:
+            pn = trigger_map[k]
+            if pn not in seen_presets:
+                seen_presets.add(pn)
+                matched_presets.append(pn)
+
+    if not matched_presets:
+        return [], set()
+
+    pdir = _cuam_presets_dir()
+    var_refs: set[str] = set()
+    for pn in matched_presets:
+        pfp = os.path.join(pdir, f"preset_{pn}.json")
+        if not os.path.isfile(pfp):
+            continue
+        try:
+            with open(pfp, "r", encoding="utf-8", errors="ignore") as f:
+                ptxt = f.read()
+        except Exception:
+            continue
+        for m in VAR_REF_RE.finditer(ptxt):
+            ref = m.group(1).strip()
+            parts = ref.rsplit(".", 1)
+            if len(parts) == 2 and "." in parts[0]:
+                var_refs.add(ref)
+    return matched_presets, var_refs
+
+
+def _find_package_file(uid: str) -> tuple[str, dict[str, Any]]:
+    conn = get_conn()
+    try:
+        row = conn.execute(
+            "SELECT uid, location, rel_path, thumb_entry, pkg_name, creator FROM packages WHERE uid = ?",
+            (uid,),
+        ).fetchone()
+    finally:
+        conn.close()
+    if not row:
+        raise ValueError(f"Package not found in index: {uid}")
+    base = ACTIVE_DIR if row["location"] == "active" else VAULT_DIR
+    fp = os.path.join(base, row["rel_path"])
+    if not os.path.isfile(fp):
+        raise ValueError(f"Package file missing on disk: {fp}")
+    return fp, dict(row)
+
+
+def _load_scene_from_var(uid: str, scene_path: str) -> tuple[dict[str, Any], bytes | None, str]:
+    fp, row = _find_package_file(uid)
+    norm_target = scene_path.replace("\\", "/").lstrip("/")
+    norm_low = norm_target.lower()
+    with zipfile.ZipFile(fp, "r") as zf:
+        names = zf.namelist()
+        target_name = None
+        for n in names:
+            if n.replace("\\", "/").lower() == norm_low:
+                target_name = n
+                break
+        if not target_name:
+            raise ValueError(f"Scene entry not found inside {uid}: {scene_path}")
+        raw = zf.read(target_name)
+        scene_data = json.loads(raw.decode("utf-8-sig", errors="replace"))
+
+        thumb_bytes: bytes | None = None
+        thumb_ext = ".jpg"
+        stem = os.path.splitext(target_name.replace("\\", "/"))[0].lower()
+        name_map = {n.replace("\\", "/").lower(): n for n in names}
+        thumb_candidates = [stem + ext for ext in (".jpg", ".jpeg", ".png")]
+        if row.get("thumb_entry"):
+            thumb_candidates.append(str(row["thumb_entry"]).replace("\\", "/").lower())
+        for cand in thumb_candidates:
+            real_name = name_map.get(cand)
+            if real_name:
+                try:
+                    thumb_bytes = zf.read(real_name)
+                    ext = os.path.splitext(real_name)[1].lower()
+                    thumb_ext = ext if ext in (".jpg", ".jpeg", ".png") else ".jpg"
+                    break
+                except Exception:
+                    pass
+    return scene_data, thumb_bytes, thumb_ext
+
+
+def _extract_item_prefixes(items: list[Any]) -> set[str]:
+    prefixes: set[str] = set()
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        if str(it.get("enabled", "true")).lower() == "false":
+            continue
+        internal_id = str(it.get("internalId") or "").strip()
+        item_id = str(it.get("id") or "").strip()
+        if internal_id:
+            prefixes.add(internal_id.lower())
+            prefixes.add(internal_id.replace(" ", "").lower())
+            if ":" in internal_id:
+                tail = internal_id.split(":", 1)[1].strip()
+                if tail:
+                    prefixes.add(tail.lower())
+        if item_id and ":/" not in item_id:
+            prefixes.add(item_id.lower())
+            prefixes.add(item_id.replace(" ", "").lower())
+        if "geoshell" in internal_id.lower() or "geoshell" in item_id.lower():
+            prefixes.add("geoshell")
+    return {p for p in prefixes if len(p) >= 2}
+
+
+def _storable_matches_prefixes(sid: str, prefixes: set[str]) -> bool:
+    if not sid or not prefixes:
+        return False
+    sl = sid.lower()
+    sl_nospace = sl.replace(" ", "")
+    for p in prefixes:
+        if sl.startswith(p) or sl_nospace.startswith(p.replace(" ", "")):
+            return True
+    return False
+
+
+def _build_vap_from_person(
+    person_atom: dict[str, Any],
+    source_uid: str,
+    include_clothing: bool = True,
+    trigger_morph_entry: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    raw_storables = copy.deepcopy(person_atom.get("storables") or [])
+    geom = next((s for s in raw_storables if isinstance(s, dict) and s.get("id") == "geometry"), None)
+    hair_items = list(geom.get("hair") or []) if isinstance(geom, dict) else []
+    clothing_items = list(geom.get("clothing") or []) if isinstance(geom, dict) else []
+
+    hair_prefixes = _extract_item_prefixes(hair_items)
+    clothing_prefixes = _extract_item_prefixes(clothing_items)
+
+    if isinstance(geom, dict):
+        if not include_clothing:
+            geom["clothing"] = []
+        if trigger_morph_entry:
+            morphs = geom.setdefault("morphs", [])
+            if not isinstance(morphs, list):
+                morphs = []
+                geom["morphs"] = morphs
+            t_uid = str(trigger_morph_entry.get("uid") or "").strip()
+            t_name = str(trigger_morph_entry.get("name") or "").strip()
+            updated = False
+            for mo in morphs:
+                if not isinstance(mo, dict):
+                    continue
+                if (t_uid and mo.get("uid") == t_uid) or (t_name and mo.get("name") == t_name):
+                    mo["value"] = "1"
+                    if t_uid:
+                        mo["uid"] = t_uid
+                    if t_name:
+                        mo["name"] = t_name
+                    updated = True
+                    break
+            if not updated:
+                morphs.append({"uid": t_uid, "name": t_name, "value": "1"})
+
+    out_storables: list[dict[str, Any]] = []
+    for st in raw_storables:
+        if not isinstance(st, dict):
+            continue
+        sid = str(st.get("id") or "")
+        if not sid:
+            continue
+        if sid in APPEARANCE_CORE_STORABLE_IDS:
+            out_storables.append(st)
+            continue
+        if sid == "PluginManager" or sid.startswith("plugin#"):
+            continue
+        if sid.endswith("Control") and not sid.endswith(("WrapControl", "ItemControl")):
+            continue
+        if include_clothing:
+            if _storable_matches_prefixes(sid, hair_prefixes | clothing_prefixes) or any(
+                h in sid for h in _ITEM_STORABLE_HINTS
+            ):
+                out_storables.append(st)
+        else:
+            if _storable_matches_prefixes(sid, hair_prefixes):
+                out_storables.append(st)
+
+    vap_obj = {
+        "setUnlistedParamsToDefault": "true",
+        "storables": out_storables,
+    }
+    return _rewrite_self_refs(vap_obj, source_uid)
+
+
+def _create_vama_trigger_morph(morph_id: str, gender: str) -> tuple[str, str]:
+    safe_gender = "male" if str(gender).lower() == "male" else "female"
+    safe_id = re.sub(r"[^A-Za-z0-9_.-]+", "_", morph_id).strip("_") or "VAMA_CUA_Trigger"
+    rel_dir = f"Custom/Atom/Person/Morphs/{safe_gender}/VAMA_Triggers"
+    abs_dir = os.path.join(VAM_ROOT, rel_dir.replace("/", os.sep))
+    os.makedirs(abs_dir, exist_ok=True)
+    vmb_path = os.path.join(abs_dir, f"{safe_id}.vmb")
+    vmi_path = os.path.join(abs_dir, f"{safe_id}.vmi")
+    with open(vmb_path, "wb") as f:
+        f.write(b"\x00\x00\x00\x00")
+    vmi_obj = {
+        "id": safe_id,
+        "displayName": safe_id,
+        "group": "VAMA_Triggers",
+        "region": "Empty",
+        "min": "0",
+        "max": "1",
+        "numDeltas": "0",
+        "isPoseControl": "false",
+        "formulas": [
+            {
+                "targetType": "RotationX",
+                "target": "rSmallToe4",
+                "multiplier": "0.0",
+            }
+        ],
+    }
+    with open(vmi_path, "w", encoding="utf-8") as f:
+        json.dump(vmi_obj, f, indent=3, ensure_ascii=False)
+    return f"{rel_dir}/{safe_id}.vmi", safe_id
+
+
+def _save_thumb_as_jpeg(dst_jpg_path: str, thumb_bytes: bytes, thumb_ext: str) -> str:
+    try:
+        from PIL import Image
+
+        im = Image.open(io.BytesIO(thumb_bytes)).convert("RGB")
+        im.save(dst_jpg_path, format="JPEG", quality=92)
+        return dst_jpg_path
+    except Exception:
+        base, _ = os.path.splitext(dst_jpg_path)
+        fallback = base + (thumb_ext if thumb_ext in (".jpg", ".jpeg", ".png") else ".jpg")
+        with open(fallback, "wb") as f:
+            f.write(thumb_bytes)
+        return fallback
+
+
+def _write_cuam_preset_and_trigger(
+    preset_name: str,
+    items: list[Any],
+    source_uid: str,
+    trigger_morph_name: str,
+    thumb_bytes: bytes | None = None,
+    thumb_ext: str = ".jpg",
+) -> dict[str, str]:
+    pdir = _cuam_presets_dir()
+    ddir = _cuam_data_dir()
+    os.makedirs(pdir, exist_ok=True)
+    os.makedirs(ddir, exist_ok=True)
+
+    rewritten_items = _rewrite_self_refs(items, source_uid)
+    preset_obj = {
+        "id": preset_name,
+        "type": "linkedAsset",
+        "items": rewritten_items,
+    }
+    preset_fp = os.path.join(pdir, f"preset_{preset_name}.json")
+    with open(preset_fp, "w", encoding="utf-8") as f:
+        json.dump(preset_obj, f, indent=3, ensure_ascii=False)
+
+    if thumb_bytes:
+        _save_thumb_as_jpeg(os.path.join(pdir, f"preset_{preset_name}.jpg"), thumb_bytes, thumb_ext)
+
+    trigger_obj = {
+        "autoMorphLoaders": [
+            {
+                "id": trigger_morph_name,
+                "personUid": "",
+                "preset": preset_name,
+                "type": "CUAMPreset",
+            }
+        ],
+        "includedAtomTypes": "CustomUnityAsset",
+    }
+    trigger_fp = os.path.join(ddir, f"options_VAMA_{preset_name}.json")
+    with open(trigger_fp, "w", encoding="utf-8") as f:
+        json.dump(trigger_obj, f, indent=3, ensure_ascii=False)
+
+    return {
+        "cuam_preset_rel_path": os.path.relpath(preset_fp, VAM_ROOT).replace("\\", "/"),
+        "cuam_trigger_rel_path": os.path.relpath(trigger_fp, VAM_ROOT).replace("\\", "/"),
+    }
+
+
+def _save_vap_and_thumb(
+    preset_name: str,
+    vap_obj: dict[str, Any],
+    thumb_bytes: bytes | None,
+    thumb_ext: str,
+    overwrite: bool = False,
+) -> tuple[str, str | None]:
+    app_dir = os.path.join(VAM_ROOT, "Custom", "Atom", "Person", "Appearance")
+    os.makedirs(app_dir, exist_ok=True)
+    vap_fp = os.path.join(app_dir, f"Preset_{preset_name}.vap")
+    if os.path.isfile(vap_fp) and not overwrite:
+        raise FileExistsError(f"Preset already exists: Preset_{preset_name}.vap")
+    with open(vap_fp, "w", encoding="utf-8") as f:
+        json.dump(vap_obj, f, indent=3, ensure_ascii=False)
+
+    thumb_rel: str | None = None
+    if thumb_bytes:
+        thumb_target = os.path.splitext(vap_fp)[0] + ".jpg"
+        saved_thumb = _save_thumb_as_jpeg(thumb_target, thumb_bytes, thumb_ext)
+        thumb_rel = os.path.relpath(saved_thumb, VAM_ROOT).replace("\\", "/")
+
+    invalidate_profiles_cache()
+    return os.path.relpath(vap_fp, VAM_ROOT).replace("\\", "/"), thumb_rel
+
+
+_VAM_BONE_PARENTS: dict[str, str | None] = {
+    "hip": None,
+    "pelvis": "hip",
+    "abdomen": "hip",
+    "abdomen2": "abdomen",
+    "chest": "abdomen2",
+    "neck": "chest",
+    "head": "neck",
+    "rEye": "head",
+    "lEye": "head",
+    "upperJaw": "head",
+    "lowerJaw": "head",
+    "tongueBase": "lowerJaw",
+    "tongue01": "tongueBase",
+    "tongue02": "tongue01",
+    "tongue03": "tongue02",
+    "tongue04": "tongue03",
+    "tongue05": "tongue04",
+    "tongueTip": "tongue05",
+    "rPectoral": "chest",
+    "rNipple": "rPectoral",
+    "lPectoral": "chest",
+    "lNipple": "lPectoral",
+    "RGlute": "pelvis",
+    "LGlute": "pelvis",
+    "Gen1": "pelvis",
+    "Gen2": "Gen1",
+    "Gen3": "Gen2",
+    "Testes": "pelvis",
+}
+for _side in ("r", "l"):
+    _VAM_BONE_PARENTS.update({
+        f"{_side}Collar": "chest",
+        f"{_side}Shldr": f"{_side}Collar",
+        f"{_side}ForeArm": f"{_side}Shldr",
+        f"{_side}Hand": f"{_side}ForeArm",
+        f"{_side}Carpal1": f"{_side}Hand",
+        f"{_side}Carpal2": f"{_side}Hand",
+        f"{_side}Thumb1": f"{_side}Hand",
+        f"{_side}Thumb2": f"{_side}Thumb1",
+        f"{_side}Thumb3": f"{_side}Thumb2",
+        f"{_side}Index1": f"{_side}Carpal1",
+        f"{_side}Index2": f"{_side}Index1",
+        f"{_side}Index3": f"{_side}Index2",
+        f"{_side}Mid1": f"{_side}Carpal1",
+        f"{_side}Mid2": f"{_side}Mid1",
+        f"{_side}Mid3": f"{_side}Mid2",
+        f"{_side}Ring1": f"{_side}Carpal2",
+        f"{_side}Ring2": f"{_side}Ring1",
+        f"{_side}Ring3": f"{_side}Ring2",
+        f"{_side}Pinky1": f"{_side}Carpal2",
+        f"{_side}Pinky2": f"{_side}Pinky1",
+        f"{_side}Pinky3": f"{_side}Pinky2",
+        f"{_side}Thigh": "pelvis",
+        f"{_side}Shin": f"{_side}Thigh",
+        f"{_side}Foot": f"{_side}Shin",
+        f"{_side}Toe": f"{_side}Foot",
+        f"{_side}BigToe": f"{_side}Toe",
+        f"{_side}SmallToe1": f"{_side}Toe",
+        f"{_side}SmallToe2": f"{_side}Toe",
+        f"{_side}SmallToe3": f"{_side}Toe",
+        f"{_side}SmallToe4": f"{_side}Toe",
+    })
+
+
+def _vec3_from_dict(d: Any) -> tuple[float, float, float]:
+    if not isinstance(d, dict):
+        return (0.0, 0.0, 0.0)
+    try:
+        return (float(d.get("x", 0.0)), float(d.get("y", 0.0)), float(d.get("z", 0.0)))
+    except (TypeError, ValueError):
+        return (0.0, 0.0, 0.0)
+
+
+def _unity_euler_to_quat(ex: float, ey: float, ez: float) -> tuple[float, float, float, float]:
+    """Unity Quaternion.Euler(x, y, z): intrinsic YXZ (q = qy * qx * qz)."""
+    rx = math.radians(ex) * 0.5
+    ry = math.radians(ey) * 0.5
+    rz = math.radians(ez) * 0.5
+    cx, sx = math.cos(rx), math.sin(rx)
+    cy, sy = math.cos(ry), math.sin(ry)
+    cz, sz = math.cos(rz), math.sin(rz)
+    qx = cy * sx * cz + sy * cx * sz
+    qy = sy * cx * cz - cy * sx * sz
+    qz = cy * cx * sz - sy * sx * cz
+    qw = cy * cx * cz + sy * sx * sz
+    return (qx, qy, qz, qw)
+
+
+def _quat_mul(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return (
+        aw * bx + ax * bw + ay * bz - az * by,
+        aw * by - ax * bz + ay * bw + az * bx,
+        aw * bz + ax * by - ay * bx + az * bw,
+        aw * bw - ax * bx - ay * by - az * bz,
+    )
+
+
+def _quat_conj(q: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+    return (-q[0], -q[1], -q[2], q[3])
+
+
+def _quat_rot(q: tuple[float, float, float, float], v: tuple[float, float, float]) -> tuple[float, float, float]:
+    qx, qy, qz, qw = q
+    vx, vy, vz = v
+    tx = 2.0 * (qy * vz - qz * vy)
+    ty = 2.0 * (qz * vx - qx * vz)
+    tz = 2.0 * (qx * vy - qy * vx)
+    return (
+        vx + qw * tx + (qy * tz - qz * ty),
+        vy + qw * ty + (qz * tx - qx * tz),
+        vz + qw * tz + (qx * ty - qy * tx),
+    )
+
+
+def _quat_to_unity_euler(q: tuple[float, float, float, float]) -> tuple[float, float, float]:
+    """Exact inverse of Unity Quaternion.Euler(x, y, z) normalized to [0, 360)."""
+    qx, qy, qz, qw = q
+    norm = math.sqrt(qx * qx + qy * qy + qz * qz + qw * qw)
+    if norm > 0.0:
+        qx, qy, qz, qw = qx / norm, qy / norm, qz / norm, qw / norm
+    # Matrix elements for R = Ry * Rx * Rz:
+    # r12 = -sin(x), r02 = sin(y)*cos(x), r22 = cos(y)*cos(x)
+    # r10 = sin(z)*cos(x), r11 = cos(z)*cos(x)
+    r12 = 2.0 * (qy * qz - qw * qx)
+    sin_x = max(-1.0, min(1.0, -r12))
+    rx = math.asin(sin_x)
+    if abs(math.cos(rx)) > 1e-6:
+        r02 = 2.0 * (qx * qz + qw * qy)
+        r22 = 1.0 - 2.0 * (qx * qx + qy * qy)
+        r10 = 2.0 * (qx * qy + qw * qz)
+        r11 = 1.0 - 2.0 * (qx * qx + qz * qz)
+        ry = math.atan2(r02, r22)
+        rz = math.atan2(r10, r11)
+    else:
+        r20 = 2.0 * (qx * qz - qw * qy)
+        r00 = 1.0 - 2.0 * (qy * qy + qz * qz)
+        ry = math.atan2(-r20, r00)
+        rz = 0.0
+    ex = math.degrees(rx) % 360.0
+    ey = math.degrees(ry) % 360.0
+    ez = math.degrees(rz) % 360.0
+    return (ex, ey, ez)
+
+
+def _is_parent_linked_cua(cua_atom: dict[str, Any], person_id: str) -> tuple[bool, str]:
+    if not isinstance(cua_atom, dict) or cua_atom.get("type") != "CustomUnityAsset":
+        return False, ""
+    if str(cua_atom.get("on", "true")).lower() == "false":
+        return False, ""
+    ctrl = next((s for s in (cua_atom.get("storables") or []) if isinstance(s, dict) and s.get("id") == "control"), None)
+    if not isinstance(ctrl, dict):
+        return False, ""
+    link_to = str(ctrl.get("linkTo") or "").strip()
+    if not link_to.startswith(f"{person_id}:"):
+        return False, ""
+    pos_state = str(ctrl.get("positionState") or "").strip()
+    rot_state = str(ctrl.get("rotationState") or "").strip()
+    if pos_state != "ParentLink" and rot_state != "ParentLink":
+        return False, ""
+    rb_name = link_to.rsplit(":", 1)[1].strip()
+    return (bool(rb_name), rb_name)
+
+
+def _compute_person_rb_world_transform(
+    person_atom: dict[str, Any],
+    rb_name: str,
+) -> tuple[tuple[float, float, float], tuple[float, float, float, float], float]:
+    st_map = {
+        str(s.get("id")): s
+        for s in (person_atom.get("storables") or [])
+        if isinstance(s, dict) and s.get("id")
+    }
+    try:
+        scale = float((st_map.get("rescaleObject") or {}).get("scale", 1.0))
+        if scale <= 0.0:
+            scale = 1.0
+    except (TypeError, ValueError):
+        scale = 1.0
+
+    root_ctrl = st_map.get("control") or {}
+    root_pos = _vec3_from_dict(person_atom.get("containerPosition") or root_ctrl.get("position"))
+    root_rot_v = _vec3_from_dict(person_atom.get("containerRotation") or root_ctrl.get("rotation"))
+    root_rot = _unity_euler_to_quat(*root_rot_v)
+
+    if rb_name == "control":
+        return root_pos, root_rot, scale
+
+    target_bone = rb_name
+    if target_bone.endswith("Control") and target_bone in st_map:
+        cst = st_map[target_bone]
+        if isinstance(cst.get("position"), dict) and isinstance(cst.get("rotation"), dict):
+            return _vec3_from_dict(cst["position"]), _unity_euler_to_quat(*_vec3_from_dict(cst["rotation"])), scale
+        if isinstance(cst.get("localPosition"), dict):
+            lp = _vec3_from_dict(cst["localPosition"])
+            lr = _unity_euler_to_quat(*_vec3_from_dict(cst.get("localRotation")))
+            dp = _quat_rot(root_rot, (lp[0] * scale, lp[1] * scale, lp[2] * scale))
+            return (root_pos[0] + dp[0], root_pos[1] + dp[1], root_pos[2] + dp[2]), _quat_mul(root_rot, lr), scale
+        target_bone = target_bone[:-7]
+
+    if target_bone not in _VAM_BONE_PARENTS:
+        return root_pos, root_rot, scale
+
+    chain: list[str] = []
+    cur: str | None = target_bone
+    while cur is not None:
+        chain.append(cur)
+        cur = _VAM_BONE_PARENTS.get(cur)
+    chain.reverse()
+
+    hip = st_map.get("hip") or {}
+    if isinstance(hip.get("rootPosition"), dict):
+        pos = _vec3_from_dict(hip["rootPosition"])
+        rot = _unity_euler_to_quat(*_vec3_from_dict(hip.get("rootRotation")))
+    else:
+        pos = root_pos
+        rot = root_rot
+
+    for bname in chain[1:]:
+        bs = st_map.get(bname) or {}
+        lp = _vec3_from_dict(bs.get("position"))
+        lr = _unity_euler_to_quat(*_vec3_from_dict(bs.get("rotation")))
+        dp = _quat_rot(rot, (lp[0] * scale, lp[1] * scale, lp[2] * scale))
+        pos = (pos[0] + dp[0], pos[1] + dp[1], pos[2] + dp[2])
+        rot = _quat_mul(rot, lr)
+
+    return pos, rot, scale
+
+
+def _build_cuam_items_offline(
+    scene_data: dict[str, Any],
+    person_atom: dict[str, Any],
+    source_uid: str,
+) -> list[dict[str, Any]]:
+    person_id = str(person_atom.get("id") or "Person")
+    items: list[dict[str, Any]] = []
+    for atom in scene_data.get("atoms") or []:
+        ok, link_rb = _is_parent_linked_cua(atom, person_id)
+        if not ok:
+            continue
+        rb_pos, rb_rot, scale = _compute_person_rb_world_transform(person_atom, link_rb)
+        raw_storables = copy.deepcopy(atom.get("storables") or [])
+        ctrl = next((s for s in raw_storables if isinstance(s, dict) and s.get("id") == "control"), {})
+        cua_pos = _vec3_from_dict(atom.get("containerPosition") or ctrl.get("position"))
+        cua_rot_v = _vec3_from_dict(atom.get("containerRotation") or ctrl.get("rotation"))
+        cua_rot = _unity_euler_to_quat(*cua_rot_v)
+
+        diff = (
+            (cua_pos[0] - rb_pos[0]) / scale,
+            (cua_pos[1] - rb_pos[1]) / scale,
+            (cua_pos[2] - rb_pos[2]) / scale,
+        )
+        local_pos = _quat_rot(_quat_conj(rb_rot), diff)
+        rel_q = _quat_mul(_quat_conj(cua_rot), rb_rot)
+        local_rot = _quat_to_unity_euler(rel_q)
+
+        cuab_link = {
+            "id": "cuabLinkTo",
+            "linkTo": link_rb,
+            "posx": f"{local_pos[0]:.6f}",
+            "posy": f"{local_pos[1]:.6f}",
+            "posz": f"{local_pos[2]:.6f}",
+            "rotx": f"{local_rot[0]:.5f}",
+            "roty": f"{local_rot[1]:.5f}",
+            "rotz": f"{local_rot[2]:.5f}",
+        }
+        raw_storables.append(cuab_link)
+        items.append({
+            "cua": str(atom.get("id") or "CustomUnityAsset"),
+            "atoms": [
+                {
+                    "type": "CustomUnityAsset",
+                    "setUnlistedParamsToDefault": "true",
+                    "collisionEnabled": str(atom.get("collisionEnabled", "true")).lower(),
+                    "storables": raw_storables,
+                }
+            ],
+        })
+    return _rewrite_self_refs(items, source_uid)
+
+
+def inspect_scene_persons(uid: str, scene_path: str) -> dict[str, Any]:
+    scene_data, _, _ = _load_scene_from_var(uid, scene_path)
+    atoms = scene_data.get("atoms") or []
+    persons: list[dict[str, Any]] = []
+    cuas = [a for a in atoms if isinstance(a, dict) and a.get("type") == "CustomUnityAsset"]
+
+    for a in atoms:
+        if not isinstance(a, dict) or a.get("type") != "Person":
+            continue
+        atom_id = str(a.get("id") or "Person")
+        storables = a.get("storables") or []
+        geom = next((s for s in storables if isinstance(s, dict) and s.get("id") == "geometry"), {})
+        if not isinstance(geom, dict):
+            geom = {}
+        gender = _detect_person_gender(geom)
+        hair_list = [h for h in (geom.get("hair") or []) if isinstance(h, dict) and str(h.get("enabled", "true")).lower() != "false"]
+        cloth_list = [c for c in (geom.get("clothing") or []) if isinstance(c, dict) and str(c.get("enabled", "true")).lower() != "false"]
+        morph_list = [m for m in (geom.get("morphs") or []) if isinstance(m, dict)]
+
+        custom_morphs: list[dict[str, Any]] = []
+        for mo in morph_list:
+            mu = str(mo.get("uid") or "")
+            mn = str(mo.get("name") or "").strip()
+            if not mn:
+                continue
+            try:
+                val = float(mo.get("value", 0))
+            except (TypeError, ValueError):
+                continue
+            if abs(val) < 1e-4:
+                continue
+            if ":/" in mu or mu.lower().startswith("custom/"):
+                custom_morphs.append({"name": mn, "uid": mu, "value": round(val, 4)})
+        custom_morphs.sort(key=lambda x: abs(x["value"]), reverse=True)
+
+        linked_cuas: list[dict[str, str]] = []
+        for c in cuas:
+            ok_cua, link_rb = _is_parent_linked_cua(c, atom_id)
+            if not ok_cua:
+                continue
+            c_st = c.get("storables") or []
+            ctrl = next((s for s in c_st if isinstance(s, dict) and s.get("id") == "control"), {})
+            asset = next((s for s in c_st if isinstance(s, dict) and s.get("id") == "asset"), {})
+            link_to = str(ctrl.get("linkTo") or "") if isinstance(ctrl, dict) else ""
+            asset_url = str(asset.get("assetUrl") or "") if isinstance(asset, dict) else ""
+            linked_cuas.append({
+                "id": str(c.get("id") or "CustomUnityAsset"),
+                "link_to": link_to,
+                "link_rb": link_rb,
+                "position_state": str(ctrl.get("positionState") or ""),
+                "asset_name": os.path.basename(asset_url.replace("\\", "/")) if asset_url else "",
+            })
+
+        pm = next((s for s in storables if isinstance(s, dict) and s.get("id") == "PluginManager"), {})
+        plugins_dict = pm.get("plugins") if isinstance(pm, dict) else None
+        person_plugins = [
+            os.path.basename(str(v).replace("\\", "/"))
+            for v in (plugins_dict.values() if isinstance(plugins_dict, dict) else [])
+            if v
+        ]
+
+        persons.append({
+            "atom_id": atom_id,
+            "character": str(geom.get("character") or ""),
+            "gender": gender,
+            "clothing_count": len(cloth_list),
+            "hair_count": len(hair_list),
+            "morph_count": len(morph_list),
+            "custom_morphs": custom_morphs[:50],
+            "linked_cuas": linked_cuas,
+            "person_plugins": person_plugins,
+        })
+
+    cuam_status = "missing"
+    conn = get_conn()
+    try:
+        rows = conn.execute("SELECT location, is_mounted FROM packages WHERE LOWER(pkg_key) LIKE '%cuamanager%'").fetchall()
+        for r in rows:
+            if r["location"] == "active" or r["is_mounted"]:
+                cuam_status = "active"
+                break
+            cuam_status = "vault"
+    finally:
+        conn.close()
+
+    stem = os.path.splitext(os.path.basename(scene_path.replace("\\", "/")))[0]
+    suggested = _sanitize_preset_name(stem or uid)
+    return {
+        "ok": True,
+        "uid": uid,
+        "scene_path": scene_path,
+        "suggested_name": suggested,
+        "persons": persons,
+        "cuamanager_status": cuam_status,
+        "vam_running": is_vam_running(),
+    }
+
+
+def extract_scene_preset_offline(
+    uid: str,
+    scene_path: str,
+    person_id: str,
+    preset_name: str,
+    include_clothing: bool = True,
+    overwrite: bool = False,
+) -> dict[str, Any]:
+    clean_name = _sanitize_preset_name(preset_name)
+    scene_data, thumb_bytes, thumb_ext = _load_scene_from_var(uid, scene_path)
+    atoms = scene_data.get("atoms") or []
+    person = next((a for a in atoms if isinstance(a, dict) and a.get("type") == "Person" and a.get("id") == person_id), None)
+    if not person:
+        person = next((a for a in atoms if isinstance(a, dict) and a.get("type") == "Person"), None)
+    if not person:
+        raise ValueError("No Person atom found in selected scene.")
+
+    vap_obj = _build_vap_from_person(person, uid, include_clothing=include_clothing)
+    vap_rel, thumb_rel = _save_vap_and_thumb(clean_name, vap_obj, thumb_bytes, thumb_ext, overwrite=overwrite)
+    return {
+        "ok": True,
+        "mode": "offline",
+        "preset_name": clean_name,
+        "vap_rel_path": vap_rel,
+        "thumb_rel_path": thumb_rel,
+        "storables_count": len(vap_obj["storables"]),
+    }
+
+
+def extract_scene_preset_cua_offline(
+    uid: str,
+    scene_path: str,
+    person_id: str,
+    preset_name: str,
+    include_clothing: bool = True,
+    trigger_mode: str = "auto",
+    trigger_morph_name: str = "",
+    overwrite: bool = False,
+) -> dict[str, Any]:
+    clean_name = _sanitize_preset_name(preset_name)
+    app_dir = os.path.join(VAM_ROOT, "Custom", "Atom", "Person", "Appearance")
+    vap_fp = os.path.join(app_dir, f"Preset_{clean_name}.vap")
+    if os.path.isfile(vap_fp) and not overwrite:
+        raise FileExistsError(f"Preset already exists: Preset_{clean_name}.vap")
+
+    scene_data, thumb_bytes, thumb_ext = _load_scene_from_var(uid, scene_path)
+    atoms = scene_data.get("atoms") or []
+    person = next((a for a in atoms if isinstance(a, dict) and a.get("type") == "Person" and a.get("id") == person_id), None)
+    if not person:
+        person = next((a for a in atoms if isinstance(a, dict) and a.get("type") == "Person"), None)
+    if not person:
+        raise ValueError("No Person atom found in selected scene.")
+
+    geom = next((s for s in (person.get("storables") or []) if isinstance(s, dict) and s.get("id") == "geometry"), {})
+    gender = _detect_person_gender(geom if isinstance(geom, dict) else {})
+    cua_items = _build_cuam_items_offline(scene_data, person, uid)
+
+    trigger_morph_entry: dict[str, str] | None = None
+    morph_rel_path: str | None = None
+    final_trigger_name = ""
+
+    if trigger_mode == "existing" and str(trigger_morph_name or "").strip():
+        final_trigger_name = str(trigger_morph_name).strip()
+    else:
+        morph_id = "VAMA_CUA_" + re.sub(r"[^A-Za-z0-9_]+", "_", clean_name).strip("_")
+        if not morph_id or morph_id == "VAMA_CUA_":
+            morph_id = f"VAMA_CUA_{int(time.time())}"
+        morph_rel_path, final_trigger_name = _create_vama_trigger_morph(morph_id, gender)
+        trigger_morph_entry = {"uid": morph_rel_path, "name": final_trigger_name}
+
+    vap_obj = _build_vap_from_person(
+        person,
+        uid,
+        include_clothing=include_clothing,
+        trigger_morph_entry=trigger_morph_entry,
+    )
+    vap_rel, thumb_rel = _save_vap_and_thumb(clean_name, vap_obj, thumb_bytes, thumb_ext, overwrite=overwrite)
+    cuam_paths = _write_cuam_preset_and_trigger(
+        clean_name,
+        cua_items,
+        uid,
+        final_trigger_name,
+        thumb_bytes=thumb_bytes,
+        thumb_ext=thumb_ext,
+    )
+    invalidate_profiles_cache()
+    return {
+        "ok": True,
+        "mode": "cua_offline",
+        "preset_name": clean_name,
+        "vap_rel_path": vap_rel,
+        "thumb_rel_path": thumb_rel,
+        "storables_count": len(vap_obj["storables"]),
+        "cua_count": len(cua_items),
+        "cuam_preset_rel_path": cuam_paths["cuam_preset_rel_path"],
+        "cuam_trigger_rel_path": cuam_paths["cuam_trigger_rel_path"],
+        "trigger_morph_name": final_trigger_name,
+        "trigger_morph_rel_path": morph_rel_path,
+        "offloaded_count": 0,
+    }
+
+
+def _unmount_specific_uids(uids: list[str]) -> int:
+    if not uids:
+        return 0
+    unmounted = 0
+    conn = get_conn()
+    try:
+        for u in uids:
+            row = conn.execute(
+                "SELECT uid, rel_path, location, is_mounted FROM packages WHERE uid = ?",
+                (u,),
+            ).fetchone()
+            if not row or row["location"] != "vault" or not row["is_mounted"]:
+                continue
+            src = os.path.join(VAULT_DIR, row["rel_path"])
+            dst = os.path.join(MOUNTED_DIR, os.path.basename(row["rel_path"]))
+            if os.path.isfile(src) and os.path.isfile(dst):
+                try:
+                    st = os.stat(dst)
+                    if st.st_nlink >= 2 and os.path.samefile(src, dst):
+                        os.unlink(dst)
+                        conn.execute("UPDATE packages SET is_mounted = 0 WHERE uid = ?", (u,))
+                        unmounted += 1
+                except Exception:
+                    pass
+        conn.commit()
+    finally:
+        conn.close()
+    return unmounted
+
+
+def start_extract_scene_preset_with_cua(
+    uid: str,
+    scene_path: str,
+    person_id: str,
+    preset_name: str,
+    include_clothing: bool = True,
+    trigger_mode: str = "auto",
+    trigger_morph_name: str = "",
+    auto_offload_after: bool = True,
+    overwrite: bool = False,
+    write_cmd_fn: Any = None,
+    op_lock: threading.Lock | None = None,
+) -> dict[str, Any]:
+    with _EXTRACT_LOCK:
+        if _EXTRACT_STATE.get("running"):
+            return {"ok": False, "error": "Another CUA preset extraction is already running."}
+
+    clean_name = _sanitize_preset_name(preset_name)
+    app_dir = os.path.join(VAM_ROOT, "Custom", "Atom", "Person", "Appearance")
+    vap_fp = os.path.join(app_dir, f"Preset_{clean_name}.vap")
+    if os.path.isfile(vap_fp) and not overwrite:
+        raise FileExistsError(f"Preset already exists: Preset_{clean_name}.vap")
+
+    if not is_vam_running():
+        return {"ok": True, "vam_not_running": True}
+
+    _set_extract_progress(
+        running=True,
+        phase="mounting",
+        message="Mounting scene dependencies...",
+        error="",
+        result=None,
+        uid=uid,
+        preset_name=clean_name,
+    )
+
+    def _worker() -> None:
+        mounted_now: list[str] = []
+        try:
+            scene_data, thumb_bytes, thumb_ext = _load_scene_from_var(uid, scene_path)
+            atoms = scene_data.get("atoms") or []
+            person = next((a for a in atoms if isinstance(a, dict) and a.get("type") == "Person" and a.get("id") == person_id), None)
+            if not person:
+                person = next((a for a in atoms if isinstance(a, dict) and a.get("type") == "Person"), None)
+            if not person:
+                raise ValueError("No Person atom found in selected scene.")
+
+            geom = next((s for s in (person.get("storables") or []) if isinstance(s, dict) and s.get("id") == "geometry"), {})
+            gender = _detect_person_gender(geom if isinstance(geom, dict) else {})
+
+            if op_lock is not None:
+                with op_lock:
+                    mres = mount_package(uid)
+            else:
+                mres = mount_package(uid)
+            mounted_now = list(mres.get("mounted_now") or [])
+
+            os.makedirs(IPC_DIR, exist_ok=True)
+            if CUA_EXTRACT_RESULT_PATH and os.path.isfile(CUA_EXTRACT_RESULT_PATH):
+                try:
+                    os.remove(CUA_EXTRACT_RESULT_PATH)
+                except OSError:
+                    pass
+
+            req_id = f"cua_{int(time.time() * 1000)}"
+            scene_ref = f"{uid}:/{scene_path.replace(chr(92), '/')}"
+            _set_extract_progress(phase="loading_scene", message="Loading scene in VaM and capturing CUA bone transforms...")
+            write_cmd_fn("extract_cua", uid=uid, scene=scene_ref, extra={"person_id": str(person.get("id") or ""), "req_id": req_id})
+
+            deadline = time.time() + 50.0
+            cua_payload: dict[str, Any] | None = None
+            while time.time() < deadline:
+                if CUA_EXTRACT_RESULT_PATH and os.path.isfile(CUA_EXTRACT_RESULT_PATH):
+                    try:
+                        with open(CUA_EXTRACT_RESULT_PATH, "r", encoding="utf-8-sig") as f:
+                            data = json.load(f)
+                        if isinstance(data, dict) and str(data.get("req_id") or "") == req_id:
+                            cua_payload = data
+                            break
+                    except Exception:
+                        pass
+                if time.time() > (deadline - 38.0):
+                    _set_extract_progress(phase="capturing_cua", message="Waiting for VaMVaultBridge CUA capture result...")
+                time.sleep(0.35)
+
+            if cua_payload is None:
+                raise TimeoutError(
+                    "Timed out waiting for VaMVaultBridge CUA capture. "
+                    "Please click 'Integrate with VaM' to update VaMVaultBridge.cs and reload the plugin in VaM."
+                )
+            if str(cua_payload.get("ok", "false")).lower() != "true" and cua_payload.get("ok") is not True:
+                raise RuntimeError(str(cua_payload.get("error") or "VaMVaultBridge CUA extraction failed."))
+
+            cua_items = cua_payload.get("items") or []
+            trigger_morph_entry: dict[str, str] | None = None
+            morph_rel_path: str | None = None
+            final_trigger_name = ""
+
+            if trigger_mode == "existing" and str(trigger_morph_name or "").strip():
+                final_trigger_name = str(trigger_morph_name).strip()
+            else:
+                morph_id = "VAMA_CUA_" + re.sub(r"[^A-Za-z0-9_]+", "_", clean_name).strip("_")
+                if not morph_id or morph_id == "VAMA_CUA_":
+                    morph_id = f"VAMA_CUA_{int(time.time())}"
+                morph_rel_path, final_trigger_name = _create_vama_trigger_morph(morph_id, gender)
+                trigger_morph_entry = {"uid": morph_rel_path, "name": final_trigger_name}
+
+            vap_obj = _build_vap_from_person(
+                person,
+                uid,
+                include_clothing=include_clothing,
+                trigger_morph_entry=trigger_morph_entry,
+            )
+            vap_rel, thumb_rel = _save_vap_and_thumb(clean_name, vap_obj, thumb_bytes, thumb_ext, overwrite=overwrite)
+            cuam_paths = _write_cuam_preset_and_trigger(
+                clean_name,
+                cua_items,
+                uid,
+                final_trigger_name,
+                thumb_bytes=thumb_bytes,
+                thumb_ext=thumb_ext,
+            )
+            invalidate_profiles_cache()
+
+            offloaded_count = 0
+            if auto_offload_after and mounted_now:
+                if op_lock is not None:
+                    with op_lock:
+                        offloaded_count = _unmount_specific_uids(mounted_now)
+                else:
+                    offloaded_count = _unmount_specific_uids(mounted_now)
+
+            _set_extract_progress(
+                running=False,
+                phase="done",
+                message="Extraction complete.",
+                error="",
+                result={
+                    "ok": True,
+                    "mode": "cua",
+                    "preset_name": clean_name,
+                    "vap_rel_path": vap_rel,
+                    "thumb_rel_path": thumb_rel,
+                    "cua_count": len(cua_items),
+                    "cuam_preset_rel_path": cuam_paths["cuam_preset_rel_path"],
+                    "cuam_trigger_rel_path": cuam_paths["cuam_trigger_rel_path"],
+                    "trigger_morph_name": final_trigger_name,
+                    "trigger_morph_rel_path": morph_rel_path,
+                    "offloaded_count": offloaded_count,
+                },
+            )
+        except Exception as e:
+            _set_extract_progress(running=False, phase="error", error=str(e), message=str(e))
+
+    t = threading.Thread(target=_worker, daemon=True)
+    t.start()
+    return {"ok": True, "async": True, "preset_name": clean_name}
 
 
 def main(argv: list[str]) -> int:

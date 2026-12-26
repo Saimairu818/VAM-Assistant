@@ -369,7 +369,7 @@ def _vam_exit_watcher() -> None:
             pass
 
 
-def write_ipc_cmd(action: str, uid: str = "", scene: str = "") -> dict:
+def write_ipc_cmd(action: str, uid: str = "", scene: str = "", extra: dict | None = None) -> dict:
     os.makedirs(vm.IPC_DIR, exist_ok=True)
     payload = {
         "id": str(int(time.time() * 1000)),
@@ -377,6 +377,8 @@ def write_ipc_cmd(action: str, uid: str = "", scene: str = "") -> dict:
         "uid": uid,
         "scene": scene,
     }
+    if isinstance(extra, dict):
+        payload.update(extra)
     tmp_path = vm.CMD_PATH + ".tmp"
     with open(tmp_path, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False)
@@ -543,6 +545,22 @@ class VaultHandler(BaseHTTPRequestHandler):
                 self._send_json({"ok": True, **vm.get_profile_deps_detail(rel)})
             except Exception as e:
                 self._send_json({"ok": False, "error": str(e)}, 404)
+            return
+
+        if path == "/api/scene_persons":
+            uid = (qs.get("uid", [""])[0] or "").strip()
+            scene_path = (qs.get("scene_path", [""])[0] or "").strip()
+            if not uid or not scene_path:
+                self._send_json({"ok": False, "error": "Missing uid or scene_path"}, 400)
+                return
+            try:
+                self._send_json(vm.inspect_scene_persons(uid, scene_path))
+            except Exception as e:
+                self._send_json({"ok": False, "error": str(e)}, 400)
+            return
+
+        if path == "/api/extract_preset_progress":
+            self._send_json({"ok": True, **vm.get_extract_preset_progress()})
             return
 
         if path == "/api/maintenance/scan":
@@ -1233,6 +1251,68 @@ class VaultHandler(BaseHTTPRequestHandler):
                 self._send_json({"ok": True, **res})
                 return
 
+            if path == "/api/delete_preview":
+                kind = (body.get("kind") or "packages").strip().lower()
+                if kind == "profile":
+                    rel = (body.get("rel") or "").strip()
+                    if not rel:
+                        self._send_json({"ok": False, "error": "Missing rel"}, 400)
+                        return
+                    self._send_json(vm.preview_delete_profile(rel))
+                    return
+                uids = body.get("uids") if isinstance(body.get("uids"), list) else None
+                creator = (body.get("creator") or "").strip()
+                if not uids and not creator:
+                    self._send_json({"ok": False, "error": "Missing uids or creator"}, 400)
+                    return
+                self._send_json(
+                    vm.preview_delete_packages(
+                        uids=uids,
+                        creator=creator,
+                        only_current_tab=bool(body.get("only_current_tab", False)),
+                        source_tab=(body.get("source_tab") or "").strip(),
+                        source_subcat=(body.get("source_subcat") or "").strip(),
+                    )
+                )
+                return
+
+            if path == "/api/delete_packages":
+                uids = body.get("uids") if isinstance(body.get("uids"), list) else None
+                creator = (body.get("creator") or "").strip()
+                if not uids and not creator:
+                    self._send_json({"ok": False, "error": "Missing uids or creator"}, 400)
+                    return
+                with OP_LOCK:
+                    res = vm.delete_packages(
+                        uids=uids,
+                        creator=creator,
+                        only_current_tab=bool(body.get("only_current_tab", False)),
+                        source_tab=(body.get("source_tab") or "").strip(),
+                        source_subcat=(body.get("source_subcat") or "").strip(),
+                    )
+                    if res.get("unlinked_count", 0) > 0 and vm.is_vam_running():
+                        write_ipc_cmd("rescan")
+                self._send_json(res)
+                return
+
+            if path == "/api/delete_profile":
+                rel = (body.get("rel") or "").strip()
+                if not rel:
+                    self._send_json({"ok": False, "error": "Missing rel"}, 400)
+                    return
+                with OP_LOCK:
+                    res = vm.delete_profile(rel, delete_cua_files=bool(body.get("delete_cua_files", True)))
+                self._send_json(res)
+                return
+
+            if path == "/api/delete_inbox":
+                filenames = body.get("filenames") if isinstance(body.get("filenames"), list) else None
+                delete_all = bool(body.get("delete_all", False))
+                with OP_LOCK:
+                    res = vm.delete_inbox_files(filenames=filenames, delete_all=delete_all)
+                self._send_json(res)
+                return
+
             if path == "/api/mount":
                 uid = (body.get("uid") or "").strip()
                 if not uid:
@@ -1285,6 +1365,72 @@ class VaultHandler(BaseHTTPRequestHandler):
                     res = vm.mount_profile(rel)
                     cmd = write_ipc_cmd("rescan") if do_rescan else None
                 self._send_json({"ok": True, "cmd": cmd, **res})
+                return
+
+            if path == "/api/extract_preset":
+                uid = (body.get("uid") or "").strip()
+                scene_path = (body.get("scene_path") or "").strip()
+                person_id = (body.get("person_id") or "").strip()
+                preset_name = (body.get("preset_name") or "").strip()
+                include_clothing = bool(body.get("include_clothing", True))
+                include_cua = bool(body.get("include_cua", False))
+                use_bridge = bool(body.get("use_bridge", False))
+                trigger_mode = (body.get("trigger_mode") or "auto").strip().lower()
+                trigger_morph_name = (body.get("trigger_morph_name") or "").strip()
+                auto_offload_after = bool(body.get("auto_offload_after", True))
+                overwrite = bool(body.get("overwrite", False))
+                if not uid or not scene_path or not preset_name:
+                    self._send_json({"ok": False, "error": "Missing uid, scene_path, or preset_name"}, 400)
+                    return
+                if not include_cua:
+                    try:
+                        with OP_LOCK:
+                            res = vm.extract_scene_preset_offline(
+                                uid=uid,
+                                scene_path=scene_path,
+                                person_id=person_id,
+                                preset_name=preset_name,
+                                include_clothing=include_clothing,
+                                overwrite=overwrite,
+                            )
+                        self._send_json(res)
+                    except FileExistsError as e:
+                        self._send_json({"ok": False, "error": str(e)}, 409)
+                    return
+                if not use_bridge:
+                    try:
+                        with OP_LOCK:
+                            res = vm.extract_scene_preset_cua_offline(
+                                uid=uid,
+                                scene_path=scene_path,
+                                person_id=person_id,
+                                preset_name=preset_name,
+                                include_clothing=include_clothing,
+                                trigger_mode=trigger_mode,
+                                trigger_morph_name=trigger_morph_name,
+                                overwrite=overwrite,
+                            )
+                        self._send_json(res)
+                    except FileExistsError as e:
+                        self._send_json({"ok": False, "error": str(e)}, 409)
+                    return
+                try:
+                    res = vm.start_extract_scene_preset_with_cua(
+                        uid=uid,
+                        scene_path=scene_path,
+                        person_id=person_id,
+                        preset_name=preset_name,
+                        include_clothing=include_clothing,
+                        trigger_mode=trigger_mode,
+                        trigger_morph_name=trigger_morph_name,
+                        auto_offload_after=auto_offload_after,
+                        overwrite=overwrite,
+                        write_cmd_fn=write_ipc_cmd,
+                        op_lock=OP_LOCK,
+                    )
+                    self._send_json(res, 200 if res.get("ok") else 409)
+                except FileExistsError as e:
+                    self._send_json({"ok": False, "error": str(e)}, 409)
                 return
 
             if path == "/api/mount_all_profiles":
