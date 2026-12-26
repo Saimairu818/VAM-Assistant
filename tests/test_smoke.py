@@ -1,4 +1,4 @@
-"""Smoke tests for VAM Assistant v1.3.1."""
+"""Smoke tests for VAM Assistant v1.3.2."""
 
 from __future__ import annotations
 
@@ -99,7 +99,7 @@ def test_old_chromium_compat() -> None:
         'class="btn-launch-hero"',
     ):
         assert required in html, f"Missing required element {required!r}"
-    print("PASS: old-Chromium compatibility & v1.3.1 UI elements check")
+    print("PASS: old-Chromium compatibility & v1.3.2 UI elements check")
 
 
 def test_endpoints() -> None:
@@ -151,9 +151,9 @@ def test_endpoints() -> None:
                         assert "tutorial_seen" in data, "Missing tutorial_seen in /api/config"
                         for ck in ("theme", "ui_scale", "view_mode", "vault_dir", "inbox_dir", "vamhub_consent", "app_version", "last_seen_version", "changelog", "close_action", "nav_pos", "proxy_url", "onboarding_vault_skipped"):
                             assert ck in data, f"Missing {ck!r} in /api/config"
-                        assert data["app_version"] == "v1.3.1", f"Unexpected app_version: {data['app_version']!r}"
+                        assert data["app_version"] == "v1.3.2", f"Unexpected app_version: {data['app_version']!r}"
                     elif path == "/api/check_update":
-                        assert data.get("current_version") == "v1.3.1" and "has_update" in data, f"Invalid /api/check_update payload: {data}"
+                        assert data.get("current_version") == "v1.3.2" and "has_update" in data, f"Invalid /api/check_update payload: {data}"
                     elif path == "/api/download_progress":
                         assert data.get("ok") is True and "running" in data, "Invalid /api/download_progress payload"
                     elif path == "/api/stats" and data.get("is_configured"):
@@ -532,6 +532,12 @@ def test_self_update_guards() -> None:
 
     print("PASS: self-updater URL, target path, frozen guards & real PowerShell swap")
 
+    import ssl
+    ctx = srv.vm._get_ssl_context()
+    assert isinstance(ctx, ssl.SSLContext) and ctx.verify_mode == ssl.CERT_REQUIRED
+    assert ctx.cert_store_stats().get("x509_ca", 0) > 0, "Expected CA certs loaded into SSL context"
+    print(f"PASS: SSL context CA bundle loaded ({ctx.cert_store_stats()['x509_ca']} CA certs)")
+
 
 def test_scene_preset_extractor() -> None:
     import tempfile
@@ -833,4 +839,4 @@ if __name__ == "__main__":
     test_scene_preset_extractor()
     test_recycle_bin_delete_guards()
     test_endpoints()
-    print("ALL VAM ASSISTANT v1.3.1 SMOKE TESTS PASSED!")
+    print("ALL VAM ASSISTANT v1.3.2 SMOKE TESTS PASSED!")

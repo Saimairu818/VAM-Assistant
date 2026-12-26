@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import sqlite3
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -35,10 +36,23 @@ else:
 CONFIG_DEFAULT_PATH = os.path.join(BUNDLE_DIR, "config.json")
 CONFIG_LOCAL_PATH = os.path.join(APP_DIR, "config.local.json")
 
-APP_VERSION = "v1.3.1"
+APP_VERSION = "v1.3.2"
 GITHUB_REPO = "Saimairu818/VAM-Assistant"
 GITHUB_RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases"
 CHANGELOG: list[dict[str, Any]] = [
+    {
+        "version": "v1.3.2",
+        "date": "2026-12-26",
+        "zh": [
+            "修正 Windows 獨立 EXE 一鍵自動更新與 HTTPS 下載時可能出現「SSL: CERTIFICATE_VERIFY_FAILED (unable to get issuer certificate)」的問題：打包時內建 Mozilla certifi CA 憑證庫，並在 _open_url() 中合併系統憑證庫進行驗證",
+        ],
+        "zh-CN": [
+            "修复 Windows 独立 EXE 一键自动更新与 HTTPS 下载时可能出现「SSL: CERTIFICATE_VERIFY_FAILED (unable to get issuer certificate)」的问题：打包时内置 Mozilla certifi CA 证书库，并在 _open_url() 中合并系统证书库进行验证",
+        ],
+        "en": [
+            "Fixed Windows standalone EXE 'SSL: CERTIFICATE_VERIFY_FAILED (unable to get issuer certificate)' errors during one-click self-updates and HTTPS downloads by bundling Mozilla's certifi CA store alongside the Windows certificate store in _open_url()",
+        ],
+    },
     {
         "version": "v1.3.1",
         "date": "2026-12-26",
@@ -220,16 +234,35 @@ def _normalize_proxy_url(proxy_url: str) -> str:
     return p
 
 
+_SSL_CONTEXT_CACHE: ssl.SSLContext | None = None
+
+
+def _get_ssl_context() -> ssl.SSLContext:
+    global _SSL_CONTEXT_CACHE
+    if _SSL_CONTEXT_CACHE is not None:
+        return _SSL_CONTEXT_CACHE
+    ctx = ssl.create_default_context()
+    try:
+        import certifi  # type: ignore
+        ca_path = certifi.where()
+        if ca_path and os.path.isfile(ca_path):
+            ctx.load_verify_locations(cafile=ca_path)
+    except Exception:
+        pass
+    _SSL_CONTEXT_CACHE = ctx
+    return ctx
+
+
 def _open_url(req: urllib.request.Request, timeout: int = 20):
+    ctx = _get_ssl_context()
+    handlers: list[Any] = [urllib.request.HTTPSHandler(context=ctx)]
     proxy = str(CONFIG.get("proxy_url") or "").strip()
     if proxy:
         parsed = urlparse(proxy)
         if parsed.scheme.lower() in ("http", "https") and parsed.hostname:
-            opener = urllib.request.build_opener(
-                urllib.request.ProxyHandler({"http": proxy, "https": proxy})
-            )
-            return opener.open(req, timeout=timeout)
-    return urllib.request.urlopen(req, timeout=timeout)
+            handlers.insert(0, urllib.request.ProxyHandler({"http": proxy, "https": proxy}))
+    opener = urllib.request.build_opener(*handlers)
+    return opener.open(req, timeout=timeout)
 
 
 def _parse_version_tuple(ver: str) -> tuple[int, ...]:

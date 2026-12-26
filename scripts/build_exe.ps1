@@ -1,5 +1,5 @@
 param(
-    [string]$Version = "v1.3.1"
+    [string]$Version = "v1.3.2"
 )
 $ErrorActionPreference = "Stop"
 $projRoot = Split-Path -Parent $PSScriptRoot
@@ -75,6 +75,8 @@ VSVersionInfo(
         --hidden-import "tkinter.filedialog" `
         --hidden-import "pystray._win32" `
         --hidden-import "PIL._tkinter_finder" `
+        --hidden-import "certifi" `
+        --collect-data "certifi" `
         "src\desktop_app.py"
     $exe = Join-Path $projRoot "dist\$exeName.exe"
     if (-not (Test-Path $exe)) { throw "Build finished but $exeName.exe not found!" }
