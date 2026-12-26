@@ -12,7 +12,7 @@
 - **扫描现有 Preset 并一键挂载外观与依赖** — 自动扫描既有的已保存人物预设／Look，识别所需的外观资源包与全部依赖并一键挂载。
 - **在应用中预载 Session Preset 并启动游戏** — 可选择任意 `.bat` 启动脚本（含自定义脚本如 VirtualDesktop）与预载 `Custom\PluginPresets\*.vap` Session Preset 启动 VaM，自动注入 `VaMVaultBridge.cs`，并提供类 VaM 可视化插件设置与 `Keybindings.cslist` 快捷键编辑器。
 - **依赖扫描与一键直接下载** — 针对单个资源包、已保存人物或全库对接官方 VaM Hub API 扫描依赖，并一键将缺失或过旧的依赖直接下载至 `Install_New_Mods`（含实时进度条、取消下载与 ZIP 完整性校验）。
-- **一键自动更新与三语 VR 界面** — 独立 Windows 应用（`VAM-Assistant-v1.3.0.exe`），内置一键自动下载替换更新、系统托盘集成、完整 **简体中文／繁體中文／English** 三语支持，并严格兼容 VaM 内置旧版 VR Chromium 浏览器（ES2017）。
+- **一键自动更新与三语 VR 界面** — 独立 Windows 应用（`VAM-Assistant-v1.3.1.exe`），内置一键自动下载替换更新、系统托盘集成、完整 **简体中文／繁體中文／English** 三语支持，并严格兼容 VaM 内置旧版 VR Chromium 浏览器（ES2017）。
 - **从场景导出角色 Preset（支持离线 ParentLink CUA 与 CUAManager 自动触发）** — 免开 VaM 直接从 `.var` 场景秒抽 `.vap` 外观与 VaM 兼容缩略图（`Preset_<名称>.jpg`），自动改写 `SELF:/` 引用、支持多人物选择与去衣纯外型模式；自动通过正向运动学计算 `ParentLink` CUA 偏移、写入零冲突 `options_VAMA_<名称>.json` 与 0-Delta 触发 Morph（保留 `VaMVaultBridge.cs` 实时捕获备用），并将 CUA 依赖联动至已保存人物。
 - **全站安全删除至 Windows 回收站** — 支持删除单个 `.var` 资源包、批量多选或按作者删除、删除已保存人物（可选连同清理关联 CUA 预设／触发／空 Morph）与待安装 Inbox 文件；一律移入 Windows 回收站（`SHFileOperationW`），并附带 NTFS 硬链接安全解除与反向依赖警告。
 
@@ -47,7 +47,7 @@
 
 ## 快速上手（普通用户）
 
-1. 前往 GitHub **Releases** 页面下载 **`VAM-Assistant-v1.3.0.exe`** 并运行（放置在 VaM 文件夹内可自动检测路径）。
+1. 前往 GitHub **Releases** 页面下载 **`VAM-Assistant-v1.3.1.exe`** 并运行（放置在 VaM 文件夹内可自动检测路径）。
 2. 选择您的 VaM 文件夹（包含 `VaM.exe`），点击 **💾 保存并验证**。
 3. 依次完成 2 步首次设置：
    - **步骤 1**：点击 **🔌 整合插件与书签** 安装 Session 插件与 VR 浏览器书签。
@@ -88,7 +88,7 @@ python src\desktop_app.py
 
 ## 构建与测试
 
-**编译独立 `.exe` 可执行文件**（输出 `dist\VAM-Assistant-v1.3.0.exe`，可用 `-Version` 指定版本）：
+**编译独立 `.exe` 可执行文件**（输出 `dist\VAM-Assistant-v1.3.1.exe`，可用 `-Version` 指定版本）：
 
 ```powershell
 python -m pip install -r requirements-build.txt

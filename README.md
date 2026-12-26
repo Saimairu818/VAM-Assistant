@@ -12,7 +12,7 @@ A lightweight, open-source **Virt-A-Mate (VaM)** mod loader and desktop utility 
 - **Scan Existing Presets to Mount Appearances & Dependencies** — Scans your Saved Person Presets/Looks to detect all required appearance packages and dependencies, mounting everything in one click.
 - **Launch VaM with Pre-Loaded Session Presets** — Launch VaM using any `.bat` launcher (including custom scripts like VirtualDesktop) with pre-loaded `Custom\PluginPresets\*.vap` Session Presets, automatic `VaMVaultBridge.cs` injection, VaM-style visual plugin settings, and a built-in `Keybindings.cslist` hotkey editor.
 - **Scan & Download Dependencies Directly** — Scan single packages, Saved Profiles, or your entire library against the official VaM Hub API and download missing or outdated dependencies directly into `Install_New_Mods` (with live progress, cancel support, and ZIP validation).
-- **One-Click Auto-Updater & VR-Ready Bilingual UI** — Standalone Windows app (`VAM-Assistant-v1.3.0.exe`) with in-app self-updating, System Tray integration, full **English / 繁體中文** support, and strict ES2017 compatibility for VaM's embedded VR Chromium browser.
+- **One-Click Auto-Updater & VR-Ready Bilingual UI** — Standalone Windows app (`VAM-Assistant-v1.3.1.exe`) with in-app self-updating, System Tray integration, full **English / 繁體中文** support, and strict ES2017 compatibility for VaM's embedded VR Chromium browser.
 - **Scene → Character Preset Export (with Offline ParentLink CUA)** — Extract `.vap` appearance presets and VaM-compatible `Preset_<Name>.jpg` thumbnails straight from `.var` scenes offline (with `SELF:/` rewriting, multi-Person picker, and look-only mode). Automatically computes Blazedust CUAManager `cuabLinkTo` offsets for `ParentLink` CUAs, writes zero-conflict `options_VAMA_<Name>.json` auto-triggers and 0-delta trigger morphs (with optional `VaMVaultBridge.cs` live capture fallback), and chains CUA dependencies into Saved Profiles.
 - **Universal Safe Delete to Recycle Bin** — Safely delete single `.var` cards, batch-delete by multi-select or creator, delete Saved Profiles (with optional linked CUA preset/trigger/morph cleanup), and delete pending Inbox files. Always moves files to the Windows Recycle Bin (`SHFileOperationW`) with NTFS hardlink safety guards and reverse-dependency warnings.
 
@@ -41,7 +41,7 @@ A lightweight, open-source **Virt-A-Mate (VaM)** mod loader and desktop utility 
 
 ## Quick Start (End Users)
 
-1. Download **`VAM-Assistant-v1.3.0.exe`** from the GitHub **Releases** page and run it (placing it inside your VaM folder enables auto-detection).
+1. Download **`VAM-Assistant-v1.3.1.exe`** from the GitHub **Releases** page and run it (placing it inside your VaM folder enables auto-detection).
 2. Select your VaM folder (containing `VaM.exe`) and click **💾 Save & Verify**.
 3. Complete the 2-step Onboarding Card:
    - **Step 1**: Click **🔌 Integrate with VaM** to install the session plugin and browser bookmark.
@@ -82,7 +82,7 @@ python src\desktop_app.py
 
 ## Build & Test
 
-**Compile standalone `.exe` from source** (outputs `dist\VAM-Assistant-v1.3.0.exe`; override with `-Version`):
+**Compile standalone `.exe` from source** (outputs `dist\VAM-Assistant-v1.3.1.exe`; override with `-Version`):
 
 ```powershell
 python -m pip install -r requirements-build.txt

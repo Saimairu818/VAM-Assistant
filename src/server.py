@@ -656,32 +656,32 @@ class VaultHandler(BaseHTTPRequestHandler):
             tag = (qs.get("tag", ["all"])[0] or "all").strip().lower()
             subcat = (qs.get("subcat", [""])[0] or "").strip()
             if tag == "scene":
-                where_sql = "location = 'vault' AND category = 'Scene' AND tag = 'scene'"
+                where_sql = "location IN ('vault', 'active') AND category = 'Scene' AND tag = 'scene'"
                 params: list = []
             elif tag == "character":
-                where_sql = "location = 'vault' AND ((category = 'Scene' AND tag = 'character') OR category = 'Look/Character')"
+                where_sql = "location IN ('vault', 'active') AND ((category = 'Scene' AND tag = 'character') OR category = 'Look/Character')"
                 params = []
             elif tag == "clothing":
-                where_sql = "location = 'vault' AND category = 'Clothing'"
+                where_sql = "location IN ('vault', 'active') AND category = 'Clothing'"
                 params = []
             elif tag == "hair":
-                where_sql = "location = 'vault' AND category = 'Hair'"
+                where_sql = "location IN ('vault', 'active') AND category = 'Hair'"
                 params = []
             elif tag == "assets":
                 if subcat in vm.OTHER_ASSET_CATEGORIES:
-                    where_sql = "location = 'vault' AND category = ?"
+                    where_sql = "location IN ('vault', 'active') AND category = ?"
                     params = [subcat]
                 else:
-                    where_sql = "location = 'vault' AND category IN ('Morphs','Skin/Texture','AssetBundle','Other/Preset','Audio')"
+                    where_sql = "location IN ('vault', 'active') AND category IN ('Morphs','Skin/Texture','AssetBundle','Other/Preset','Audio')"
                     params = []
             elif tag == "favorites":
                 where_sql = "is_favorite = 1"
                 params = []
             elif tag == "all_vault":
-                where_sql = "location = 'vault'"
+                where_sql = "location IN ('vault', 'active')"
                 params = []
             else:
-                where_sql = "location = 'vault' AND category IN ('Scene', 'Look/Character')"
+                where_sql = "location IN ('vault', 'active') AND category IN ('Scene', 'Look/Character')"
                 params = []
             conn = vm.get_conn()
             rows = conn.execute(
@@ -716,23 +716,23 @@ class VaultHandler(BaseHTTPRequestHandler):
 
             params = []
             if tag == "scene":
-                where = ["location = 'vault'", "category = 'Scene'", "tag = 'scene'"]
+                where = ["location IN ('vault', 'active')", "category = 'Scene'", "tag = 'scene'"]
             elif tag == "character":
-                where = ["location = 'vault'", "((category = 'Scene' AND tag = 'character') OR category = 'Look/Character')"]
+                where = ["location IN ('vault', 'active')", "((category = 'Scene' AND tag = 'character') OR category = 'Look/Character')"]
             elif tag == "clothing":
-                where = ["location = 'vault'", "category = 'Clothing'"]
+                where = ["location IN ('vault', 'active')", "category = 'Clothing'"]
             elif tag == "hair":
-                where = ["location = 'vault'", "category = 'Hair'"]
+                where = ["location IN ('vault', 'active')", "category = 'Hair'"]
             elif tag == "assets":
                 if subcat in vm.OTHER_ASSET_CATEGORIES:
-                    where = ["location = 'vault'", "category = ?"]
+                    where = ["location IN ('vault', 'active')", "category = ?"]
                     params.append(subcat)
                 else:
-                    where = ["location = 'vault'", "category IN ('Morphs','Skin/Texture','AssetBundle','Other/Preset','Audio')"]
+                    where = ["location IN ('vault', 'active')", "category IN ('Morphs','Skin/Texture','AssetBundle','Other/Preset','Audio')"]
             elif tag == "favorites":
                 where = ["is_favorite = 1"]
             else:
-                where = ["location = 'vault'", "category IN ('Scene', 'Look/Character')"]
+                where = ["location IN ('vault', 'active')", "category IN ('Scene', 'Look/Character')"]
             if q:
                 like = f"%{q}%"
                 where.append("(uid LIKE ? OR creator LIKE ? OR pkg_name LIKE ? OR scenes_json LIKE ?)")
@@ -757,7 +757,7 @@ class VaultHandler(BaseHTTPRequestHandler):
             offset = (page - 1) * page_size
             rows = conn.execute(
                 f"""
-                SELECT uid, creator, pkg_name, version, size_bytes, mtime, scenes_json, deps_json, is_mounted, tag, category, thumb_entry, is_favorite
+                SELECT uid, creator, pkg_name, version, location, size_bytes, mtime, scenes_json, deps_json, is_mounted, tag, category, thumb_entry, is_favorite
                 FROM packages
                 WHERE {where_sql}
                 ORDER BY {order_sql}
@@ -783,6 +783,7 @@ class VaultHandler(BaseHTTPRequestHandler):
                         "creator": r["creator"],
                         "pkg_name": r["pkg_name"],
                         "version": r["version"],
+                        "location": r["location"],
                         "size_mb": round(r["size_bytes"] / (1024 ** 2), 1),
                         "mtime": r["mtime"],
                         "scenes": scenes,
@@ -943,6 +944,7 @@ class VaultHandler(BaseHTTPRequestHandler):
                     auto_offload=body.get("auto_offload_on_vam_exit"),
                     lang=body.get("lang"),
                     tutorial_seen=body.get("tutorial_seen"),
+                    onboarding_vault_skipped=body.get("onboarding_vault_skipped"),
                     theme=body.get("theme"),
                     ui_scale=body.get("ui_scale"),
                     view_mode=body.get("view_mode"),

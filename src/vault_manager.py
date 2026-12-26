@@ -35,10 +35,26 @@ else:
 CONFIG_DEFAULT_PATH = os.path.join(BUNDLE_DIR, "config.json")
 CONFIG_LOCAL_PATH = os.path.join(APP_DIR, "config.local.json")
 
-APP_VERSION = "v1.3.0"
+APP_VERSION = "v1.3.1"
 GITHUB_REPO = "Saimairu818/VAM-Assistant"
 GITHUB_RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases"
 CHANGELOG: list[dict[str, Any]] = [
+    {
+        "version": "v1.3.1",
+        "date": "2026-12-26",
+        "zh": [
+            "新增首次設定「🚀 暫不搬移檔案（直接開始）」選項（onboarding_vault_skipped），不歸檔至 Vault 也可立即開始使用 VAM Assistant",
+            "全面支援常駐檔案庫（AddonPackages）瀏覽與操作：場景、角色、服裝、頭髮、其他資產、作者篩選、批次修改分類與批次刪除現已同時涵蓋常駐與 Vault 套件（藍色「常駐」標籤），可直接遊玩、抽取 Preset、檢視依賴、收藏與安全刪除",
+        ],
+        "zh-CN": [
+            "新增首次设置「🚀 暂不移动文件（直接开始）」选项（onboarding_vault_skipped），不归档至 Vault 也可立即开始使用 VAM Assistant",
+            "全面支持常驻文件库（AddonPackages）浏览与操作：场景、角色、服装、头发、其他资产、作者筛选、批量修改分类与批量删除现已同时涵盖常驻与 Vault 套件（蓝色「常驻」标签），可直接游玩、抽取 Preset、查看依赖、收藏与安全删除",
+        ],
+        "en": [
+            "Added zero-offload Onboarding option ('Skip Offloading / Start Directly', persisted via onboarding_vault_skipped) so users can start using VAM Assistant without moving any files to the Vault",
+            "Added full Active library (AddonPackages) support: Scenes, Characters, Clothing, Hair, Other Assets, Creators, Batch Re-categorize, and Batch Delete now include Active packages with a blue Active badge (Play, Extract Preset, Deps, Favorite, and Recycle Bin Delete all work directly)",
+        ],
+    },
     {
         "version": "v1.3.0",
         "date": "2026-12-26",
@@ -1363,6 +1379,7 @@ def _load_config() -> dict[str, Any]:
         "view_mode": "md",
         "auto_offload_on_vam_exit": False,
         "tutorial_seen": False,
+        "onboarding_vault_skipped": False,
         "vamhub_consent": False,
         "last_seen_version": "",
         "launch_bat": "",
@@ -1546,6 +1563,7 @@ def get_config_status() -> dict[str, Any]:
         "plugin_installed": bool(plugin_dst and os.path.isfile(plugin_dst)),
         "bookmark_installed": bookmark_ok,
         "tutorial_seen": bool(CONFIG.get("tutorial_seen", False)),
+        "onboarding_vault_skipped": bool(CONFIG.get("onboarding_vault_skipped", False)),
         "vamhub_consent": bool(CONFIG.get("vamhub_consent", False)),
         "app_version": APP_VERSION,
         "can_self_update": bool(getattr(sys, "frozen", False)),
@@ -1566,6 +1584,7 @@ def configure_vam_root(
     auto_offload: bool | None = None,
     lang: str | None = None,
     tutorial_seen: bool | None = None,
+    onboarding_vault_skipped: bool | None = None,
     theme: str | None = None,
     ui_scale: str | None = None,
     view_mode: str | None = None,
@@ -1585,6 +1604,9 @@ def configure_vam_root(
         cleaned = vam_root.strip().strip('"')
         if not cleaned or not os.path.isfile(os.path.join(cleaned, "VaM.exe")):
             raise ValueError(f"VaM.exe not found in: {cleaned}")
+        old_root = str(cur.get("vam_root") or "").strip()
+        if old_root and os.path.normcase(os.path.abspath(old_root)) != os.path.normcase(os.path.abspath(cleaned)):
+            cur["onboarding_vault_skipped"] = False
         cur["vam_root"] = cleaned
         if not cur.get("data_dir") or not os.path.isdir(str(cur.get("data_dir"))):
             cur["data_dir"] = os.path.join(cleaned, "VaMVaultManager")
@@ -1614,6 +1636,8 @@ def configure_vam_root(
         cur["proxy_url"] = _normalize_proxy_url(proxy_url)
     if tutorial_seen is not None:
         cur["tutorial_seen"] = bool(tutorial_seen)
+    if onboarding_vault_skipped is not None:
+        cur["onboarding_vault_skipped"] = bool(onboarding_vault_skipped)
     if theme is not None and theme in ("dark", "light", "system"):
         cur["theme"] = theme
     if ui_scale is not None and ui_scale in ("sm", "md", "lg", "xl"):
@@ -2966,7 +2990,7 @@ def set_packages_category(
             clean_uids,
         ).fetchall()
     elif clean_creator:
-        where = ["location = 'vault'", "LOWER(creator) = LOWER(?)"]
+        where = ["location IN ('vault', 'active')", "LOWER(creator) = LOWER(?)"]
         params: list[Any] = [clean_creator]
         if only_current_tab:
             st = (source_tab or "all").strip().lower()
@@ -3651,15 +3675,15 @@ def _resolve_package_rows(
             st = (source_tab or "all").strip().lower()
             sc = (source_subcat or "").strip()
             if st == "scene":
-                where.extend(["location = 'vault'", "category = 'Scene'", "tag = 'scene'"])
+                where.extend(["location IN ('vault', 'active')", "category = 'Scene'", "tag = 'scene'"])
             elif st == "character":
-                where.append("location = 'vault' AND ((category = 'Scene' AND tag = 'character') OR category = 'Look/Character')")
+                where.append("location IN ('vault', 'active') AND ((category = 'Scene' AND tag = 'character') OR category = 'Look/Character')")
             elif st == "clothing":
-                where.extend(["location = 'vault'", "category = 'Clothing'"])
+                where.extend(["location IN ('vault', 'active')", "category = 'Clothing'"])
             elif st == "hair":
-                where.extend(["location = 'vault'", "category = 'Hair'"])
+                where.extend(["location IN ('vault', 'active')", "category = 'Hair'"])
             elif st == "assets":
-                where.append("location = 'vault'")
+                where.append("location IN ('vault', 'active')")
                 if sc in OTHER_ASSET_CATEGORIES:
                     where.append("category = ?")
                     params.append(sc)
@@ -3668,9 +3692,9 @@ def _resolve_package_rows(
             elif st == "favorites":
                 where.append("is_favorite = 1")
             else:
-                where.append("location = 'vault' AND category IN ('Scene', 'Look/Character')")
+                where.append("location IN ('vault', 'active') AND category IN ('Scene', 'Look/Character')")
         else:
-            where.append("location = 'vault'")
+            where.append("location IN ('vault', 'active')")
         return conn.execute(
             f"SELECT {cols} FROM packages WHERE {' AND '.join(where)}",
             params,
@@ -5067,19 +5091,19 @@ def get_stats(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
         "SELECT COUNT(*), COALESCE(SUM(size_bytes), 0) FROM packages WHERE location = 'vault'"
     ).fetchone()
     vault_scene_cnt = conn.execute(
-        "SELECT COUNT(*) FROM packages WHERE location = 'vault' AND category = 'Scene' AND tag = 'scene'"
+        "SELECT COUNT(*) FROM packages WHERE location IN ('vault', 'active') AND category = 'Scene' AND tag = 'scene'"
     ).fetchone()[0]
     vault_char_cnt = conn.execute(
-        "SELECT COUNT(*) FROM packages WHERE location = 'vault' AND ((category = 'Scene' AND tag = 'character') OR category = 'Look/Character')"
+        "SELECT COUNT(*) FROM packages WHERE location IN ('vault', 'active') AND ((category = 'Scene' AND tag = 'character') OR category = 'Look/Character')"
     ).fetchone()[0]
     vault_clothing_cnt = conn.execute(
-        "SELECT COUNT(*) FROM packages WHERE location = 'vault' AND category = 'Clothing'"
+        "SELECT COUNT(*) FROM packages WHERE location IN ('vault', 'active') AND category = 'Clothing'"
     ).fetchone()[0]
     vault_hair_cnt = conn.execute(
-        "SELECT COUNT(*) FROM packages WHERE location = 'vault' AND category = 'Hair'"
+        "SELECT COUNT(*) FROM packages WHERE location IN ('vault', 'active') AND category = 'Hair'"
     ).fetchone()[0]
     vault_other_assets_cnt = conn.execute(
-        "SELECT COUNT(*) FROM packages WHERE location = 'vault' AND category IN ('Morphs','Skin/Texture','AssetBundle','Other/Preset','Audio')"
+        "SELECT COUNT(*) FROM packages WHERE location IN ('vault', 'active') AND category IN ('Morphs','Skin/Texture','AssetBundle','Other/Preset','Audio')"
     ).fetchone()[0]
     favorites_cnt = conn.execute(
         "SELECT COUNT(*) FROM packages WHERE is_favorite = 1"
@@ -5164,6 +5188,7 @@ def get_stats(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
         "scan_progress": get_scan_progress(),
         "auto_offload_on_vam_exit": bool(CONFIG.get("auto_offload_on_vam_exit", False)),
         "tutorial_seen": bool(CONFIG.get("tutorial_seen", False)),
+        "onboarding_vault_skipped": bool(CONFIG.get("onboarding_vault_skipped", False)),
         "lang": str(CONFIG.get("lang", "zh")),
     }
 

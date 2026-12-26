@@ -11,6 +11,7 @@
   "view_mode": "md",
   "auto_offload_on_vam_exit": false,
   "tutorial_seen": false,
+  "onboarding_vault_skipped": false,
   "vamhub_consent": false,
   "last_seen_version": "",
   "launch_bat": "",
